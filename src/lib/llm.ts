@@ -1,0 +1,490 @@
+import {
+  isSlot,
+  type Assumption,
+  type ChatTurn,
+  type Ingredient,
+  type MacroSnapshot,
+  type MealDraft,
+  type MealEntryView,
+  type Slot,
+} from "./mealEntry";
+import { isDateKey } from "./mealDate";
+
+export const DEFAULT_OPENCODE_BASE_URL =
+  "https://opencode.ai/inference/openai/v1";
+export const DEFAULT_OPENCODE_MODEL = "hy4-flash-free";
+export const MAX_CLARIFYING_TURNS = 2;
+
+export interface ClarifyOption {
+  label: string;
+  caloriesDelta?: number;
+}
+
+export interface ParseLlmInput {
+  message: string;
+  date: string;
+  slot?: Slot;
+  history: ChatTurn[];
+  currentDraft?: Partial<MealDraft> | null;
+  recentEntries: MealEntryView[];
+}
+
+export interface ParseLlmResult {
+  draft: MealDraft;
+  clarifyingQuestion: string | null;
+  clarifyingOptions: ClarifyOption[];
+  readyToCommit: boolean;
+}
+
+export class LlmError extends Error {
+  status: number;
+
+  constructor(message: string, status = 502) {
+    super(message);
+    this.name = "LlmError";
+    this.status = status;
+  }
+}
+
+interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toNumber(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value)
+    ? Math.max(0, Math.round(value))
+    : fallback;
+}
+
+function toNonNegativeNumber(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+  return Math.max(0, value);
+}
+
+export function countAssistantTurns(history: ChatTurn[]): number {
+  return history.filter((turn) => turn.role === "assistant").length;
+}
+
+function compactRecentEntries(entries: MealEntryView[]) {
+  return entries.map((entry) => ({
+    date: entry.date,
+    slot: entry.slot,
+    title: entry.title,
+    ingredients: entry.ingredients,
+    macros: entry.macros,
+    assumptions: entry.assumptions,
+  }));
+}
+
+const OUTPUT_SCHEMA = `{
+  "title": "string — short meal name",
+  "slot": "breakfast | lunch | snack | dinner",
+  "ingredients": [
+    { "name": "string", "amount": 0, "unit": "string", "calories": 0 }
+  ],
+  "macros": { "calories": 0, "protein": 0, "carbs": 0, "fat": 0 },
+  "assumptions": [
+    { "label": "string", "value": "string", "confidence": "low | medium | high" }
+  ],
+  "clarifyingQuestion": "string or null",
+  "clarifyingOptions": [
+    { "label": "string", "caloriesDelta": 0 }
+  ],
+  "readyToCommit": true
+}`;
+
+const SYSTEM_PROMPT = `You are Thrive's meal-logging assistant. You turn a short free-form description (typed or dictated) of what a person ate into a structured meal entry with estimated nutrition.
+
+Rules:
+- Return ONLY a single JSON object matching this schema:
+${OUTPUT_SCHEMA}
+- Estimate ingredients (name, amount, unit) and per-line calories when you can.
+- Estimate macros (calories, protein g, carbs g, fat g) for the whole meal. Use realistic nutrition values.
+- Never ask more than ONE clarifying question per turn, and only when ambiguity materially changes calories/macros (e.g. portion size, oil/ghee/butter, sugar, milk type). Always include up to 3 clarifyingOptions with an estimated caloriesDelta for each option (e.g. { "label": "1 tsp", "caloriesDelta": 35 }).
+- If the user says "same as ..." or references a previous meal, copy the matching meal from Recent meals and apply the stated changes.
+- Apply the user's latest message on top of Current draft when one is provided.
+- Keep assumptions for anything you had to estimate, with confidence "low" | "medium" | "high".
+- If there is no meaningful ambiguity, set clarifyingQuestion to null, clarifyingOptions to [] and readyToCommit to true.
+- If asked for a final answer (after 2 clarifying turns), set clarifyingQuestion to null, clarifyingOptions to [] and readyToCommit to true.
+- Do not include markdown, commentary, or code fences around the JSON.
+- All numbers must be non-negative numbers; ingredients must be an array.`;
+
+export function buildMessages(input: ParseLlmInput): ChatMessage[] {
+  const contextParts = [
+    `Today's meal date: ${input.date}`,
+    `Requested slot: ${input.slot ?? "not specified (infer from the message, default to snack)"}`,
+    `Recent meals (most recent first): ${JSON.stringify(compactRecentEntries(input.recentEntries))}`,
+    `Current draft: ${JSON.stringify(input.currentDraft ?? null)}`,
+  ];
+
+  const messages: ChatMessage[] = [
+    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: contextParts.join("\n") },
+  ];
+
+  for (const turn of input.history.slice(-10)) {
+    messages.push({ role: turn.role, content: turn.content });
+  }
+
+  messages.push({ role: "user", content: input.message });
+  return messages;
+}
+
+export function extractJsonObject(content: string): Record<string, unknown> {
+  let text = content.trim();
+  if (!text) throw new LlmError("Model returned an empty response", 502);
+
+  if (text.startsWith("```")) {
+    text = text.replace(/^```(?:json)?\s*/i, "");
+    text = text.replace(/```\s*$/, "");
+  }
+
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start === -1 || end === -1 || end <= start) {
+    throw new LlmError("Model response did not contain a JSON object", 502);
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text.slice(start, end + 1));
+  } catch {
+    throw new LlmError("Model returned invalid JSON", 502);
+  }
+  if (!isRecord(parsed)) {
+    throw new LlmError("Model JSON response must be an object", 502);
+  }
+  return parsed;
+}
+
+function normalizeIngredients(
+  raw: unknown,
+  fallback: Ingredient[],
+): Ingredient[] {
+  if (!Array.isArray(raw)) return fallback;
+  const results: Ingredient[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    if (!name) continue;
+    const amount =
+      typeof item.amount === "number" && Number.isFinite(item.amount)
+        ? Math.max(0, item.amount)
+        : 1;
+    const unit =
+      typeof item.unit === "string" && item.unit.trim()
+        ? item.unit.trim()
+        : "serving";
+    const ingredient: Ingredient = { name, amount, unit };
+    const calories = toNonNegativeNumber(item.calories);
+    if (calories !== undefined) ingredient.calories = Math.round(calories);
+    if (typeof item.note === "string" && item.note.trim()) {
+      ingredient.note = item.note.trim();
+    }
+    results.push(ingredient);
+  }
+  return results.length > 0 ? results : fallback;
+}
+
+function normalizeMacros(
+  raw: unknown,
+  fallback: MacroSnapshot,
+  ingredients: Ingredient[],
+): MacroSnapshot {
+  if (!isRecord(raw)) {
+    const ingredientCalories = ingredients.reduce(
+      (sum, item) => sum + (item.calories ?? 0),
+      0,
+    );
+    return ingredientCalories > 0
+      ? { ...fallback, calories: Math.round(ingredientCalories) }
+      : fallback;
+  }
+  return {
+    calories: toNumber(raw.calories, fallback.calories),
+    protein: toNumber(raw.protein, fallback.protein),
+    carbs: toNumber(raw.carbs, fallback.carbs),
+    fat: toNumber(raw.fat, fallback.fat),
+  };
+}
+
+function normalizeAssumptions(
+  raw: unknown,
+  fallback: Assumption[],
+): Assumption[] {
+  if (!Array.isArray(raw)) return fallback;
+  const results: Assumption[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const label = typeof item.label === "string" ? item.label.trim() : "";
+    const value = typeof item.value === "string" ? item.value.trim() : "";
+    if (!label || !value) continue;
+    const assumption: Assumption = { label, value };
+    if (
+      item.confidence === "low" ||
+      item.confidence === "medium" ||
+      item.confidence === "high"
+    ) {
+      assumption.confidence = item.confidence;
+    }
+    results.push(assumption);
+  }
+  return results;
+}
+
+export function normalizeClarifyOptions(raw: unknown): ClarifyOption[] {
+  if (!Array.isArray(raw)) return [];
+  const results: ClarifyOption[] = [];
+  for (const item of raw) {
+    if (typeof item === "string") {
+      const label = item.trim();
+      if (label) results.push({ label });
+    } else if (isRecord(item)) {
+      const label = typeof item.label === "string" ? item.label.trim() : "";
+      if (!label) continue;
+      const option: ClarifyOption = { label };
+      const delta = toNonNegativeNumber(item.caloriesDelta);
+      if (delta !== undefined) option.caloriesDelta = Math.round(delta);
+      results.push(option);
+    }
+    if (results.length >= 4) break;
+  }
+  return results;
+}
+
+export function normalizeParseResponse(
+  raw: Record<string, unknown>,
+  input: ParseLlmInput,
+): ParseLlmResult {
+  const existing = input.currentDraft ?? {};
+  const fallbackIngredients = Array.isArray(existing.ingredients)
+    ? existing.ingredients
+    : [];
+  const fallbackMacros: MacroSnapshot = existing.macros ?? {
+    calories: 0,
+    protein: 0,
+    carbs: 0,
+    fat: 0,
+  };
+  const fallbackAssumptions = Array.isArray(existing.assumptions)
+    ? existing.assumptions
+    : [];
+
+  const ingredients = normalizeIngredients(
+    raw.ingredients,
+    fallbackIngredients,
+  );
+  const macros = normalizeMacros(raw.macros, fallbackMacros, ingredients);
+
+  const title =
+    (typeof raw.title === "string" && raw.title.trim()) ||
+    existing.title ||
+    "Meal";
+
+  const slot: Slot =
+    isSlot(raw.slot)
+      ? raw.slot
+      : isSlot(existing.slot)
+        ? existing.slot
+        : (input.slot ?? "snack");
+
+  const date =
+    typeof raw.date === "string" && isDateKey(raw.date)
+      ? raw.date
+      : existing.date && isDateKey(existing.date)
+        ? existing.date
+        : input.date;
+
+  const clarifyingQuestion =
+    typeof raw.clarifyingQuestion === "string" &&
+    raw.clarifyingQuestion.trim()
+      ? raw.clarifyingQuestion.trim()
+      : null;
+
+  const clarifyingOptions = normalizeClarifyOptions(raw.clarifyingOptions);
+
+  const assistantTurns = countAssistantTurns(input.history);
+  const forceCommit = assistantTurns >= MAX_CLARIFYING_TURNS;
+
+  const readyToCommit =
+    forceCommit || clarifyingQuestion === null
+      ? true
+      : typeof raw.readyToCommit === "boolean"
+        ? raw.readyToCommit
+        : false;
+
+  const draft: MealDraft = {
+    date,
+    slot,
+    title,
+    ingredients,
+    macros,
+    assumptions: normalizeAssumptions(raw.assumptions, fallbackAssumptions),
+    visualMode: "none",
+  };
+
+  return {
+    draft,
+    clarifyingQuestion: forceCommit ? null : clarifyingQuestion,
+    clarifyingOptions: forceCommit ? [] : clarifyingOptions,
+    readyToCommit,
+  };
+}
+
+function getOpenCodeConfig(): {
+  apiKey: string;
+  model: string;
+  baseUrl: string;
+} {
+  const apiKey = process.env.OPENCODE_API_KEY?.trim();
+  if (!apiKey) {
+    throw new LlmError("OPENCODE_API_KEY is not configured", 500);
+  }
+  const model =
+    process.env.OPENCODE_MODEL?.trim() || DEFAULT_OPENCODE_MODEL;
+  const baseUrl = (
+    process.env.OPENCODE_BASE_URL?.trim() || DEFAULT_OPENCODE_BASE_URL
+  ).replace(/\/+$/, "");
+  return { apiKey, model, baseUrl };
+}
+
+function extractApiErrorMessage(bodyText: string): string {
+  try {
+    const parsed = JSON.parse(bodyText) as {
+      error?: { message?: unknown } | string;
+      message?: unknown;
+    };
+    if (
+      parsed.error &&
+      typeof parsed.error === "object" &&
+      typeof parsed.error.message === "string"
+    ) {
+      return parsed.error.message;
+    }
+    if (typeof parsed.error === "string") return parsed.error;
+    if (typeof parsed.message === "string") return parsed.message;
+  } catch {
+    // Non-JSON error body.
+  }
+  return "";
+}
+
+/**
+ * Calls the OpenCode OpenAI-compatible chat completions endpoint.
+ * Returns the raw text content of the assistant message.
+ */
+export async function callOpenCodeChat(
+  messages: ChatMessage[],
+  options?: { timeoutMs?: number },
+): Promise<string> {
+  const { apiKey, model, baseUrl } = getOpenCodeConfig();
+  const timeoutMs = options?.timeoutMs ?? 20000;
+  const url = `${baseUrl}/chat/completions`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "x-opencode-session": `thrive-${Date.now().toString(36)}`,
+        "User-Agent": "thrive-app/1.0",
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0.2,
+        max_tokens: 1500,
+        response_format: { type: "json_object" },
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (error) {
+    const isTimeout =
+      error instanceof Error &&
+      (error.name === "TimeoutError" || error.name === "AbortError");
+    throw new LlmError(
+      isTimeout
+        ? "OpenCode API request timed out"
+        : "Failed to reach OpenCode API",
+      isTimeout ? 504 : 502,
+    );
+  }
+
+  if (!response.ok) {
+    const bodyText = await response.text().catch(() => "");
+    const apiMessage = extractApiErrorMessage(bodyText);
+    if (response.status === 429) {
+      throw new LlmError(
+        apiMessage || "OpenCode API rate limit reached",
+        429,
+      );
+    }
+    if (response.status === 401 || response.status === 403) {
+      throw new LlmError("OpenCode API authentication failed", 502);
+    }
+    throw new LlmError(
+      apiMessage
+        ? `OpenCode API error: ${apiMessage}`
+        : `OpenCode API error (${response.status})`,
+      502,
+    );
+  }
+
+  const data: unknown = await response.json().catch(() => null);
+  if (!isRecord(data) || !Array.isArray(data.choices)) {
+    throw new LlmError("Unexpected OpenCode API response", 502);
+  }
+  const firstChoice = data.choices[0];
+  const message =
+    isRecord(firstChoice) && isRecord(firstChoice.message)
+      ? firstChoice.message
+      : null;
+  const content = message?.content;
+
+  if (typeof content === "string") {
+    return content;
+  }
+  if (Array.isArray(content)) {
+    const text = content
+      .map((part) =>
+        isRecord(part) && typeof part.text === "string" ? part.text : "",
+      )
+      .join("");
+    if (text) return text;
+  }
+  throw new LlmError("Model returned an empty response", 502);
+}
+
+export async function parseMealMessage(
+  input: ParseLlmInput,
+): Promise<ParseLlmResult> {
+  const messages = buildMessages(input);
+  const content = await callOpenCodeChat(messages);
+
+  let raw: Record<string, unknown>;
+  try {
+    raw = extractJsonObject(content);
+  } catch {
+    // Retry once asking the model to repair its output.
+    const repairMessages: ChatMessage[] = [
+      ...messages,
+      { role: "assistant", content: content.slice(0, 4000) },
+      {
+        role: "user",
+        content:
+          "Your previous response was not valid JSON. Return ONLY the JSON object matching the schema, with no markdown or extra text.",
+      },
+    ];
+    const repairedContent = await callOpenCodeChat(repairMessages);
+    raw = extractJsonObject(repairedContent);
+  }
+
+  return normalizeParseResponse(raw, input);
+}

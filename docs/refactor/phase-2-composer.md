@@ -2,114 +2,95 @@
 
 **Goal:** Build the chat-driven meal composer (voice/text → structured draft → live preview card → refine → commit) and the structured-output LLM endpoint.
 
-**Depends on:** Phase 1 (for `/api/meals` + `MealEntry` schema/generated client). UI components can be started earlier against the contract.
+**Status:** ✅ Completed 2026-12-24 (mocked tests + live endpoint check; live chat call blocked by OpenCode free-tier restriction, see notes).
+
+**Depends on:** Phase 1 (for `/api/meals` + `MealEntry` schema/generated client).
 
 **Owns:**
-- `package.json`, lockfile (add LLM dependency only)
-- `.env.local.example` (add LLM vars; remove `SPOONACULAR_API_KEY` line)
+- `.env.local.example` (replaces `SPOONACULAR_API_KEY` with OpenCode vars)
 - `src/lib/llm.ts` (new)
+- `src/lib/parseRateLimit.ts` (new)
 - `src/app/api/meals/parse/route.ts` (new)
-- `src/components/meals/**` (new; owns entire directory)
+- `src/components/meals/**` (new directory: `types.ts`, `useMealComposer.ts`, `useSpeechToText.ts`, `MacroBreakdown.tsx`, `ComposerPreviewCard.tsx`, `MealComposerModal.tsx`, `index.ts`)
 - `src/app/dashboard/log/page.tsx` (new standalone test route)
-- `tests/parseRoute.test.ts` (new)
+- `tests/parseRoute.test.ts`, `tests/llm.test.ts` (new)
 
-**Does not touch:** `src/app/api/meals/**` (Phase 1), `.env.local` (local secrets only), any existing page/component.
+**Does not touch:** `src/app/api/meals/route.ts`, `src/app/api/meals/[id]/route.ts`, `prisma/schema.prisma`, any existing page/component, `tests/jest.setup.ts`.
 
-## Steps
+## LLM provider (locked)
 
-### 1. Dependency + env
+- **API:** OpenCode inference API, OpenAI-compatible chat completions.
+- **URL:** `${OPENCODE_BASE_URL}/chat/completions`, default `https://opencode.ai/inference/openai/v1/chat/completions`.
+- **Model:** `OPENCODE_MODEL`, default `hy4-flash-free`.
+- **Auth/env:** `OPENCODE_API_KEY` required; optional `OPENCODE_BASE_URL`.
+- **Request headers:** `Authorization: Bearer <key>`, `Content-Type: application/json`, `x-opencode-session`, `User-Agent`.
+- **Request body:** `{ model, messages, temperature: 0.2, max_tokens: 1500, response_format: { type: "json_object" } }`.
+- **No npm dependency** — plain `fetch` with `AbortSignal.timeout(20000)`.
 
-- Add `openai` (or chosen provider SDK) to `package.json` using the repo's package manager (`npm install openai` or `bun add openai`), and commit the updated lockfile.
-- In `.env.local.example`, add:
-  ```env
-  # LLM (meal parsing)
-  OPENAI_API_KEY=your_openai_api_key
-  OPENAI_MODEL=gpt-4o-mini
-  ```
-  and remove the `SPOONACULAR_API_KEY` block (single owner of this file; Phase 4 won't edit it).
-- Ensure `.env.local` has the key locally (gitignored).
+### Live check note (2026-12-24)
+
+- `GET https://opencode.ai/inference/openai/v1/models` with the `.env` key → `200` (145 models, `hy4-flash-free` present, free, `api.chat-completions.base_url = https://opencode.ai/inference/openai/v1`).
+- `POST .../chat/completions` with `hy4-flash-free` (and other free models) → `429 FreeUsageLimitError: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going...`.
+- So the integration is wired correctly, but free models can't be called by external clients. To get live responses, use an OpenCode Go/paid model (set `OPENCODE_MODEL`), or replace the client later.
+- Wrapper maps provider `429` → route `429` with provider message; other provider errors → `502 Could not parse meal`; missing key → `500`.
+
+## Steps (implemented)
+
+### 1. Env
+
+`.env.local.example` now has:
+
+```env
+OPENCODE_API_KEY=your_opencode_api_key
+OPENCODE_MODEL=hy4-flash-free
+OPENCODE_BASE_URL=https://opencode.ai/inference/openai/v1
+```
+
+Local `.env` already contains `OPENCODE_API_KEY=...` and `OPENCODE_MODEL=hy4-flash-free`.
 
 ### 2. LLM wrapper — `src/lib/llm.ts`
 
-- Export `parseMealMessage({ message, history, currentDraft, date, slot, recentEntries }): Promise<ParseResult>` (provider-agnostic interface).
-- Use `openai.responses.create` / `chat.completions.create` with `response_format: { type: "json_schema", ... }` (or JSON mode) forcing the contract JSON:
-  `{ draft, clarifyingQuestion, clarifyingOptions, readyToCommit }`.
-- System prompt rules:
-  - Estimate ingredients and macros for the described meal; respect `currentDraft` as base for edits.
-  - Use `recentEntries` for phrases like *"same oat bowl"*: copy the matching recent entry's ingredients/macros and apply the requested delta (e.g., *"1 banana instead of half"*).
-  - Ask at most one concise `clarifyingQuestion` only when ambiguity materially changes calories/macros (portion, oil/ghee, sugar, milk type). Include up to 3 options.
-  - If no ambiguity or `history` already has ≥ 2 assistant turns, return `clarifyingQuestion: null` and `readyToCommit: true`.
-  - Set `visualMode: "none"` (v1).
-  - Return assumptions for anything estimated with `{ label, value, confidence }`.
-- Timeout 20s (`AbortSignal.timeout(20000)`); retry once on invalid JSON with a repair prompt.
-- Validate output shape in code; throw typed error on failure.
+- Exports `parseMealMessage(input: ParseLlmInput): Promise<ParseLlmResult>`, `callOpenCodeChat(messages)`, `buildMessages`, `extractJsonObject`, `normalizeParseResponse`, `normalizeClarifyOptions`, `countAssistantTurns`, `LlmError`, `MAX_CLARIFYING_TURNS = 2`, constants `DEFAULT_OPENCODE_BASE_URL`, `DEFAULT_OPENCODE_MODEL`.
+- System prompt requires ONLY JSON with shape: `title`, `slot`, `ingredients[{name,amount,unit,calories?}]`, `macros{calories,protein,carbs,fat}`, `assumptions[{label,value,confidence?}]`, `clarifyingQuestion|null`, `clarifyingOptions[{label,caloriesDelta?}]`, `readyToCommit`.
+- Context injected: date, requested slot, recent entries (compact, last 10 in last 7 days), current draft, chat history, current user message.
+- Extracts JSON even if wrapped in code fences; retries once on invalid JSON with a repair prompt; timeout 20s; forced commit after 2 assistant turns.
+- Normalization clamps numbers to non-negative ints, ignores invalid ingredients/assumptions, caps clarify options at 4.
 
 ### 3. Parse route — `src/app/api/meals/parse/route.ts`
 
 - `auth()` → DB user (`401`/`404`).
-- Validate body: `message` string 1..1000 chars; optional `date` valid `YYYY-MM-DD` (default today); optional `slot` in enum; optional `history` array of `{ role: "user" | "assistant", content }`; optional `currentDraft` matching draft shape.
-- Server loads recent entries: `prisma.mealEntry.findMany({ where: { userId, date: { gte: sevenDaysAgoKey } }, orderBy: { timestamp: "desc" }, take: 10 })`.
-- Rate limit per user: simple in-memory sliding window (max 10 requests / 5 min) keyed by userId. Over limit → `429 { error, retryAfter? }`. (Note: approximate on serverless; add Upstash limiter later if needed.)
-- Call `parseMealMessage`; ensure `draft.date` uses request date or today; ensure `visualMode: "none"`; increment `turnCount` from assistant turns in `history`.
-- Force `readyToCommit: true` and `clarifyingQuestion: null` when assistant turns in history ≥ 2.
-- Return `ParseResponse` exactly as contract. On provider/parse failure → `502 { error: "Could not parse meal" }`; log via `logTelemetry("meal_parse_failure", ...)`.
+- Validates: `message` 1..1000 chars; optional `date` (`YYYY-MM-DD`, default today UTC); optional `slot`; optional `history` (≤20 turns, roles user/assistant, content ≤4000); optional `currentDraft` (validated via Phase 1 `parseMealPatch` on known fields).
+- Loads recent entries from `prisma.mealEntry.findMany` for `[date-7, date]`, newest 10, and maps via `toMealEntryView`.
+- Rate limit via `src/lib/parseRateLimit.ts`: in-memory sliding window, 10 requests / 5 min per DB user id → `429 { error: "Too many requests", retryAfter }`.
+- Returns `{ draft, clarifyingQuestion, clarifyingOptions, readyToCommit, turnCount }` per contract. `draft` also includes `chatNote` (first user message) and `transcript` (history + user message + assistant question if any).
+- Logs failures with `logTelemetry("meal_parse_failure", ...)`.
 
 ### 4. Composer components — `src/components/meals/`
 
-Build self-contained client components (keep dir owned by Phase 2; export everything needed by pages):
+- `types.ts` — `SLOTS`, `SLOT_LABELS`, `ComposerMessage`, `ParseResponse`, `ComposerDraft`, `ComposerInitialDraft`, `MealComposerModalProps`.
+- `useMealComposer.ts` — state + actions: `draft`, `updateDraft`, `updateAssumption`, `messages`, `recentEntries` (loaded via `fetchMeals(date-6, date)`), `chooseRecent(entry)`, `sendMessage(text)` (POST `/api/meals/parse`), `commit()` (POST `/api/meals` or PATCH `/api/meals/[id]`), loading/error states.
+- `useSpeechToText.ts` — optional Web Speech API mic (`SpeechRecognition` / `webkitSpeechRecognition`), graceful unsupported callback.
+- `MacroBreakdown.tsx` — P/C/F colored split bar (green / blue / amber).
+- `ComposerPreviewCard.tsx` — visual placeholder + calorie badge, editable title, editable date/time, macro bar, ingredient list with per-item calories, editable assumptions.
+- `MealComposerModal.tsx` — Radix `Dialog`; header (back, title, disabled camera button), slot tabs, recent chips, preview card, chat thread with clarify options (`label` + `+N kcal`), error alert, speech/text input, CTA `Save to <Slot> · <kcal> kcal` (`Save changes` when editing). Mounted only when `open` so state resets naturally.
+- `index.ts` — barrel exports.
+- `/dashboard/log` page renders a `+ Log meal` button + today's entries with toggle completed, delete, edit (reopens composer with `initialDraft` + `editingId`), refreshing after commit.
 
-- `types.ts` — re-export contract types local to composer.
-- `MealComposerModal.tsx` — props:
-  ```ts
-  interface MealComposerModalProps {
-    open: boolean;
-    onClose: () => void;
-    date: string;                    // YYYY-MM-DD
-    slot?: Slot;                     // preselected slot
-    initialDraft?: Partial<MealDraft>; // used for edit or recent-meal prefill
-    editingId?: string | null;       // if set, commits via PATCH /api/meals/[id]
-    onCommitted?: (entry: MealEntryView) => void;
-  }
-  ```
-  - Uses existing Radix `Dialog`/`Sheet`/`Button`/`Input` primitives.
-  - **Recent meals row:** fetch `GET /api/meals?from=<7 days ago>&to=<date>`; show chips; click loads entry fields into draft (`sourceEntryId = entry.id`, `chatNote = "same as ..."`). Never auto-commit.
-  - **Input area:** text input/textarea + send; microphone button using `window.SpeechRecognition || window.webkitSpeechRecognition` — hide/disable if unsupported. Enter sends; speaker state shown.
-  - **Chat thread:** user + assistant messages; show `clarifyingQuestion` with `clarifyingOptions` as quick-reply buttons.
-  - **Live preview card** (always visible once draft has title/ingredients):
-    - title, slot, date, timestamp display
-    - ingredient chips/rows (name + amount + unit)
-    - macro breakdown (calories, protein, carbs, fat)
-    - **editable assumptions** — click assumption row to edit `value` inline; edits update local draft and are included on commit.
-    - `visualMode === "none"` placeholder: no image required.
-  - **Commit button** (label `Add` or `Save`) — enabled only when `readyToCommit` and draft has title + ingredients; POST `/api/meals` (or PATCH `/api/meals/[id]` when `editingId`). Disable while submitting; show error inline on failure.
-  - **Turn limit:** after 2 assistant turns, hide question input? Keep input allowed but server forces `readyToCommit`; show "Looks good — edit anything or tap Add."
-  - Reset state when opened (unless `initialDraft` given).
-  - On success: call `onCommitted(entry)` and `onClose()`.
-  - Also support delete? No — page handles delete via `deleteMeal`.
-- Optional small subcomponents in same dir: `ComposerPreviewCard.tsx`, `RecentMealChips.tsx`, `MacroBreakdown.tsx`, `useMealComposer.ts` (state machine: draft, history, turns, loading, error, commit).
-- Export `MealComposerModal` (named + optional `index.ts` owned solely by Phase 2).
+### 5. Tests
 
-### 5. `/dashboard/log` test route
-
-Create `src/app/dashboard/log/page.tsx`:
-- Client page rendering a button to open `MealComposerModal` for today + a simple list of today's entries from `GET /api/meals?from=today&to=today`.
-- After commit, refresh list. Used to verify the composer independently; Phase 3 mounts the same modal from real pages and can leave this route as a debug tool.
-
-### 6. Tests — `tests/parseRoute.test.ts`
-
-Mock `@/lib/llm` and Prisma:
-- 401 unauthorized; 400 invalid/missing message; 400 long message.
-- Happy path returns `draft`, `readyToCommit`, `turnCount`.
-- Forces `readyToCommit: true` when history has ≥2 assistant turns.
-- Rate limit returns 429 after threshold (reset limiter between tests via exported test hook or unique user IDs).
-- LLM failure → 502.
+- `tests/parseRoute.test.ts`: 401/404, body validation (7 cases), invalid JSON, happy path incl. recent entries passed to LLM + transcript/chatNote, 2-turn force-commit, rate limiter 429 after 10, provider 429, 502 generic failure, 500 missing key.
+- `tests/llm.test.ts`: `extractJsonObject` (plain/fenced/extra text/invalid), `normalizeParseResponse` (fallbacks, clamping, clarify option normalization, 2-turn force commit), `buildMessages`, `callOpenCodeChat` (URL/headers/body, base URL override, missing key, provider 429 message, 502/504 mapping, array content parts), `parseMealMessage` (valid, retry on invalid JSON, retry failure).
 
 ## Verify
 
 ```bash
-npx tsc --noEmit && npm run lint && npm test && npm run build
+npx tsc --noEmit   # ✅
+npm run lint       # ✅ 0 errors, warnings only
+npm test           # ✅ 6 suites, 49/49 tests
+npm run build      # ✅ routes /api/meals/parse and /dashboard/log built
 ```
 
-Manual: open `/dashboard/log` → click **+** → type *"2 eggs and toast with butter"* → answer/accept draft → **Add** → entry appears in list; verify via `GET /api/meals`.
-
-**Acceptance:** full compose→refine→commit loop works on `/dashboard/log`; no existing page changed; tests green.
+**Acceptance:**
+- Composer (create, refine, clarify options, assumption edit, recent-meal prefill, edit existing entry, delete) works on `/dashboard/log`, pending a model that accepts external calls.
+- No existing page/route/component was modified.
+- Old Spoonacular stack still builds untouched (removed in Phase 4).

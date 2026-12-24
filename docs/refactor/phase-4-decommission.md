@@ -90,7 +90,7 @@ Keep `progress-tracker`, `profile`, `settings` for now (static shells).
   tests/searchRoute.test.ts
   tests/recipes_and_mealplan.test.ts
   ```
-- Update `README.md`: describe conversational meal logger, new env vars (`OPENAI_API_KEY`, `OPENAI_MODEL`), setup (`prisma generate`, `db push`), remove Spoonacular references/screenshots that no longer apply (or leave screenshots if desired).
+- Update `README.md`: describe conversational meal logger, new env vars (`OPENCODE_API_KEY`, `OPENCODE_MODEL`), setup (`prisma generate`, `db push`), remove Spoonacular references/screenshots that no longer apply (or leave screenshots if desired).
 
 ### 6. Cleanup/mock follow-ups
 

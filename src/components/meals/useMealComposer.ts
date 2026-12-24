@@ -1,0 +1,326 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import {
+  createMeal,
+  fetchMeals,
+  updateMeal,
+} from "@/lib/mealsClient";
+import { addDays } from "@/lib/mealDate";
+import type {
+  ChatTurn,
+  MealDraft,
+  MealEntryView,
+  Slot,
+} from "@/lib/mealEntry";
+import {
+  SLOT_LABELS,
+  type ClarifyOption,
+  type ComposerDraft,
+  type ComposerInitialDraft,
+  type ComposerMessage,
+  type ParseResponse,
+} from "./types";
+
+function makeId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function emptyMacros() {
+  return { calories: 0, protein: 0, carbs: 0, fat: 0 };
+}
+
+export function buildInitialDraft(
+  date: string,
+  slot?: Slot,
+  initialDraft?: ComposerInitialDraft | null,
+): ComposerDraft {
+  const base: ComposerDraft = {
+    date,
+    timestamp: new Date().toISOString(),
+    slot: slot ?? "snack",
+    title: "",
+    ingredients: [],
+    macros: emptyMacros(),
+    assumptions: [],
+    visualMode: "none",
+    visualUrl: null,
+  };
+  if (!initialDraft) return base;
+
+  return {
+    ...base,
+    ...initialDraft,
+    date: initialDraft.date ?? base.date,
+    timestamp: initialDraft.timestamp ?? base.timestamp,
+    slot: initialDraft.slot ?? base.slot,
+    title: initialDraft.title ?? "",
+    ingredients: initialDraft.ingredients ?? [],
+    macros: initialDraft.macros ?? base.macros,
+    assumptions: initialDraft.assumptions ?? [],
+    visualMode: initialDraft.visualMode ?? "none",
+    visualUrl: initialDraft.visualUrl ?? null,
+    chatNote: initialDraft.chatNote ?? undefined,
+    transcript: initialDraft.transcript ?? undefined,
+    sourceEntryId: initialDraft.sourceEntryId ?? undefined,
+  };
+}
+
+export interface UseMealComposerArgs {
+  date: string;
+  slot?: Slot;
+  initialDraft?: ComposerInitialDraft | null;
+  editingId?: string | null;
+}
+
+export function useMealComposer({
+  date,
+  slot,
+  initialDraft,
+  editingId,
+}: UseMealComposerArgs) {
+  const [draft, setDraft] = useState<ComposerDraft>(() =>
+    buildInitialDraft(date, slot, initialDraft),
+  );
+  const [messages, setMessages] = useState<ComposerMessage[]>(() =>
+    initialDraft?.title
+      ? [
+          {
+            id: makeId(),
+            role: "user",
+            content:
+              initialDraft.chatNote ?? `Same as: ${initialDraft.title}`,
+          },
+        ]
+      : [],
+  );
+  const [clarifyingOptions, setClarifyingOptions] = useState<ClarifyOption[]>(
+    [],
+  );
+  const [readyToCommit, setReadyToCommit] = useState(
+    Boolean(
+      initialDraft?.title &&
+        Array.isArray(initialDraft.ingredients) &&
+        initialDraft.ingredients.length > 0,
+    ),
+  );
+  const [recentEntries, setRecentEntries] = useState<MealEntryView[]>([]);
+  const [isParsing, setIsParsing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadRecent = async () => {
+      const data = await fetchMeals(addDays(date, -6), date);
+      if (!cancelled) setRecentEntries(data?.entries ?? []);
+    };
+    void loadRecent();
+    return () => {
+      cancelled = true;
+    };
+  }, [date]);
+
+  const chooseRecent = useCallback(
+    (entry: MealEntryView) => {
+      setDraft({
+        date,
+        timestamp: new Date().toISOString(),
+        slot: entry.slot,
+        title: entry.title,
+        ingredients: entry.ingredients,
+        macros: entry.macros,
+        assumptions: entry.assumptions,
+        visualMode: entry.visualMode ?? "none",
+        visualUrl: entry.visualUrl ?? null,
+        chatNote: entry.chatNote ?? entry.title,
+        sourceEntryId: entry.id,
+      });
+      setMessages([
+        {
+          id: makeId(),
+          role: "user",
+          content: `Same as: ${entry.title}`,
+        },
+      ]);
+      setClarifyingOptions([]);
+      setReadyToCommit(true);
+      setError(null);
+    },
+    [date],
+  );
+
+  const sendMessage = useCallback(
+    async (rawText: string) => {
+      const text = rawText.trim();
+      if (!text || isParsing) return;
+
+      const history: ChatTurn[] = messages.map((message) => ({
+        role: message.role,
+        content: message.content,
+      }));
+
+      const userMessage: ComposerMessage = {
+        id: makeId(),
+        role: "user",
+        content: text,
+      };
+      setMessages((prev) => [...prev, userMessage]);
+      setError(null);
+      setIsParsing(true);
+
+      try {
+        const res = await fetch("/api/meals/parse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            date: draft.date,
+            slot: draft.slot,
+            history,
+            currentDraft: {
+              date: draft.date,
+              timestamp: draft.timestamp,
+              slot: draft.slot,
+              title: draft.title,
+              ingredients: draft.ingredients,
+              macros: draft.macros,
+              assumptions: draft.assumptions,
+              visualMode: draft.visualMode,
+            },
+          }),
+        });
+
+        const payload: unknown = await res.json().catch(() => null);
+        if (!res.ok) {
+          const message =
+            typeof payload === "object" &&
+            payload !== null &&
+            "error" in payload &&
+            typeof (payload as { error?: unknown }).error === "string"
+              ? (payload as { error: string }).error
+              : "Could not parse meal";
+          throw new Error(message);
+        }
+
+        const data = payload as ParseResponse;
+        setDraft((prev) => ({
+          ...prev,
+          ...data.draft,
+          visualUrl: prev.visualUrl ?? null,
+        }));
+        setClarifyingOptions(data.clarifyingOptions ?? []);
+        setReadyToCommit(Boolean(data.readyToCommit));
+
+        const assistantContent =
+          data.clarifyingQuestion ??
+          "Updated the meal. Edit anything you like, then save it.";
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: makeId(),
+            role: "assistant",
+            content: assistantContent,
+            options: data.clarifyingQuestion
+              ? data.clarifyingOptions
+              : undefined,
+          },
+        ]);
+      } catch (sendError) {
+        console.error("sendMessage error:", sendError);
+        setError(
+          sendError instanceof Error
+            ? sendError.message
+            : "Could not parse meal",
+        );
+      } finally {
+        setIsParsing(false);
+      }
+    },
+    [messages, draft, isParsing],
+  );
+
+  const updateDraft = useCallback((patch: Partial<ComposerDraft>) => {
+    setDraft((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const updateAssumption = useCallback((index: number, value: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      assumptions: prev.assumptions.map((item, i) =>
+        i === index ? { ...item, value } : item,
+      ),
+    }));
+  }, []);
+
+  const commit = useCallback(async (): Promise<MealEntryView | null> => {
+    if (isSaving) return null;
+    if (!draft.title.trim() || draft.ingredients.length === 0) {
+      setError("Add a meal name and at least one ingredient first.");
+      return null;
+    }
+
+    setIsSaving(true);
+    setError(null);
+
+    const transcript: ChatTurn[] = messages.map((message) => ({
+      role: message.role,
+      content: message.content,
+    }));
+    const firstUserMessage = messages.find(
+      (message) => message.role === "user",
+    )?.content;
+
+    const payload: MealDraft = {
+      date: draft.date,
+      timestamp: draft.timestamp,
+      slot: draft.slot,
+      title: draft.title.trim(),
+      ingredients: draft.ingredients,
+      macros: draft.macros,
+      assumptions: draft.assumptions,
+      visualMode: draft.visualMode ?? "none",
+      chatNote: draft.chatNote ?? firstUserMessage,
+      transcript,
+      sourceEntryId: draft.sourceEntryId,
+    };
+
+    try {
+      const saved = editingId
+        ? await updateMeal(editingId, {
+            ...payload,
+            visualUrl: draft.visualUrl ?? null,
+          })
+        : await createMeal(payload);
+      return saved;
+    } catch (saveError) {
+      console.error("commit error:", saveError);
+      setError(
+        saveError instanceof Error ? saveError.message : "Failed to save meal",
+      );
+      return null;
+    } finally {
+      setIsSaving(false);
+    }
+  }, [draft, messages, editingId, isSaving]);
+
+  return {
+    draft,
+    setDraft,
+    updateDraft,
+    updateAssumption,
+    messages,
+    clarifyingOptions,
+    readyToCommit,
+    recentEntries,
+    chooseRecent,
+    sendMessage,
+    isParsing,
+    isSaving,
+    error,
+    setError,
+    commit,
+    slotLabel: SLOT_LABELS[draft.slot],
+  };
+}

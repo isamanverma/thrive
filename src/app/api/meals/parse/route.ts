@@ -1,0 +1,252 @@
+import { NextRequest, NextResponse } from "next/server";
+
+import { auth } from "@clerk/nextjs/server";
+import {
+  countAssistantTurns,
+  LlmError,
+  MAX_CLARIFYING_TURNS,
+  parseMealMessage,
+  type ClarifyOption,
+} from "@/lib/llm";
+import { addDays, isDateKey, todayDateKey } from "@/lib/mealDate";
+import {
+  isSlot,
+  parseMealPatch,
+  toMealEntryView,
+  ValidationError,
+  type ChatTurn,
+  type MealDraft,
+  type Slot,
+} from "@/lib/mealEntry";
+import { checkParseRateLimit } from "@/lib/parseRateLimit";
+import { prisma } from "@/lib/prisma";
+import { logTelemetry } from "@/lib/telemetry";
+
+export const dynamic = "force-dynamic";
+
+const MAX_MESSAGE_LENGTH = 1000;
+const MAX_HISTORY_TURNS = 20;
+const RECENT_ENTRY_DAYS = 7;
+const RECENT_ENTRY_LIMIT = 10;
+
+interface ParsedBody {
+  message: string;
+  date: string;
+  slot?: Slot;
+  history: ChatTurn[];
+  currentDraft?: Partial<MealDraft>;
+}
+
+function jsonError(
+  message: string,
+  status: number,
+  extra?: Record<string, unknown>,
+): NextResponse {
+  return NextResponse.json({ error: message, ...extra }, { status });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+const DRAFT_KEYS = [
+  "date",
+  "timestamp",
+  "slot",
+  "title",
+  "ingredients",
+  "macros",
+  "assumptions",
+  "visualUrl",
+  "visualMode",
+  "chatNote",
+  "transcript",
+  "sourceEntryId",
+];
+
+function parseHistory(raw: unknown): ChatTurn[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) {
+    throw new ValidationError("history must be an array");
+  }
+  if (raw.length > MAX_HISTORY_TURNS) {
+    throw new ValidationError("history has too many turns");
+  }
+  return raw.map((item, index) => {
+    if (!isRecord(item)) {
+      throw new ValidationError(`history[${index}] must be an object`);
+    }
+    if (item.role !== "user" && item.role !== "assistant") {
+      throw new ValidationError(
+        `history[${index}].role must be user or assistant`,
+      );
+    }
+    if (
+      typeof item.content !== "string" ||
+      item.content.length > 4000
+    ) {
+      throw new ValidationError(
+        `history[${index}].content must be a string up to 4000 chars`,
+      );
+    }
+    return { role: item.role, content: item.content };
+  });
+}
+
+function parseCurrentDraft(raw: unknown): Partial<MealDraft> | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!isRecord(raw)) {
+    throw new ValidationError("currentDraft must be an object");
+  }
+  const filtered: Record<string, unknown> = {};
+  for (const key of DRAFT_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(raw, key)) {
+      filtered[key] = raw[key];
+    }
+  }
+  if (Object.keys(filtered).length === 0) return undefined;
+  return parseMealPatch(filtered) as Partial<MealDraft>;
+}
+
+function parseRequestBody(raw: unknown): ParsedBody {
+  if (!isRecord(raw)) {
+    throw new ValidationError("Request body must be an object");
+  }
+  if (typeof raw.message !== "string" || !raw.message.trim()) {
+    throw new ValidationError("message is required");
+  }
+  const message = raw.message.trim();
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    throw new ValidationError(
+      `message must be ${MAX_MESSAGE_LENGTH} characters or fewer`,
+    );
+  }
+
+  let date = todayDateKey();
+  if (raw.date !== undefined) {
+    if (!isDateKey(raw.date)) {
+      throw new ValidationError("date must be YYYY-MM-DD");
+    }
+    date = raw.date;
+  }
+
+  let slot: Slot | undefined;
+  if (raw.slot !== undefined && raw.slot !== null) {
+    if (!isSlot(raw.slot)) {
+      throw new ValidationError(
+        "slot must be breakfast, lunch, snack, or dinner",
+      );
+    }
+    slot = raw.slot;
+  }
+
+  const history = parseHistory(raw.history);
+  const currentDraft = parseCurrentDraft(raw.currentDraft);
+
+  return { message, date, slot, history, currentDraft };
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const { userId } = await auth();
+    if (!userId) return jsonError("Unauthorized", 401);
+
+    const user = await prisma.user.findUnique({ where: { clerkId: userId } });
+    if (!user) return jsonError("User not found", 404);
+
+    const body: unknown = await request.json().catch(() => {
+      throw new ValidationError("Invalid JSON body");
+    });
+    const { message, date, slot, history, currentDraft } =
+      parseRequestBody(body);
+
+    const limit = checkParseRateLimit(user.id);
+    if (!limit.ok) {
+      return jsonError("Too many requests", 429, {
+        retryAfter: limit.retryAfter,
+      });
+    }
+
+    const recentRows = await prisma.mealEntry.findMany({
+      where: {
+        userId: user.id,
+        date: { gte: addDays(date, -RECENT_ENTRY_DAYS), lte: date },
+      },
+      orderBy: { timestamp: "desc" },
+      take: RECENT_ENTRY_LIMIT,
+    });
+    const recentEntries = recentRows.map(toMealEntryView);
+
+    let llmResult;
+    try {
+      llmResult = await parseMealMessage({
+        message,
+        date,
+        slot,
+        history,
+        currentDraft: currentDraft ?? null,
+        recentEntries,
+      });
+    } catch (llmError) {
+      logTelemetry("meal_parse_failure", {
+        message:
+          llmError instanceof Error ? llmError.message : "Unknown LLM error",
+      });
+      if (llmError instanceof LlmError) {
+        if (llmError.status === 429) {
+          return jsonError(llmError.message, 429);
+        }
+        if (llmError.status === 500) {
+          return jsonError(llmError.message, 500);
+        }
+      }
+      return jsonError("Could not parse meal", 502);
+    }
+
+    const turnCount = countAssistantTurns(history);
+    const forceCommit = turnCount >= MAX_CLARIFYING_TURNS;
+    const clarifyingQuestion = forceCommit
+      ? null
+      : llmResult.clarifyingQuestion;
+    const clarifyingOptions: ClarifyOption[] = forceCommit
+      ? []
+      : llmResult.clarifyingOptions;
+    const readyToCommit = forceCommit ? true : llmResult.readyToCommit;
+
+    const firstUserMessage =
+      history.find((turn) => turn.role === "user")?.content ?? message;
+    const transcript: ChatTurn[] = [
+      ...history,
+      { role: "user", content: message },
+      ...(clarifyingQuestion
+        ? [{ role: "assistant" as const, content: clarifyingQuestion }]
+        : []),
+    ];
+
+    const draft: MealDraft = {
+      ...llmResult.draft,
+      date,
+      slot: llmResult.draft.slot ?? slot ?? "snack",
+      visualMode: "none",
+      chatNote: firstUserMessage,
+      transcript,
+    };
+
+    return NextResponse.json({
+      draft,
+      clarifyingQuestion,
+      clarifyingOptions,
+      readyToCommit,
+      turnCount,
+    });
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      return jsonError(error.message, 400);
+    }
+    if (error instanceof SyntaxError) {
+      return jsonError("Invalid JSON body", 400);
+    }
+    console.error("POST /api/meals/parse error:", error);
+    return jsonError("Failed to parse meal", 500);
+  }
+}
