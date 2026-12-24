@@ -206,6 +206,8 @@ describe("callOpenCodeChat (openai SDK)", () => {
     process.env.OPENCODE_API_KEY = "test-opencode-key";
     process.env.OPENCODE_MODEL = "iceman-free";
     delete process.env.OPENCODE_BASE_URL;
+    delete process.env.OPENAI_BASE_URL;
+    delete process.env.OPENAI_MODEL;
   });
 
   afterAll(() => {
@@ -240,6 +242,7 @@ describe("callOpenCodeChat (openai SDK)", () => {
         temperature: 0.2,
         max_tokens: 1500,
         response_format: { type: "json_object" },
+        reasoning_effort: "none",
       }),
     );
   });
@@ -260,12 +263,31 @@ describe("callOpenCodeChat (openai SDK)", () => {
     );
   });
 
-  it("respects OPENCODE_BASE_URL override and strips trailing slash", async () => {
+  it("respects OPENCODE_BASE_URL / OPENAI_BASE_URL overrides and strips trailing slash", async () => {
     process.env.OPENCODE_BASE_URL = "https://example.test/v1/";
     mockCreate.mockResolvedValueOnce(okCompletion('{"ok":true}'));
     await callOpenCodeChat([{ role: "user", content: "hi" }]);
     expect(mockOpenAIConstructor).toHaveBeenCalledWith(
       expect.objectContaining({ baseURL: "https://example.test/v1" }),
+    );
+
+    mockOpenAIConstructor.mockReset();
+    delete process.env.OPENCODE_BASE_URL;
+    process.env.OPENAI_BASE_URL = "https://opencode.ai/inference/go/v1/";
+    mockCreate.mockResolvedValueOnce(okCompletion('{"ok":true}'));
+    await callOpenCodeChat([{ role: "user", content: "hi" }]);
+    expect(mockOpenAIConstructor).toHaveBeenCalledWith(
+      expect.objectContaining({ baseURL: "https://opencode.ai/inference/go/v1" }),
+    );
+  });
+
+  it("falls back to OPENAI_MODEL when OPENCODE_MODEL is unset", async () => {
+    delete process.env.OPENCODE_MODEL;
+    process.env.OPENAI_MODEL = "hy4-flash";
+    mockCreate.mockResolvedValueOnce(okCompletion('{"ok":true}'));
+    await callOpenCodeChat([{ role: "user", content: "hi" }]);
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "hy4-flash" }),
     );
   });
 

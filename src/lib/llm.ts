@@ -349,9 +349,13 @@ function getOpenCodeConfig(): {
     throw new LlmError("OPENCODE_API_KEY is not configured", 500);
   }
   const model =
-    process.env.OPENCODE_MODEL?.trim() || DEFAULT_OPENCODE_MODEL;
+    process.env.OPENCODE_MODEL?.trim() ||
+    process.env.OPENAI_MODEL?.trim() ||
+    DEFAULT_OPENCODE_MODEL;
   const baseUrl = (
-    process.env.OPENCODE_BASE_URL?.trim() || DEFAULT_OPENCODE_BASE_URL
+    process.env.OPENCODE_BASE_URL?.trim() ||
+    process.env.OPENAI_BASE_URL?.trim() ||
+    DEFAULT_OPENCODE_BASE_URL
   ).replace(/\/+$/, "");
   return { apiKey, model, baseUrl };
 }
@@ -453,6 +457,9 @@ export async function callOpenCodeChat(
       temperature: 0.2,
       max_tokens: 1500,
       response_format: { type: "json_object" },
+      // Meal parsing is extraction, not deep reasoning. Disabling reasoning keeps
+      // responses fast and stops reasoning tokens from crowding out the JSON content.
+      reasoning_effort: "none",
     });
   } catch (error) {
     throw mapOpenCodeError(error);

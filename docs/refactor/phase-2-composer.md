@@ -24,17 +24,18 @@
 - **SDK:** official `openai` npm package (`^7.82.1`) — installed with `npm install openai --legacy-peer-deps` (repo has an existing `@clerk/nextjs` peer conflict with Next 16).
 - **Client config** (`createOpenCodeClient` in `src/lib/llm.ts`):
   - `new OpenAI({ apiKey: OPENCODE_API_KEY, baseURL: OPENCODE_BASE_URL || "https://opencode.ai/inference/openai/v1", timeout: 20000, maxRetries: 0, defaultHeaders: { "x-opencode-session": "thrive-<id>", "User-Agent": "thrive-app/1.0" } })`
-- **Call:** `client.chat.completions.create({ model, messages, temperature: 0.2, max_tokens: 1500, response_format: { type: "json_object" } })`
-- **Model:** `OPENCODE_MODEL` (currently `iceman-free`), default constant `DEFAULT_OPENCODE_MODEL = "iceman-free"`.
-- **Auth/env:** `OPENCODE_API_KEY` required; optional `OPENCODE_BASE_URL`.
+- **Call:** `client.chat.completions.create({ model, messages, temperature: 0.2, max_tokens: 1500, response_format: { type: "json_object" }, reasoning_effort: "none" })`. `reasoning_effort: "none"` is important for reasoning models like `hy4-flash`: otherwise reasoning tokens consume the whole `max_tokens` budget and `content` comes back `null` (`finish_reason: "length"`).
+- **Model:** `OPENCODE_MODEL` (or `OPENAI_MODEL`) — currently `hy4-flash`; default constant `DEFAULT_OPENCODE_MODEL = "iceman-free"`.
+- **Auth/env:** `OPENCODE_API_KEY` required; base URL from `OPENCODE_BASE_URL` or `OPENAI_BASE_URL`, default `https://opencode.ai/inference/openai/v1`. Current `.env` uses `OPENAI_BASE_URL=https://opencode.ai/inference/go/v1` (OpenCode Go).
 - **Response strategy:** JSON object mode + our own shape validation/normalization + one repair retry on invalid JSON.
 - **Error mapping:** provider 429 → `LlmError(429)` with provider message (route returns 429); 401/403 → 502 auth failed; other HTTP/provider errors → 502; SDK timeout (`APIConnectionTimeoutError` / `AbortError`) → 504; missing key → 500.
 
 ### Live check note (2026-12-24)
 
-- `GET https://opencode.ai/inference/openai/v1/models` with the `.env` key → `200` (145 models, `iceman-free` present, free, `api.chat-completions.base_url = https://opencode.ai/inference/openai/v1`).
-- `POST .../chat/completions` with `iceman-free` (and other free models: `hy4-flash-free`, `deepseek-v4.1-flash-free`, `big-pickle`) → `429 FreeUsageLimitError: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going...`.
-- Free models are restricted to the OpenCode app from external clients. The integration is wired correctly; set `OPENCODE_MODEL` to a paid/Go model when you want live responses. Until then, composer calls fail gracefully with `429` and the provider message.
+- Plain `/inference/openai/v1` + `iceman-free` / `iceman-contributor` dropped to a 429 / model-unavailable path; request via **`OPENAI_BASE_URL=https://opencode.ai/inference/go/v1`** with **`OPENCODE_MODEL=hy4-flash`** works.
+- Verified live through `parseMealMessage("2 eggs, toast, and a little butter")` (~4s): returned title, 3 ingredients with calories, macros `335/17/26/17`, 3 assumptions, a clarifying question with 3 calorie-delta options.
+- `iceman-contributor` is not included in OpenCode Go (`400 Model iceman-contributor isn't included in OpenCode Go`); the Go catalog has `iceman-contributor-free` but it requires enabling training-data paid endpoints in console privacy settings. We set `.env` to `OPENCODE_MODEL=hy4-flash`.
+- Without `reasoning_effort: "none"`, `hy4-flash` spent all 1500 output tokens on reasoning (`reasoning_tokens: 1500`, `content: null`, `finish_reason: length`). With it, responses are ~3-4s with reasoning tokens 0.
 
 ## Steps (implemented)
 
