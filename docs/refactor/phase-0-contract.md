@@ -1,0 +1,36 @@
+# Phase 0 — Contract Sign-off and Prep
+
+**Goal:** Freeze the contract and set up a safe workspace. No runtime code changes.
+
+**Status:** ✅ Completed 2026-12-24 on branch `refactor/conversational-meal-log`.
+
+**Depends on:** nothing.
+
+**Owns:** `docs/refactor/**` only.
+
+## Decisions locked
+
+- **Branch:** `refactor/conversational-meal-log` (created from `main`, baseline work committed as `39f9771`).
+- **LLM provider (Phase 2):** OpenAI `gpt-4o-mini` via `openai` SDK; env `OPENAI_API_KEY`, optional `OPENAI_MODEL`.
+- **Visuals v1:** `visualMode: "none"`. Schema/UI reserve the visual slot; sketch/photo deferred.
+- **Targets:** Mifflin-St Jeor + activity factor + goal adjustment + fallback (see contract).
+- **Placeholder pages (Phase 4):** delete exercise-plans, saved-exercises, notifications; keep progress-tracker, profile, settings as static shells.
+- **Referenced screenshots:** captured in [`ui-reference.md`](./ui-reference.md); contract amended with `Ingredient.calories?` and `ClarifyOption`.
+
+## Steps
+
+- [x] **1. Clean the working tree.** Pre-existing uncommitted work committed on the branch (`chore: checkpoint dashboard and redis cache work before refactor`).
+- [x] **2. Read and sign off** [`meal-entry-contract.md`](./meal-entry-contract.md).
+- [x] **3. Pick LLM provider:** OpenAI `gpt-4o-mini` (defaults recorded above).
+- [x] **4. Backup the database.** `pg_dump` failed (server PostgreSQL 17.12 vs local `pg_dump` 14.22), so backed up via Prisma JSON export:
+  - File: `/Users/amankumarverma/Code/thrive-backups/backup-pre-refactor-2026-12-24.json` (outside repo)
+  - Rows: user 2, userPreference 2, userRecipe 0, mealPlan 39, mealPlanItem 7, mealDish 8, progress 6, recipe 11, recipeIngredient 55
+- [x] **5. Decide placeholder pages** (default accepted above).
+- [ ] **6. Add local LLM key (user action, needed before Phase 2):** put `OPENAI_API_KEY=...` (and optionally `OPENAI_MODEL=gpt-4o-mini`) in `.env.local` or `.env` locally; never commit it. `.env.local.example` is updated in Phase 2.
+
+## Done when
+
+- Branch created; dirty work committed.
+- Contract reviewed and decisions recorded.
+- Database backup taken.
+- Baseline checks run on branch (see Phase 1 precondition; results noted in repo handoff).
