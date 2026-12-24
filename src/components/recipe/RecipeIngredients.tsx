@@ -53,7 +53,7 @@ export function RecipeIngredients({ ingredients }: RecipeIngredientsProps) {
       <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4">
         {ingredients.map((ingredient, index) => (
           <div
-            key={ingredient.id || index}
+            key={`${ingredient.id}-${index}`}
             className="flex flex-col items-center text-center"
           >
             <div className="mb-2 h-24 w-24 rounded-full bg-muted p-2 overflow-hidden">

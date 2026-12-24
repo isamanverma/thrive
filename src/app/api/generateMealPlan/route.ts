@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { redis, invalidateUserCache } from "@/lib/redis";
 
 interface MealPlanRequest {
   startDate: string;
@@ -261,6 +262,10 @@ export async function POST(request: NextRequest) {
           }
         }
       }
+    }
+
+    if (redis) {
+      await invalidateUserCache(dbUser.id);
     }
 
     return NextResponse.json({

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
+import { redis, invalidateUserCache } from "@/lib/redis";
 
 function parseDate(dateStr: string): Date {
   const [year, month, day] = dateStr.split("-").map(Number);
@@ -123,6 +124,10 @@ export async function POST(request: NextRequest) {
         });
       }
 
+      if (redis) {
+        await invalidateUserCache(user.id);
+      }
+
       return NextResponse.json({
         success: true,
         action: "removed",
@@ -221,6 +226,10 @@ export async function POST(request: NextRequest) {
           order: i,
         },
       });
+    }
+
+    if (redis) {
+      await invalidateUserCache(user.id);
     }
 
     return NextResponse.json({

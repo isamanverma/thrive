@@ -1,7 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Dumbbell } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Dumbbell,
+  Coffee,
+  UtensilsCrossed,
+  Utensils,
+  Cookie,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 import { addDays, isToday as isTodayFn } from "date-fns";
 import { motion } from "motion/react";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
@@ -11,7 +21,7 @@ import {
   ExerciseCard,
   type Exercise,
 } from "@/components/dashboard/ExerciseCard";
-import { WeeklyProgressChart } from "@/components/dashboard/WeeklyProgressChart";
+
 import { DailyProgressPanel } from "@/components/dashboard/DailyProgressPanel";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -89,6 +99,20 @@ export default function DashboardPage() {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const { data, loading, error, toggleMeal } = useDashboardData(selectedDate);
   const [exercises] = useState(dummyExercises);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
+    {},
+  );
+
+  const toggleGroup = (type: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [type]: !prev[type] }));
+  };
+
+  const mealIcons = {
+    Breakfast: Coffee,
+    Lunch: UtensilsCrossed,
+    Dinner: Utensils,
+    Snack: Cookie,
+  };
 
   const isToday = isTodayFn(selectedDate);
 
@@ -97,33 +121,21 @@ export default function DashboardPage() {
   const mealData =
     data?.todayMeals.map((m) => ({ ...m, completed: m.completed })) ?? [];
 
-  const weeklyMealCompletion = data?.weeklyData.map((d) =>
-    d.caloriesConsumed !== null
-      ? Math.min(
-          100,
-          Math.round(
-            (d.caloriesConsumed / Math.max(data.stats.totalCaloriesToday, 1)) *
-              100,
-          ),
-        )
-      : 0,
-  ) ?? [0, 0, 0, 0, 0, 0, 0];
-
-  const weeklyExerciseData = [60, 65, 70, 68, 75, 78, 72];
-
-  // Calculate adherence
-  const adherence = data?.weeklyData
-    ? Math.round(
-        (data.weeklyData.filter(
-          (d) =>
-            d.caloriesConsumed !== null &&
-            d.caloriesConsumed >=
-              0.8 * Math.max(data.stats.totalCaloriesToday, 1),
-        ).length /
-          Math.max(data.weeklyData.length, 1)) *
-          100,
-      )
-    : 0;
+  // Group meals by type and sort incomplete first
+  const mealGroups = {
+    Breakfast: mealData
+      .filter((m) => m.type === "Breakfast")
+      .sort((a, b) => Number(a.completed) - Number(b.completed)),
+    Lunch: mealData
+      .filter((m) => m.type === "Lunch")
+      .sort((a, b) => Number(a.completed) - Number(b.completed)),
+    Dinner: mealData
+      .filter((m) => m.type === "Dinner")
+      .sort((a, b) => Number(a.completed) - Number(b.completed)),
+    Snack: mealData
+      .filter((m) => m.type === "Snack")
+      .sort((a, b) => Number(a.completed) - Number(b.completed)),
+  };
 
   // Exercise summary
   const exerciseTotal = exercises.length;
@@ -133,12 +145,14 @@ export default function DashboardPage() {
     return sum + (match ? parseInt(match[1], 10) : 0);
   }, 0);
 
-  // Meal types for progress panel
-  const mealTypes = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
-  const mealStatuses = mealTypes.map((type) => ({
-    type,
-    completed: mealData.find((m) => m.type === type)?.completed ?? false,
+  const mealStatuses = mealData.map((m) => ({
+    type: m.type,
+    completed: m.completed,
   }));
+
+  const caloriesConsumed = mealData
+    .filter((m) => m.completed)
+    .reduce((sum, m) => sum + m.calories, 0);
 
   if (loading) {
     return (
@@ -206,12 +220,7 @@ export default function DashboardPage() {
             >
               <ChevronRight className="w-4 h-4" />
             </Button>
-            {data && data.stats.streakDays > 0 && (
-              <span className="text-sm text-muted-foreground whitespace-nowrap ml-2">
-                🔥 {data.stats.streakDays} day
-                {data.stats.streakDays > 1 ? "s" : ""}
-              </span>
-            )}
+
             {!isToday && (
               <Button
                 variant="outline"
@@ -228,7 +237,7 @@ export default function DashboardPage() {
         {/* Daily Progress Panel */}
         {data && (
           <DailyProgressPanel
-            caloriesConsumed={data.stats.caloriesConsumedToday}
+            caloriesConsumed={caloriesConsumed}
             caloriesTarget={data.stats.totalCaloriesToday}
             meals={mealStatuses}
             exerciseDuration={exerciseDuration}
@@ -238,9 +247,9 @@ export default function DashboardPage() {
         )}
 
         {/* Bento Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
           {/* Meals */}
-          <div className="md:col-span-2">
+          <div>
             <div className="flex items-center gap-2 mb-4">
               <h3 className="text-lg font-semibold">Meals</h3>
               <Badge variant="secondary">{mealData.length} today</Badge>
@@ -255,21 +264,63 @@ export default function DashboardPage() {
                 </Button>
               </div>
             ) : (
-              <motion.ul
-                className="divide-y divide-border/50"
-                variants={listVariants}
-                initial="hidden"
-                animate="show"
-              >
-                {mealData.map((meal) => (
-                  <motion.li key={meal.id} variants={mealVariants}>
-                    <MealCard
-                      meal={meal as Meal}
-                      onToggleComplete={toggleMeal}
-                    />
-                  </motion.li>
-                ))}
-              </motion.ul>
+              <div className="space-y-6 max-w-xl mx-auto">
+                {Object.entries(mealGroups).map(([type, meals]) => {
+                  const allComplete = meals.every((m) => m.completed);
+                  const isExpanded = expandedGroups[type] ?? !allComplete;
+                  const Icon = mealIcons[type as keyof typeof mealIcons];
+                  return (
+                    meals.length > 0 && (
+                      <div
+                        key={type}
+                        className={`transition-all duration-300 rounded-lg ${allComplete ? "opacity-60" : ""}`}
+                      >
+                        <button
+                          onClick={() => toggleGroup(type)}
+                          className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/5 transition-all text-left ${allComplete ? "opacity-80" : ""}`}
+                        >
+                          <Icon className="w-4 h-4 text-muted-foreground" />
+                          <span
+                            className={`text-sm font-medium text-muted-foreground flex-1 ${allComplete ? "line-through" : ""}`}
+                          >
+                            {type}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {meals.filter((m) => m.completed).length}/
+                            {meals.length}
+                          </span>
+                          {isExpanded ? (
+                            <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+                          )}
+                        </button>
+                        <div
+                          className={`transition-all duration-300 overflow-hidden ${isExpanded ? "max-h-[1000px] opacity-100 mt-1 space-y-2" : "max-h-0 opacity-0"}`}
+                        >
+                          {meals.map((meal) => (
+                            <motion.div
+                              key={meal.id}
+                              variants={mealVariants}
+                              layout="position"
+                              transition={{
+                                type: "spring",
+                                stiffness: 400,
+                                damping: 30,
+                              }}
+                            >
+                              <MealCard
+                                meal={meal as Meal}
+                                onToggleComplete={toggleMeal}
+                              />
+                            </motion.div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  );
+                })}
+              </div>
             )}
           </div>
 
@@ -301,32 +352,6 @@ export default function DashboardPage() {
             )}
           </div>
         </div>
-
-        {/* Weekly Progress */}
-        {data && (
-          <div className="mt-6">
-            <div className="flex items-center gap-2 mb-4">
-              <h3 className="text-lg font-semibold">Weekly Progress</h3>
-              <Badge variant="secondary">{adherence}% adherence</Badge>
-            </div>
-            <WeeklyProgressChart
-              mealData={weeklyMealCompletion}
-              exerciseData={weeklyExerciseData}
-              labels={data.weeklyData.map((d) => d.day)}
-              adherence={adherence}
-            />
-            <div className="flex items-center justify-center gap-6 mt-2">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-green-500"></div>
-                <span className="text-sm text-muted-foreground">Meals</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-blue-600"></div>
-                <span className="text-sm text-muted-foreground">Exercise</span>
-              </div>
-            </div>
-          </div>
-        )}
       </main>
     </div>
   );

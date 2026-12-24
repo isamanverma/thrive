@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { redis, getUserCacheVersion } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +49,20 @@ export async function GET(request: NextRequest) {
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    const cacheVersion = await getUserCacheVersion(user.id);
+    const cacheKey = `dashboard:overview:${user.id}:${targetDate.toISOString().split("T")[0]}:v${cacheVersion}`;
+
+    if (redis) {
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) {
+          return NextResponse.json(cached);
+        }
+      } catch (err) {
+        console.error("Redis get error:", err);
+      }
     }
 
     const dayOfWeek = targetDate.getDay();
@@ -118,25 +133,23 @@ export async function GET(request: NextRequest) {
         }
 
         if (dishes.length > 0) {
-          const primary = dishes[0];
-          todayMeals.push({
-            id: item.id,
-            name:
-              dishes.length > 1
-                ? `${primary.name} +${dishes.length - 1}`
-                : primary.name,
-            type: (item.mealType.charAt(0).toUpperCase() +
-              item.mealType.slice(1)) as
-              | "Breakfast"
-              | "Lunch"
-              | "Dinner"
-              | "Snack",
-            image: primary.image,
-            completed: false,
-            spoonacularId: primary.sourceId
-              ? parseInt(primary.sourceId)
-              : undefined,
-            calories: dishes.reduce((sum, d) => sum + d.calories, 0),
+          dishes.forEach((dish, index) => {
+            todayMeals.push({
+              id: `${item.id}-${index}`,
+              name: dish.name,
+              type: (item.mealType.charAt(0).toUpperCase() +
+                item.mealType.slice(1)) as
+                | "Breakfast"
+                | "Lunch"
+                | "Dinner"
+                | "Snack",
+              image: dish.image,
+              completed: false,
+              spoonacularId: dish.sourceId
+                ? parseInt(dish.sourceId)
+                : undefined,
+              calories: dish.calories,
+            });
           });
         }
       }
@@ -186,7 +199,7 @@ export async function GET(request: NextRequest) {
     );
     const caloriesConsumedToday = todayProgress?.caloriesConsumed ?? 0;
 
-    return NextResponse.json({
+    const responseData = {
       user: {
         name: user.name,
         weight: user.weight,
@@ -205,7 +218,17 @@ export async function GET(request: NextRequest) {
         ),
         streakDays: calculateStreak(progressEntries),
       },
-    });
+    };
+
+    if (redis) {
+      try {
+        await redis.set(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
+      } catch (err) {
+        console.error("Redis set error:", err);
+      }
+    }
+
+    return NextResponse.json(responseData);
   } catch (error) {
     console.error("Error loading dashboard overview:", error);
     return NextResponse.json(

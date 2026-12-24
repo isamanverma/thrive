@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Circle } from "lucide-react";
+import { Check } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { CalorieRing } from "./CalorieRing";
 
 interface DailyProgressPanelProps {
@@ -30,6 +31,19 @@ export function DailyProgressPanel({
   const exerciseProgress =
     exerciseTotal > 0 ? (exerciseCompleted / exerciseTotal) * 100 : 0;
 
+  // Group meals by type for per-slot progress tracking
+  const mealsByType = mealTypeOrder.reduce(
+    (acc, type) => {
+      const typeMeals = meals.filter((m) => m.type === type);
+      acc[type] = {
+        total: typeMeals.length,
+        completed: typeMeals.filter((m) => m.completed).length,
+      };
+      return acc;
+    },
+    {} as Record<string, { total: number; completed: number }>,
+  );
+
   return (
     <div className="border-t border-b py-6">
       <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x">
@@ -50,19 +64,56 @@ export function DailyProgressPanel({
               {completedMeals} of {totalMeals} completed
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            {mealTypeOrder.map((type) => {
-              const meal = meals.find((m) => m.type === type);
-              const isCompleted = meal?.completed ?? false;
+          <div className="flex flex-wrap gap-2">
+            {mealTypeOrder.map((type, index) => {
+              const slot = mealsByType[type];
+              if (slot.total === 0) return null;
+
+              const allCompleted = slot.completed === slot.total;
+              const partiallyCompleted =
+                slot.completed > 0 && slot.completed < slot.total;
+
               return (
-                <div key={type} className="flex items-center gap-1.5">
-                  {isCompleted ? (
-                    <Check className="h-3.5 w-3.5 text-amber-500" />
-                  ) : (
-                    <Circle className="h-3.5 w-3.5 text-muted-foreground/40" />
-                  )}
-                  <span className="text-xs text-muted-foreground">{type}</span>
-                </div>
+                <motion.div
+                  key={type}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ delay: index * 0.06, duration: 0.25 }}
+                  className={`
+                    relative flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 cursor-default
+                    ${
+                      allCompleted
+                        ? "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-500/20"
+                        : partiallyCompleted
+                          ? "bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-500/20"
+                          : "bg-muted/60 text-muted-foreground border border-border/50 hover:bg-muted/80"
+                    }
+                  `}
+                >
+                  <AnimatePresence mode="popLayout">
+                    {allCompleted ? (
+                      <motion.div
+                        key="check"
+                        initial={{ scale: 0, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0, opacity: 0 }}
+                        transition={{
+                          type: "spring",
+                          stiffness: 600,
+                          damping: 20,
+                        }}
+                      >
+                        <Check className="h-3.5 w-3.5" strokeWidth={3} />
+                      </motion.div>
+                    ) : (
+                      <span className="tabular-nums min-w-[28px] text-center">
+                        {slot.completed}/{slot.total}
+                      </span>
+                    )}
+                  </AnimatePresence>
+                  <span>{type}</span>
+                </motion.div>
               );
             })}
           </div>

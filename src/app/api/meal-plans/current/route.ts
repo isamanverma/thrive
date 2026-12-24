@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { redis, getUserCacheVersion, invalidateUserCache } from "@/lib/redis";
 
 interface DishPayload {
   recipeId: string;
@@ -86,6 +87,20 @@ export async function GET(request: NextRequest) {
     const endOfWeek = new Date(startOfWeek);
     endOfWeek.setDate(startOfWeek.getDate() + 6);
     endOfWeek.setHours(23, 59, 59, 999);
+
+    const cacheVersion = await getUserCacheVersion(user.id);
+    const cacheKey = `meal-plans:current:${user.id}:${startOfWeek.toISOString().split("T")[0]}:v${cacheVersion}`;
+
+    if (redis) {
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) {
+          return NextResponse.json(cached);
+        }
+      } catch (err) {
+        console.error("Redis get error:", err);
+      }
+    }
 
     // Try to find existing meal plan for current week
     let mealPlan = await prisma.mealPlan.findFirst({
@@ -174,12 +189,22 @@ export async function GET(request: NextRequest) {
         };
       });
 
-      return NextResponse.json({
+      const responseData = {
         mealPlanId: mealPlan.id,
         weeklyMeals,
         startDate: mealPlan.startDate,
         endDate: mealPlan.endDate,
-      });
+      };
+
+      if (redis) {
+        try {
+          await redis.set(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
+        } catch (err) {
+          console.error("Redis set error:", err);
+        }
+      }
+
+      return NextResponse.json(responseData);
     }
 
     // If no meal plan exists, create an empty one and return
@@ -191,12 +216,23 @@ export async function GET(request: NextRequest) {
           endDate: endOfWeek,
         },
       });
-      return NextResponse.json({
+
+      const responseData = {
         mealPlanId: null,
         weeklyMeals: {},
         startDate: startOfWeek.toISOString(),
         endDate: endOfWeek.toISOString(),
-      });
+      };
+
+      if (redis) {
+        try {
+          await redis.set(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
+        } catch (err) {
+          console.error("Redis set error:", err);
+        }
+      }
+
+      return NextResponse.json(responseData);
     }
   } catch (error) {
     console.error("Error loading meal plan:", error);
@@ -390,6 +426,10 @@ export async function POST(request: NextRequest) {
           });
         }
       }
+    }
+
+    if (redis) {
+      await invalidateUserCache(user.id);
     }
 
     return NextResponse.json({
