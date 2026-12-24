@@ -33,7 +33,7 @@
 ### Live check note (2026-12-24)
 
 - Plain `/inference/openai/v1` + `iceman-free` / `iceman-contributor` dropped to a 429 / model-unavailable path; request via **`OPENAI_BASE_URL=https://opencode.ai/inference/go/v1`** with **`OPENCODE_MODEL=hy4-flash`** works.
-- Verified live through `parseMealMessage("2 eggs, toast, and a little butter")` (~4s): returned title, 3 ingredients with calories, macros `335/17/26/17`, 3 assumptions, a clarifying question with 3 calorie-delta options.
+- Verified live through `parseMealMessage("2 eggs, toast, and a little butter")` and `"2 egg and 4 bread sandwitch. used 2 spoons of roasted garlic mayo and 2 small sachet of ketchup"` (~4–9s): the sandwich call returned title, 4 ingredients, macros `684/27/66/34`, and **4 specific questions** (mayo spoon size, bread type, how eggs were cooked, extras like cheese) each with calorie-delta options; `readyToCommit: false`.
 - `iceman-contributor` is not included in OpenCode Go (`400 Model iceman-contributor isn't included in OpenCode Go`); the Go catalog has `iceman-contributor-free` but it requires enabling training-data paid endpoints in console privacy settings. We set `.env` to `OPENCODE_MODEL=hy4-flash`.
 - Without `reasoning_effort: "none"`, `hy4-flash` spent all 1500 output tokens on reasoning (`reasoning_tokens: 1500`, `content: null`, `finish_reason: length`). With it, responses are ~3-4s with reasoning tokens 0.
 
@@ -56,10 +56,11 @@ Local `.env` contains `OPENCODE_API_KEY=...` and `OPENCODE_MODEL=iceman-free`.
 
 - Exports `createOpenCodeClient`, `callOpenCodeChat`, `parseMealMessage(input: ParseLlmInput): Promise<ParseLlmResult>`, `buildMessages`, `extractJsonObject`, `normalizeParseResponse`, `normalizeClarifyOptions`, `countAssistantTurns`, `LlmError`, `MAX_CLARIFYING_TURNS = 2`, `OPENCODE_TIMEOUT_MS = 20000`, `DEFAULT_OPENCODE_BASE_URL`, `DEFAULT_OPENCODE_MODEL = "iceman-free"`.
 - `callOpenCodeChat` uses the `openai` SDK (typed messages, `response_format: { type: "json_object" }`), maps SDK/provider errors to `LlmError`, handles string or array content parts.
-- System prompt requires ONLY JSON with shape: `title`, `slot`, `ingredients[{name,amount,unit,calories?}]`, `macros{calories,protein,carbs,fat}`, `assumptions[{label,value,confidence?}]`, `clarifyingQuestion|null`, `clarifyingOptions[{label,caloriesDelta?}]`, `readyToCommit`.
+- System prompt requires ONLY JSON with shape: `title`, `slot`, `ingredients[{name,amount,unit,calories?}]`, `macros{calories,protein,carbs,fat}`, `assumptions[{label,value,confidence?}]`, `clarifyingQuestions[{question,options:[{label,caloriesDelta}]}]`, `readyToCommit`.
+- Prompt asks for 4–5 food-specific clarifying questions (max 5, ordered by calorie impact; e.g. spoon size, bread type, cooking fat/oil, sauces, extra cheese) whenever details are unknown; each has 2–4 options with signed `caloriesDelta`; skips answered/precise details; `readyToCommit=false` while questions remain.
 - Context injected: date, requested slot, recent entries (compact, last 10 in last 7 days), current draft, chat history, current user message.
 - Extracts JSON even if wrapped in code fences; retries once on invalid JSON with a repair prompt; forced commit after 2 assistant turns.
-- Normalization clamps numbers to non-negative ints, ignores invalid ingredients/assumptions, caps clarify options at 4.
+- Normalization clamps numbers to non-negative ints, ignores invalid ingredients/assumptions, assigns question ids, caps at 5 questions × 4 options, supports legacy single-question output, clamps negative `caloriesDelta` as signed values.
 
 ### 3. Parse route — `src/app/api/meals/parse/route.ts`
 
@@ -67,7 +68,7 @@ Local `.env` contains `OPENCODE_API_KEY=...` and `OPENCODE_MODEL=iceman-free`.
 - Validates: `message` 1..1000 chars; optional `date` (`YYYY-MM-DD`, default today UTC); optional `slot`; optional `history` (≤20 turns, roles user/assistant, content ≤4000); optional `currentDraft` (validated via Phase 1 `parseMealPatch` on known fields).
 - Loads recent entries from `prisma.mealEntry.findMany` for `[date-7, date]`, newest 10, and maps via `toMealEntryView`.
 - Rate limit via `src/lib/parseRateLimit.ts`: in-memory sliding window, 10 requests / 5 min per DB user id → `429 { error: "Too many requests", retryAfter }`.
-- Returns `{ draft, clarifyingQuestion, clarifyingOptions, readyToCommit, turnCount }` per contract. `draft` also includes `chatNote` (first user message) and `transcript` (history + user message + assistant question if any).
+- Returns `{ draft, clarifyingQuestions, readyToCommit, turnCount }` per contract. `draft` also includes `chatNote` (first user message) and `transcript` (history + user message + joined assistant questions if any).
 - Logs failures with `logTelemetry("meal_parse_failure", ...)`.
 
 ### 4. Composer components — `src/components/meals/`
@@ -77,22 +78,22 @@ Local `.env` contains `OPENCODE_API_KEY=...` and `OPENCODE_MODEL=iceman-free`.
 - `useSpeechToText.ts` — optional Web Speech API mic (`SpeechRecognition` / `webkitSpeechRecognition`), graceful unsupported callback.
 - `MacroBreakdown.tsx` — P/C/F colored split bar (green / blue / amber).
 - `ComposerPreviewCard.tsx` — simplified v1 read-only preview: visual placeholder + calorie badge, meal name, date/time line, macro bar, ingredient list with per-item calories, assumptions list (no inline inputs; refine through chat).
-- `MealComposerModal.tsx` — Radix `Dialog`; header (back, title, disabled camera button), slot tabs, recent chips, preview card, chat thread with clarify options (`label` + `+N kcal`), error alert, speech/text input (placeholder switches between “Describe your meal…” and “Refine…”), CTA `Save to <Slot> · <kcal> kcal` (`Save changes` when editing). Mounted only when `open` so state resets naturally.
+- `MealComposerModal.tsx` — Radix `Dialog`; header (back, title, disabled camera button), slot tabs, recent chips, preview card, chat thread, error alert, speech/text input (placeholder switches between “Describe your meal…” and “Refine…”), CTA `Save to <Slot> · <kcal> kcal` (`Save changes` when editing). For the latest assistant message, renders each clarifying question as a small card with selectable option chips (`label` + signed `kcal`); users can pick answers across questions and press **Apply answers (N)** to send one combined chat message (or ignore and tap Save). Mounted only when `open` so state resets naturally.
 - `index.ts` — barrel exports.
 - `/dashboard/log` page renders a `+ Log meal` button + today's entries with toggle completed, delete, edit (reopens composer with `initialDraft` + `editingId`), refreshing after commit.
 - Parse route tolerates placeholder empties in `currentDraft` (skips blank `title`, empty `ingredients`/`assumptions`/`transcript`, blank `chatNote`) so the composer's initial empty draft never causes `title must not be empty`.
 
 ### 5. Tests
 
-- `tests/parseRoute.test.ts`: 401/404, body validation (7 cases), invalid JSON, happy path incl. recent entries passed to LLM + transcript/chatNote, 2-turn force-commit, rate limiter 429 after 10, provider 429, 502 generic failure, 500 missing key.
-- `tests/llm.test.ts` (mocks the `openai` SDK): `extractJsonObject` (plain/fenced/extra text/invalid), `normalizeParseResponse` (fallbacks, clamping, clarify option normalization, 2-turn force commit), `buildMessages`, `callOpenCodeChat` (verifies SDK constructor options: apiKey, baseURL, timeout, maxRetries, `x-opencode-session`/`User-Agent` headers; verifies `chat.completions.create` args incl. model, json_object; base URL override; default model `iceman-free`; missing key; provider 429 message; 401→502, 5xx→502, timeout→504; array content parts; empty response), `parseMealMessage` (valid, retry on invalid JSON, retry failure).
+- `tests/parseRoute.test.ts`: 401/404, body validation (7 cases), invalid JSON, happy path incl. recent entries passed to LLM + transcript/chatNote + 4-question batch, empty currentDraft placeholders tolerated, 2-turn force-commit clears questions, rate limiter 429 after 10, provider 429, 502 generic failure, 500 missing key.
+- `tests/llm.test.ts` (mocks the `openai` SDK): `extractJsonObject` (plain/fenced/extra text/invalid), `normalizeParseResponse` (fallbacks, clamping, multi-question batch normalization, option strings/objects, signed deltas, caps, legacy single-question support, 2-turn force commit), `buildMessages`, `callOpenCodeChat` (verifies SDK constructor options: apiKey, baseURL, timeout, maxRetries, `x-opencode-session`/`User-Agent` headers; verifies `chat.completions.create` args incl. model, json_object, reasoning_effort none, max_tokens 2000; base URL override; default model `iceman-free`; missing key; provider 429 message; 401→502, 5xx→502, timeout→504; array content parts; empty response), `parseMealMessage` (valid, retry on invalid JSON, retry failure).
 
 ## Verify
 
 ```bash
 npx tsc --noEmit   # ✅
 npm run lint       # ✅ 0 errors, warnings only
-npm test           # ✅ 6 suites, 50/50 tests
+npm test           # ✅ 6 suites, 53/53 tests
 npm run build      # ✅ routes /api/meals/parse and /dashboard/log built
 ```
 

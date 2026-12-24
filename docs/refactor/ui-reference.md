@@ -13,8 +13,8 @@ Reference only — not a pixel spec. Used to guide Phase 2 composer and Phase 3 
   - **ingredient rows with per-item calories**
 - Refine thread:
   - user utterance bubble
-  - assistant clarifying question
-  - **answer chips with calorie impact** (`1 tsp +35 kcal`, `1 tbsp +100 kcal`, `Skip 0 kcal`) — see `ClarifyOption` in contract
+  - assistant **batch of 4–5 food-specific clarifying questions** (e.g. mayo spoon size, bread type, cooking fat/oil, cheese/extras), each with selectable option chips showing signed calorie impact (`2 teaspoons -127 kcal`, `2 tablespoons 0 kcal`, `Fried with 1 tbsp +100 kcal`)
+  - one **Apply answers** action sends selected answers together; users can also type or ignore and tap Save
 - Bottom:
   - “Speak or type to refine…” input + mic + send
   - primary CTA with summary: `Save to Breakfast · 295 kcal`

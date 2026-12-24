@@ -6,7 +6,7 @@ import {
   LlmError,
   MAX_CLARIFYING_TURNS,
   parseMealMessage,
-  type ClarifyOption,
+  type ClarifyQuestion,
 } from "@/lib/llm";
 import { addDays, isDateKey, todayDateKey } from "@/lib/mealDate";
 import {
@@ -252,12 +252,9 @@ export async function POST(request: NextRequest) {
 
     const turnCount = countAssistantTurns(history);
     const forceCommit = turnCount >= MAX_CLARIFYING_TURNS;
-    const clarifyingQuestion = forceCommit
-      ? null
-      : llmResult.clarifyingQuestion;
-    const clarifyingOptions: ClarifyOption[] = forceCommit
+    const clarifyingQuestions: ClarifyQuestion[] = forceCommit
       ? []
-      : llmResult.clarifyingOptions;
+      : llmResult.clarifyingQuestions;
     const readyToCommit = forceCommit ? true : llmResult.readyToCommit;
 
     const firstUserMessage =
@@ -265,8 +262,15 @@ export async function POST(request: NextRequest) {
     const transcript: ChatTurn[] = [
       ...history,
       { role: "user", content: message },
-      ...(clarifyingQuestion
-        ? [{ role: "assistant" as const, content: clarifyingQuestion }]
+      ...(clarifyingQuestions.length > 0
+        ? [
+            {
+              role: "assistant" as const,
+              content: clarifyingQuestions
+                .map((question) => question.question)
+                .join(" "),
+            },
+          ]
         : []),
     ];
 
@@ -281,8 +285,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       draft,
-      clarifyingQuestion,
-      clarifyingOptions,
+      clarifyingQuestions,
       readyToCommit,
       turnCount,
     });

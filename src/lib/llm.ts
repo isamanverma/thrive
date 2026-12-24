@@ -23,6 +23,12 @@ export interface ClarifyOption {
   caloriesDelta?: number;
 }
 
+export interface ClarifyQuestion {
+  id: string;
+  question: string;
+  options: ClarifyOption[];
+}
+
 export interface ParseLlmInput {
   message: string;
   date: string;
@@ -34,8 +40,7 @@ export interface ParseLlmInput {
 
 export interface ParseLlmResult {
   draft: MealDraft;
-  clarifyingQuestion: string | null;
-  clarifyingOptions: ClarifyOption[];
+  clarifyingQuestions: ClarifyQuestion[];
   readyToCommit: boolean;
 }
 
@@ -94,9 +99,13 @@ const OUTPUT_SCHEMA = `{
   "assumptions": [
     { "label": "string", "value": "string", "confidence": "low | medium | high" }
   ],
-  "clarifyingQuestion": "string or null",
-  "clarifyingOptions": [
-    { "label": "string", "caloriesDelta": 0 }
+  "clarifyingQuestions": [
+    {
+      "question": "string",
+      "options": [
+        { "label": "string", "caloriesDelta": 0 }
+      ]
+    }
   ],
   "readyToCommit": true
 }`;
@@ -108,12 +117,18 @@ Rules:
 ${OUTPUT_SCHEMA}
 - Estimate ingredients (name, amount, unit) and per-line calories when you can.
 - Estimate macros (calories, protein g, carbs g, fat g) for the whole meal. Use realistic nutrition values.
-- Never ask more than ONE clarifying question per turn, and only when ambiguity materially changes calories/macros (e.g. portion size, oil/ghee/butter, sugar, milk type). Always include up to 3 clarifyingOptions with an estimated caloriesDelta for each option (e.g. { "label": "1 tsp", "caloriesDelta": 35 }).
+- Ask targeted clarifying questions to nail the calories:
+  - Whenever calorie-relevant details are unknown, return 4 or 5 short questions (max 5), ordered by calorie impact.
+  - Every question MUST be specific to the foods in THIS meal. Name the exact food/ingredient (e.g. "Were the 2 spoons of roasted garlic mayo tablespoons or teaspoons?", "What kind of bread were the 4 slices — white, whole wheat, or sourdough?", "Were the eggs fried in oil/butter, or boiled?"). Never ask generic questions like "anything else?" or "how much did you eat?".
+  - Focus on what changes calories: portion size/count, cooking fat/oil/ghee/butter, bread/rice/pasta type & size, sauces/mayo/dressings, sugar/sweeteners, cheese/meat leanness, milk type, extras like cheese, seeds, or drinks.
+  - Each question must include 2-4 concrete answer options. Every option needs a unique, specific label and a caloriesDelta: additional kcal compared with your current draft estimate (use 0 for your default assumption, positive for larger portions/added fat, negative if the option implies fewer calories). Example: { "label": "1 tbsp", "caloriesDelta": 100 }.
+  - Do not ask about anything the user already stated or that is already fixed in Current draft, and never repeat a question already answered in the conversation history.
+  - If the meal is already fully specified with no meaningful ambiguity, return clarifyingQuestions: [] and readyToCommit: true. After the user answers your questions, update the draft, keep only genuinely remaining high-impact questions, and set readyToCommit true when done.
+- readyToCommit MUST be false when clarifyingQuestions is non-empty, and true when clarifyingQuestions is empty.
 - If the user says "same as ..." or references a previous meal, copy the matching meal from Recent meals and apply the stated changes.
 - Apply the user's latest message on top of Current draft when one is provided.
 - Keep assumptions for anything you had to estimate, with confidence "low" | "medium" | "high".
-- If there is no meaningful ambiguity, set clarifyingQuestion to null, clarifyingOptions to [] and readyToCommit to true.
-- If asked for a final answer (after 2 clarifying turns), set clarifyingQuestion to null, clarifyingOptions to [] and readyToCommit to true.
+- If asked for a final answer (after 2 clarifying turns), set clarifyingQuestions: [] and readyToCommit: true.
 - Do not include markdown, commentary, or code fences around the JSON.
 - All numbers must be non-negative numbers; ingredients must be an array.`;
 
@@ -251,13 +266,37 @@ export function normalizeClarifyOptions(raw: unknown): ClarifyOption[] {
       const label = typeof item.label === "string" ? item.label.trim() : "";
       if (!label) continue;
       const option: ClarifyOption = { label };
-      const delta = toNonNegativeNumber(item.caloriesDelta);
-      if (delta !== undefined) option.caloriesDelta = Math.round(delta);
+      if (
+        typeof item.caloriesDelta === "number" &&
+        Number.isFinite(item.caloriesDelta)
+      ) {
+        option.caloriesDelta = Math.round(item.caloriesDelta);
+      }
       results.push(option);
     }
     if (results.length >= 4) break;
   }
   return results;
+}
+
+export function normalizeClarifyQuestions(raw: unknown): ClarifyQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  const questions: ClarifyQuestion[] = [];
+  for (const item of raw) {
+    if (questions.length >= 5) break;
+    if (!isRecord(item)) continue;
+    const question =
+      typeof item.question === "string" ? item.question.trim() : "";
+    if (!question) continue;
+    questions.push({
+      id: `q-${questions.length}`,
+      question,
+      options: normalizeClarifyOptions(
+        isRecord(item) ? item.options : undefined,
+      ),
+    });
+  }
+  return questions;
 }
 
 export function normalizeParseResponse(
@@ -303,23 +342,28 @@ export function normalizeParseResponse(
         ? existing.date
         : input.date;
 
-  const clarifyingQuestion =
+  let clarifyingQuestions = normalizeClarifyQuestions(
+    raw.clarifyingQuestions,
+  );
+  // Backward-compatible fallback for single-question model output.
+  if (
+    clarifyingQuestions.length === 0 &&
     typeof raw.clarifyingQuestion === "string" &&
     raw.clarifyingQuestion.trim()
-      ? raw.clarifyingQuestion.trim()
-      : null;
-
-  const clarifyingOptions = normalizeClarifyOptions(raw.clarifyingOptions);
+  ) {
+    clarifyingQuestions = [
+      {
+        id: "q-0",
+        question: raw.clarifyingQuestion.trim(),
+        options: normalizeClarifyOptions(raw.clarifyingOptions),
+      },
+    ];
+  }
 
   const assistantTurns = countAssistantTurns(input.history);
   const forceCommit = assistantTurns >= MAX_CLARIFYING_TURNS;
-
-  const readyToCommit =
-    forceCommit || clarifyingQuestion === null
-      ? true
-      : typeof raw.readyToCommit === "boolean"
-        ? raw.readyToCommit
-        : false;
+  const finalQuestions = forceCommit ? [] : clarifyingQuestions;
+  const readyToCommit = forceCommit || finalQuestions.length === 0;
 
   const draft: MealDraft = {
     date,
@@ -333,8 +377,7 @@ export function normalizeParseResponse(
 
   return {
     draft,
-    clarifyingQuestion: forceCommit ? null : clarifyingQuestion,
-    clarifyingOptions: forceCommit ? [] : clarifyingOptions,
+    clarifyingQuestions: finalQuestions,
     readyToCommit,
   };
 }
@@ -455,7 +498,7 @@ export async function callOpenCodeChat(
       model,
       messages: messages as OpenAI.Chat.Completions.ChatCompletionMessageParam[],
       temperature: 0.2,
-      max_tokens: 1500,
+      max_tokens: 2000,
       response_format: { type: "json_object" },
       // Meal parsing is extraction, not deep reasoning. Disabling reasoning keeps
       // responses fast and stops reasoning tokens from crowding out the JSON content.

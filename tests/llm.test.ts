@@ -73,8 +73,7 @@ describe("normalizeParseResponse", () => {
         title: "Updated meal",
         ingredients: [{ name: "rice", amount: 1.5, unit: "bowl" }],
         macros: { calories: -10, protein: "bad", carbs: 80, fat: 6 },
-        clarifyingQuestion: null,
-        clarifyingOptions: [],
+        clarifyingQuestions: [],
       },
       input,
     );
@@ -97,7 +96,7 @@ describe("normalizeParseResponse", () => {
     ]);
     expect(result.draft.visualMode).toBe("none");
     expect(result.readyToCommit).toBe(true);
-    expect(result.clarifyingQuestion).toBeNull();
+    expect(result.clarifyingQuestions).toEqual([]);
   });
 
   it("uses the requested date and slot when raw values are invalid", () => {
@@ -110,27 +109,62 @@ describe("normalizeParseResponse", () => {
     expect(result.draft.title).toBe("Meal");
   });
 
-  it("normalizes clarify options from strings and objects and caps at 4", () => {
+  it("normalizes question batches, option strings/objects, signed deltas, and caps limits", () => {
     const result = normalizeParseResponse(
       {
-        clarifyingQuestion: "Which?",
-        clarifyingOptions: [
-          "1 tsp",
-          { label: "1 tbsp", caloriesDelta: 100 },
-          { label: "", caloriesDelta: 5 },
-          "Skip",
-          "Extra",
-          "Ignored",
+        clarifyingQuestions: [
+          {
+            question: "Which spoon size?",
+            options: [
+              "1 tsp",
+              { label: "1 tbsp", caloriesDelta: 100 },
+              { label: "", caloriesDelta: 5 },
+              { label: "Skip", caloriesDelta: -35 },
+              "Extra",
+              "Ignored",
+            ],
+          },
+          { question: "   " },
+          { question: "Which bread?", options: [{ label: "White" }] },
+          { question: "Q3" },
+          { question: "Q4" },
+          { question: "Q5" },
+          { question: "Q6 should be dropped" },
         ],
-        readyToCommit: false,
+        readyToCommit: true,
       },
       baseInput(),
     );
-    expect(result.clarifyingOptions).toEqual([
-      { label: "1 tsp" },
-      { label: "1 tbsp", caloriesDelta: 100 },
-      { label: "Skip" },
-      { label: "Extra" },
+    expect(result.clarifyingQuestions).toHaveLength(5);
+    expect(result.clarifyingQuestions[0]).toEqual({
+      id: "q-0",
+      question: "Which spoon size?",
+      options: [
+        { label: "1 tsp" },
+        { label: "1 tbsp", caloriesDelta: 100 },
+        { label: "Skip", caloriesDelta: -35 },
+        { label: "Extra" },
+      ],
+    });
+    expect(result.clarifyingQuestions[1].question).toBe("Which bread?");
+    // readyToCommit is forced false while questions remain.
+    expect(result.readyToCommit).toBe(false);
+  });
+
+  it("supports legacy single clarifyingQuestion output", () => {
+    const result = normalizeParseResponse(
+      {
+        clarifyingQuestion: "How much butter?",
+        clarifyingOptions: [{ label: "1 tsp", caloriesDelta: 35 }],
+      },
+      baseInput(),
+    );
+    expect(result.clarifyingQuestions).toEqual([
+      {
+        id: "q-0",
+        question: "How much butter?",
+        options: [{ label: "1 tsp", caloriesDelta: 35 }],
+      },
     ]);
     expect(result.readyToCommit).toBe(false);
   });
@@ -138,9 +172,9 @@ describe("normalizeParseResponse", () => {
   it("forces commit after 2 assistant turns", () => {
     const result = normalizeParseResponse(
       {
-        clarifyingQuestion: "Another question?",
-        clarifyingOptions: ["Yes"],
-        readyToCommit: false,
+        clarifyingQuestions: [
+          { question: "Another question?", options: ["Yes", "No"] },
+        ],
       },
       baseInput({
         history: [
@@ -151,8 +185,7 @@ describe("normalizeParseResponse", () => {
         ],
       }),
     );
-    expect(result.clarifyingQuestion).toBeNull();
-    expect(result.clarifyingOptions).toEqual([]);
+    expect(result.clarifyingQuestions).toEqual([]);
     expect(result.readyToCommit).toBe(true);
   });
 });
@@ -186,7 +219,7 @@ describe("buildMessages", () => {
       }),
     );
     expect(messages[0].role).toBe("system");
-    expect(messages[0].content).toContain("clarifyingOptions");
+    expect(messages[0].content).toContain("clarifyingQuestions");
     expect(messages[1].content).toContain("Oat bowl");
     expect(messages[1].content).toContain("2026-12-24");
     expect(messages.slice(2)).toEqual([
@@ -240,7 +273,7 @@ describe("callOpenCodeChat (openai SDK)", () => {
         model: "iceman-free",
         messages: [{ role: "user", content: "hi" }],
         temperature: 0.2,
-        max_tokens: 1500,
+        max_tokens: 2000,
         response_format: { type: "json_object" },
         reasoning_effort: "none",
       }),
@@ -390,8 +423,7 @@ describe("parseMealMessage", () => {
           ingredients: [{ name: "eggs", amount: 2, unit: "piece" }],
           macros: { calories: 295, protein: 16, carbs: 24, fat: 14 },
           assumptions: [],
-          clarifyingQuestion: null,
-          clarifyingOptions: [],
+          clarifyingQuestions: [],
           readyToCommit: true,
         }),
       ),

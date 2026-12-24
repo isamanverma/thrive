@@ -29,6 +29,42 @@ const profile = {
   email: "test@example.com",
 };
 
+const clarifyingQuestions = [
+  {
+    id: "q-0",
+    question: "Were the 2 spoons of roasted garlic mayo tablespoons or teaspoons?",
+    options: [
+      { label: "2 teaspoons", caloriesDelta: -100 },
+      { label: "2 tablespoons", caloriesDelta: 0 },
+    ],
+  },
+  {
+    id: "q-1",
+    question: "What kind of bread were the 4 slices — white, whole wheat, or sourdough?",
+    options: [
+      { label: "White", caloriesDelta: 0 },
+      { label: "Whole wheat", caloriesDelta: -20 },
+    ],
+  },
+  {
+    id: "q-2",
+    question: "Were the eggs fried with oil/butter, or boiled?",
+    options: [
+      { label: "Fried", caloriesDelta: 0 },
+      { label: "Boiled", caloriesDelta: -90 },
+    ],
+  },
+  {
+    id: "q-3",
+    question: "How much butter did you use?",
+    options: [
+      { label: "1 tsp", caloriesDelta: 35 },
+      { label: "1 tbsp", caloriesDelta: 100 },
+      { label: "Skip", caloriesDelta: 0 },
+    ],
+  },
+];
+
 const llmResult = (overrides: Record<string, unknown> = {}) => ({
   draft: {
     date: "2026-12-24",
@@ -43,12 +79,7 @@ const llmResult = (overrides: Record<string, unknown> = {}) => ({
     assumptions: [{ label: "butter", value: "1 tsp", confidence: "low" }],
     visualMode: "none",
   },
-  clarifyingQuestion: "How much butter did you use?",
-  clarifyingOptions: [
-    { label: "1 tsp", caloriesDelta: 35 },
-    { label: "1 tbsp", caloriesDelta: 100 },
-    { label: "Skip", caloriesDelta: 0 },
-  ],
+  clarifyingQuestions,
   readyToCommit: false,
   ...overrides,
 });
@@ -148,12 +179,8 @@ describe("POST /api/meals/parse", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
 
-    expect(json.clarifyingQuestion).toBe("How much butter did you use?");
-    expect(json.clarifyingOptions).toEqual([
-      { label: "1 tsp", caloriesDelta: 35 },
-      { label: "1 tbsp", caloriesDelta: 100 },
-      { label: "Skip", caloriesDelta: 0 },
-    ]);
+    expect(json.clarifyingQuestions).toEqual(clarifyingQuestions);
+    expect(json.clarifyingQuestions).toHaveLength(4);
     expect(json.readyToCommit).toBe(false);
     expect(json.turnCount).toBe(0);
     expect(json.draft).toMatchObject({
@@ -171,7 +198,10 @@ describe("POST /api/meals/parse", () => {
     });
     expect(json.draft.transcript).toEqual([
       { role: "user", content: "2 eggs and toast" },
-      { role: "assistant", content: "How much butter did you use?" },
+      {
+        role: "assistant",
+        content: clarifyingQuestions.map((q) => q.question).join(" "),
+      },
     ]);
 
     expect(mockPrisma.mealEntry.findMany).toHaveBeenCalledWith({
@@ -215,7 +245,7 @@ describe("POST /api/meals/parse", () => {
     expect(parseArg.currentDraft.slot).toBe("snack");
   });
 
-  it("forces readyToCommit and clears the question after 2 assistant turns", async () => {
+  it("forces readyToCommit and clears questions after 2 assistant turns", async () => {
     const res = await parseMeal(
       makeRequest({
         message: "a little butter",
@@ -232,8 +262,7 @@ describe("POST /api/meals/parse", () => {
     const json = await res.json();
     expect(json.turnCount).toBe(2);
     expect(json.readyToCommit).toBe(true);
-    expect(json.clarifyingQuestion).toBeNull();
-    expect(json.clarifyingOptions).toEqual([]);
+    expect(json.clarifyingQuestions).toEqual([]);
   });
 
   it("returns 429 from the rate limiter after 10 requests", async () => {

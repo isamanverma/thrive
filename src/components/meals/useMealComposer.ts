@@ -16,7 +16,6 @@ import type {
 } from "@/lib/mealEntry";
 import {
   SLOT_LABELS,
-  type ClarifyOption,
   type ComposerDraft,
   type ComposerInitialDraft,
   type ComposerMessage,
@@ -95,9 +94,6 @@ export function useMealComposer({
         ]
       : [],
   );
-  const [clarifyingOptions, setClarifyingOptions] = useState<ClarifyOption[]>(
-    [],
-  );
   const [readyToCommit, setReadyToCommit] = useState(
     Boolean(
       initialDraft?.title &&
@@ -144,7 +140,6 @@ export function useMealComposer({
           content: `Same as: ${entry.title}`,
         },
       ]);
-      setClarifyingOptions([]);
       setReadyToCommit(true);
       setError(null);
     },
@@ -219,21 +214,20 @@ export function useMealComposer({
           ...data.draft,
           visualUrl: prev.visualUrl ?? null,
         }));
-        setClarifyingOptions(data.clarifyingOptions ?? []);
         setReadyToCommit(Boolean(data.readyToCommit));
 
+        const questions = data.clarifyingQuestions ?? [];
         const assistantContent =
-          data.clarifyingQuestion ??
-          "Updated the meal. Edit anything you like, then save it.";
+          questions.length > 0
+            ? `${questions.length} quick question${questions.length === 1 ? "" : "s"} to get your calories right:`
+            : "Updated the meal. Tap Save below, or keep refining.";
         setMessages((prev) => [
           ...prev,
           {
             id: makeId(),
             role: "assistant",
             content: assistantContent,
-            options: data.clarifyingQuestion
-              ? data.clarifyingOptions
-              : undefined,
+            questions: questions.length > 0 ? questions : undefined,
           },
         ]);
       } catch (sendError) {
@@ -310,7 +304,6 @@ export function useMealComposer({
     setDraft,
     updateDraft,
     messages,
-    clarifyingOptions,
     readyToCommit,
     recentEntries,
     chooseRecent,

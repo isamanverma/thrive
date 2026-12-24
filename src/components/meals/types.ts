@@ -1,4 +1,4 @@
-import type { ClarifyOption } from "@/lib/llm";
+import type { ClarifyOption, ClarifyQuestion } from "@/lib/llm";
 import type {
   ChatTurn,
   Ingredient,
@@ -11,6 +11,7 @@ import type {
 export type {
   ChatTurn,
   ClarifyOption,
+  ClarifyQuestion,
   Ingredient,
   MacroSnapshot,
   MealDraft,
@@ -31,13 +32,12 @@ export interface ComposerMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
-  options?: ClarifyOption[];
+  questions?: ClarifyQuestion[];
 }
 
 export interface ParseResponse {
   draft: MealDraft;
-  clarifyingQuestion: string | null;
-  clarifyingOptions: ClarifyOption[];
+  clarifyingQuestions: ClarifyQuestion[];
   readyToCommit: boolean;
   turnCount: number;
 }

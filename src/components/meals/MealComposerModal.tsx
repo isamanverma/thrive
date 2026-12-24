@@ -41,6 +41,10 @@ function MealComposerContent({
   const composer = useMealComposer({ date, slot, initialDraft, editingId });
   const [input, setInput] = useState("");
   const [speechUnsupported, setSpeechUnsupported] = useState(false);
+  const [answerSelection, setAnswerSelection] = useState<{
+    messageId: string;
+    answers: Record<string, string>;
+  }>({ messageId: "", answers: {} });
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -169,6 +173,13 @@ function MealComposerContent({
           <div className="space-y-3">
             {composer.messages.map((message, index) => {
               const isUser = message.role === "user";
+              const selectedForMessage =
+                answerSelection.messageId === message.id
+                  ? answerSelection.answers
+                  : {};
+              const answeredCount = (message.questions ?? []).filter(
+                (question) => selectedForMessage[question.id],
+              ).length;
               return (
                 <div key={message.id} className="space-y-2">
                   <div
@@ -196,25 +207,98 @@ function MealComposerContent({
 
                   {!isUser &&
                     index === lastMessageIndex &&
-                    message.options &&
-                    message.options.length > 0 && (
-                      <div className="flex flex-wrap gap-2 pl-8">
-                        {message.options.map((option) => (
-                          <button
-                            key={option.label}
+                    message.questions &&
+                    message.questions.length > 0 && (
+                      <div className="space-y-2 pl-8">
+                        {message.questions.map((question) => {
+                          const selected = selectedForMessage[question.id];
+                          return (
+                            <div
+                              key={question.id}
+                              className="rounded-xl border border-border bg-background p-2.5"
+                            >
+                              <p className="text-xs font-medium text-foreground">
+                                {question.question}
+                              </p>
+                              {question.options.length > 0 && (
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                  {question.options.map((option) => {
+                                    const active = selected === option.label;
+                                    return (
+                                      <button
+                                        key={`${question.id}-${option.label}`}
+                                        type="button"
+                                        disabled={composer.isParsing}
+                                        onClick={() =>
+                                          setAnswerSelection((prev) => {
+                                            const base =
+                                              prev.messageId === message.id
+                                                ? prev.answers
+                                                : {};
+                                            const next = { ...base };
+                                            if (next[question.id] === option.label) {
+                                              delete next[question.id];
+                                            } else {
+                                              next[question.id] = option.label;
+                                            }
+                                            return {
+                                              messageId: message.id,
+                                              answers: next,
+                                            };
+                                          })
+                                        }
+                                        className={cn(
+                                          "flex flex-col items-start rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition-colors disabled:opacity-50",
+                                          active
+                                            ? "border-primary bg-primary/10 text-foreground"
+                                            : "border-border bg-muted/30 text-foreground hover:bg-muted",
+                                        )}
+                                      >
+                                        <span>{option.label}</span>
+                                        {typeof option.caloriesDelta ===
+                                          "number" && (
+                                          <span className="text-[10px] font-normal text-muted-foreground">
+                                            {option.caloriesDelta > 0
+                                              ? `+${option.caloriesDelta}`
+                                              : `${option.caloriesDelta}`}{" "}
+                                            kcal
+                                          </span>
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+
+                        {answeredCount > 0 && (
+                          <Button
                             type="button"
+                            size="sm"
+                            variant="outline"
                             disabled={composer.isParsing}
-                            onClick={() => void composer.sendMessage(option.label)}
-                            className="flex flex-col items-start rounded-xl border border-primary/40 bg-primary/5 px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-primary/10 disabled:opacity-50"
+                            onClick={() => {
+                              const parts = message.questions
+                                ?.filter((question) => selectedForMessage[question.id])
+                                .map(
+                                  (question) =>
+                                    `For "${question.question}": ${selectedForMessage[question.id]}.`,
+                                );
+                              if (!parts || parts.length === 0) return;
+                              setAnswerSelection({
+                                messageId: "",
+                                answers: {},
+                              });
+                              void composer.sendMessage(
+                                `My answers: ${parts.join(" ")}`,
+                              );
+                            }}
                           >
-                            <span>{option.label}</span>
-                            {typeof option.caloriesDelta === "number" && (
-                              <span className="text-[11px] font-normal text-muted-foreground">
-                                +{option.caloriesDelta} kcal
-                              </span>
-                            )}
-                          </button>
-                        ))}
+                            Apply answers ({answeredCount})
+                          </Button>
+                        )}
                       </div>
                     )}
                 </div>

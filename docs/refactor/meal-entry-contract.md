@@ -59,8 +59,14 @@ interface Ingredient {
 }
 
 interface ClarifyOption {
-  label: string;          // e.g. "1 tsp"
-  caloriesDelta?: number; // e.g. +35
+  label: string;          // e.g. "1 tbsp"
+  caloriesDelta?: number; // signed kcal vs current draft estimate, e.g. +100 or -35
+}
+
+interface ClarifyQuestion {
+  id: string;             // assigned by normalizer, e.g. "q-0"
+  question: string;       // food-specific question
+  options: ClarifyOption[];
 }
 
 interface MacroSnapshot {
@@ -219,20 +225,34 @@ Response `200`:
     ],
     "visualMode": "none"
   },
-  "clarifyingQuestion": "Was the ghee 1 tsp or 1 tbsp?",
-  "clarifyingOptions": [
-    { "label": "1 tsp", "caloriesDelta": 35 },
-    { "label": "1 tbsp", "caloriesDelta": 100 }
+  "clarifyingQuestions": [
+    {
+      "question": "Were the 2 spoons of roasted garlic mayo tablespoons or teaspoons?",
+      "options": [
+        { "label": "2 teaspoons", "caloriesDelta": -100 },
+        { "label": "2 tablespoons", "caloriesDelta": 0 }
+      ]
+    },
+    {
+      "question": "What kind of bread were the 4 slices — white, whole wheat, or sourdough?",
+      "options": [
+        { "label": "White", "caloriesDelta": 0 },
+        { "label": "Whole wheat", "caloriesDelta": -20 }
+      ]
+    }
   ],
   "readyToCommit": false,
-  "turnCount": 1
+  "turnCount": 0
 }
 ```
 
 Rules:
-- `clarifyingQuestion` null and `readyToCommit: true` when confident or when client indicates final turn (`history` length ≥ 2 assistant turns).
+- The LLM returns **4–5 food-specific clarifying questions** (max 5) whenever calorie-relevant details are missing, ordered by calorie impact; fewer/empty when the meal is already precise. Each question names the exact food/detail (portion, bread type, cooking oil/fat, sauce/mayo amount, sugar, milk type, etc.) and has 2–4 options with a signed `caloriesDelta`.
+- Normalizer assigns `id` (`q-0`, `q-1`, …), caps at 5 questions and 4 options per question, and tolerates a legacy single `clarifyingQuestion` + `clarifyingOptions` shape as one question.
+- `readyToCommit` is `false` while `clarifyingQuestions` is non-empty and `true` when empty (or after 2 assistant turns, which force-clears questions).
 - `draft` always returned (partial update allowed; merge into client draft).
 - `turnCount` from request history length (assistant turns).
+- Empty placeholder fields in `currentDraft` (blank `title`, empty `ingredients`/`assumptions`/`transcript`, blank `chatNote`) are ignored rather than treated as validation errors.
 - Rate limit: max 10 requests/user/5 min; over limit → `429 { error, retryAfter? }`.
 - Timeout LLM call at 20s; retry once on invalid JSON; return `502` if provider fails.
 - `message` max 1000 chars; else `400`.
