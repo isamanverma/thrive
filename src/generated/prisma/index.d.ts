@@ -19,6 +19,11 @@ export type PrismaPromise<T> = $Public.PrismaPromise<T>
  */
 export type User = $Result.DefaultSelection<Prisma.$UserPayload>
 /**
+ * Model MealEntry
+ * 
+ */
+export type MealEntry = $Result.DefaultSelection<Prisma.$MealEntryPayload>
+/**
  * Model UserPreference
  * 
  */
@@ -220,6 +225,16 @@ export class PrismaClient<
   get user(): Prisma.UserDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.mealEntry`: Exposes CRUD operations for the **MealEntry** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more MealEntries
+    * const mealEntries = await prisma.mealEntry.findMany()
+    * ```
+    */
+  get mealEntry(): Prisma.MealEntryDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.userPreference`: Exposes CRUD operations for the **UserPreference** model.
     * Example usage:
     * ```ts
@@ -356,8 +371,8 @@ export namespace Prisma {
   export import Exact = $Public.Exact
 
   /**
-   * Prisma Client JS version: 6.19.1
-   * Query Engine version: c2990dca591cba766e3b7ef5d9e8a84796e47ab7
+   * Prisma Client JS version: 6.15.0
+   * Query Engine version: 85179d7826409ee107a6ba334b5e305ae3fba9fb
    */
   export type PrismaVersion = {
     client: string
@@ -370,7 +385,6 @@ export namespace Prisma {
    */
 
 
-  export import Bytes = runtime.Bytes
   export import JsonObject = runtime.JsonObject
   export import JsonArray = runtime.JsonArray
   export import JsonValue = runtime.JsonValue
@@ -740,6 +754,7 @@ export namespace Prisma {
 
   export const ModelName: {
     User: 'User',
+    MealEntry: 'MealEntry',
     UserPreference: 'UserPreference',
     UserRecipe: 'UserRecipe',
     MealPlan: 'MealPlan',
@@ -766,7 +781,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "user" | "userPreference" | "userRecipe" | "mealPlan" | "mealPlanItem" | "mealDish" | "progress" | "recipe" | "recipeIngredient"
+      modelProps: "user" | "mealEntry" | "userPreference" | "userRecipe" | "mealPlan" | "mealPlanItem" | "mealDish" | "progress" | "recipe" | "recipeIngredient"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -841,6 +856,80 @@ export namespace Prisma {
           count: {
             args: Prisma.UserCountArgs<ExtArgs>
             result: $Utils.Optional<UserCountAggregateOutputType> | number
+          }
+        }
+      }
+      MealEntry: {
+        payload: Prisma.$MealEntryPayload<ExtArgs>
+        fields: Prisma.MealEntryFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.MealEntryFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.MealEntryFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload>
+          }
+          findFirst: {
+            args: Prisma.MealEntryFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.MealEntryFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload>
+          }
+          findMany: {
+            args: Prisma.MealEntryFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload>[]
+          }
+          create: {
+            args: Prisma.MealEntryCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload>
+          }
+          createMany: {
+            args: Prisma.MealEntryCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.MealEntryCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload>[]
+          }
+          delete: {
+            args: Prisma.MealEntryDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload>
+          }
+          update: {
+            args: Prisma.MealEntryUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload>
+          }
+          deleteMany: {
+            args: Prisma.MealEntryDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.MealEntryUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.MealEntryUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload>[]
+          }
+          upsert: {
+            args: Prisma.MealEntryUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MealEntryPayload>
+          }
+          aggregate: {
+            args: Prisma.MealEntryAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateMealEntry>
+          }
+          groupBy: {
+            args: Prisma.MealEntryGroupByArgs<ExtArgs>
+            result: $Utils.Optional<MealEntryGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.MealEntryCountArgs<ExtArgs>
+            result: $Utils.Optional<MealEntryCountAggregateOutputType> | number
           }
         }
       }
@@ -1512,10 +1601,6 @@ export namespace Prisma {
       isolationLevel?: Prisma.TransactionIsolationLevel
     }
     /**
-     * Instance of a Driver Adapter, e.g., like one provided by `@prisma/adapter-planetscale`
-     */
-    adapter?: runtime.SqlDriverAdapterFactory | null
-    /**
      * Global configuration for omitting model fields by default.
      * 
      * @example
@@ -1533,6 +1618,7 @@ export namespace Prisma {
   }
   export type GlobalOmitConfig = {
     user?: UserOmit
+    mealEntry?: MealEntryOmit
     userPreference?: UserPreferenceOmit
     userRecipe?: UserRecipeOmit
     mealPlan?: MealPlanOmit
@@ -1625,6 +1711,7 @@ export namespace Prisma {
     progress: number
     userRecipes: number
     recipes: number
+    mealEntries: number
   }
 
   export type UserCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -1632,6 +1719,7 @@ export namespace Prisma {
     progress?: boolean | UserCountOutputTypeCountProgressArgs
     userRecipes?: boolean | UserCountOutputTypeCountUserRecipesArgs
     recipes?: boolean | UserCountOutputTypeCountRecipesArgs
+    mealEntries?: boolean | UserCountOutputTypeCountMealEntriesArgs
   }
 
   // Custom InputTypes
@@ -1671,6 +1759,13 @@ export namespace Prisma {
    */
   export type UserCountOutputTypeCountRecipesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: RecipeWhereInput
+  }
+
+  /**
+   * UserCountOutputType without action
+   */
+  export type UserCountOutputTypeCountMealEntriesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: MealEntryWhereInput
   }
 
 
@@ -1830,6 +1925,7 @@ export namespace Prisma {
     age: number | null
     weight: number | null
     goals: string | null
+    sex: string | null
     createdAt: Date | null
     updatedAt: Date | null
     activityLevel: string | null
@@ -1845,6 +1941,7 @@ export namespace Prisma {
     age: number | null
     weight: number | null
     goals: string | null
+    sex: string | null
     createdAt: Date | null
     updatedAt: Date | null
     activityLevel: string | null
@@ -1860,6 +1957,7 @@ export namespace Prisma {
     age: number
     weight: number
     goals: number
+    sex: number
     createdAt: number
     updatedAt: number
     activityLevel: number
@@ -1889,6 +1987,7 @@ export namespace Prisma {
     age?: true
     weight?: true
     goals?: true
+    sex?: true
     createdAt?: true
     updatedAt?: true
     activityLevel?: true
@@ -1904,6 +2003,7 @@ export namespace Prisma {
     age?: true
     weight?: true
     goals?: true
+    sex?: true
     createdAt?: true
     updatedAt?: true
     activityLevel?: true
@@ -1919,6 +2019,7 @@ export namespace Prisma {
     age?: true
     weight?: true
     goals?: true
+    sex?: true
     createdAt?: true
     updatedAt?: true
     activityLevel?: true
@@ -2021,6 +2122,7 @@ export namespace Prisma {
     age: number | null
     weight: number | null
     goals: string | null
+    sex: string | null
     createdAt: Date
     updatedAt: Date
     activityLevel: string | null
@@ -2055,6 +2157,7 @@ export namespace Prisma {
     age?: boolean
     weight?: boolean
     goals?: boolean
+    sex?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     activityLevel?: boolean
@@ -2064,6 +2167,7 @@ export namespace Prisma {
     progress?: boolean | User$progressArgs<ExtArgs>
     userRecipes?: boolean | User$userRecipesArgs<ExtArgs>
     recipes?: boolean | User$recipesArgs<ExtArgs>
+    mealEntries?: boolean | User$mealEntriesArgs<ExtArgs>
     preferences?: boolean | User$preferencesArgs<ExtArgs>
     _count?: boolean | UserCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["user"]>
@@ -2076,6 +2180,7 @@ export namespace Prisma {
     age?: boolean
     weight?: boolean
     goals?: boolean
+    sex?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     activityLevel?: boolean
@@ -2091,6 +2196,7 @@ export namespace Prisma {
     age?: boolean
     weight?: boolean
     goals?: boolean
+    sex?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     activityLevel?: boolean
@@ -2106,6 +2212,7 @@ export namespace Prisma {
     age?: boolean
     weight?: boolean
     goals?: boolean
+    sex?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     activityLevel?: boolean
@@ -2113,12 +2220,13 @@ export namespace Prisma {
     diet_preference?: boolean
   }
 
-  export type UserOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "clerkId" | "email" | "name" | "age" | "weight" | "goals" | "createdAt" | "updatedAt" | "activityLevel" | "height" | "diet_preference", ExtArgs["result"]["user"]>
+  export type UserOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "clerkId" | "email" | "name" | "age" | "weight" | "goals" | "sex" | "createdAt" | "updatedAt" | "activityLevel" | "height" | "diet_preference", ExtArgs["result"]["user"]>
   export type UserInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     mealPlans?: boolean | User$mealPlansArgs<ExtArgs>
     progress?: boolean | User$progressArgs<ExtArgs>
     userRecipes?: boolean | User$userRecipesArgs<ExtArgs>
     recipes?: boolean | User$recipesArgs<ExtArgs>
+    mealEntries?: boolean | User$mealEntriesArgs<ExtArgs>
     preferences?: boolean | User$preferencesArgs<ExtArgs>
     _count?: boolean | UserCountOutputTypeDefaultArgs<ExtArgs>
   }
@@ -2132,6 +2240,7 @@ export namespace Prisma {
       progress: Prisma.$ProgressPayload<ExtArgs>[]
       userRecipes: Prisma.$UserRecipePayload<ExtArgs>[]
       recipes: Prisma.$RecipePayload<ExtArgs>[]
+      mealEntries: Prisma.$MealEntryPayload<ExtArgs>[]
       preferences: Prisma.$UserPreferencePayload<ExtArgs> | null
     }
     scalars: $Extensions.GetPayloadResult<{
@@ -2142,6 +2251,7 @@ export namespace Prisma {
       age: number | null
       weight: number | null
       goals: string | null
+      sex: string | null
       createdAt: Date
       updatedAt: Date
       activityLevel: string | null
@@ -2545,6 +2655,7 @@ export namespace Prisma {
     progress<T extends User$progressArgs<ExtArgs> = {}>(args?: Subset<T, User$progressArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProgressPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     userRecipes<T extends User$userRecipesArgs<ExtArgs> = {}>(args?: Subset<T, User$userRecipesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserRecipePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     recipes<T extends User$recipesArgs<ExtArgs> = {}>(args?: Subset<T, User$recipesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RecipePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    mealEntries<T extends User$mealEntriesArgs<ExtArgs> = {}>(args?: Subset<T, User$mealEntriesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     preferences<T extends User$preferencesArgs<ExtArgs> = {}>(args?: Subset<T, User$preferencesArgs<ExtArgs>>): Prisma__UserPreferenceClient<$Result.GetResult<Prisma.$UserPreferencePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -2582,6 +2693,7 @@ export namespace Prisma {
     readonly age: FieldRef<"User", 'Int'>
     readonly weight: FieldRef<"User", 'Float'>
     readonly goals: FieldRef<"User", 'String'>
+    readonly sex: FieldRef<"User", 'String'>
     readonly createdAt: FieldRef<"User", 'DateTime'>
     readonly updatedAt: FieldRef<"User", 'DateTime'>
     readonly activityLevel: FieldRef<"User", 'String'>
@@ -3071,6 +3183,30 @@ export namespace Prisma {
   }
 
   /**
+   * User.mealEntries
+   */
+  export type User$mealEntriesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
+    where?: MealEntryWhereInput
+    orderBy?: MealEntryOrderByWithRelationInput | MealEntryOrderByWithRelationInput[]
+    cursor?: MealEntryWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: MealEntryScalarFieldEnum | MealEntryScalarFieldEnum[]
+  }
+
+  /**
    * User.preferences
    */
   export type User$preferencesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -3105,6 +3241,1204 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: UserInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model MealEntry
+   */
+
+  export type AggregateMealEntry = {
+    _count: MealEntryCountAggregateOutputType | null
+    _min: MealEntryMinAggregateOutputType | null
+    _max: MealEntryMaxAggregateOutputType | null
+  }
+
+  export type MealEntryMinAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    date: string | null
+    timestamp: Date | null
+    slot: string | null
+    title: string | null
+    visualUrl: string | null
+    visualMode: string | null
+    chatNote: string | null
+    completed: boolean | null
+    sourceEntryId: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type MealEntryMaxAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    date: string | null
+    timestamp: Date | null
+    slot: string | null
+    title: string | null
+    visualUrl: string | null
+    visualMode: string | null
+    chatNote: string | null
+    completed: boolean | null
+    sourceEntryId: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type MealEntryCountAggregateOutputType = {
+    id: number
+    userId: number
+    date: number
+    timestamp: number
+    slot: number
+    title: number
+    ingredients: number
+    macros: number
+    assumptions: number
+    visualUrl: number
+    visualMode: number
+    chatNote: number
+    transcript: number
+    completed: number
+    sourceEntryId: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type MealEntryMinAggregateInputType = {
+    id?: true
+    userId?: true
+    date?: true
+    timestamp?: true
+    slot?: true
+    title?: true
+    visualUrl?: true
+    visualMode?: true
+    chatNote?: true
+    completed?: true
+    sourceEntryId?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type MealEntryMaxAggregateInputType = {
+    id?: true
+    userId?: true
+    date?: true
+    timestamp?: true
+    slot?: true
+    title?: true
+    visualUrl?: true
+    visualMode?: true
+    chatNote?: true
+    completed?: true
+    sourceEntryId?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type MealEntryCountAggregateInputType = {
+    id?: true
+    userId?: true
+    date?: true
+    timestamp?: true
+    slot?: true
+    title?: true
+    ingredients?: true
+    macros?: true
+    assumptions?: true
+    visualUrl?: true
+    visualMode?: true
+    chatNote?: true
+    transcript?: true
+    completed?: true
+    sourceEntryId?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type MealEntryAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which MealEntry to aggregate.
+     */
+    where?: MealEntryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MealEntries to fetch.
+     */
+    orderBy?: MealEntryOrderByWithRelationInput | MealEntryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: MealEntryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MealEntries from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MealEntries.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned MealEntries
+    **/
+    _count?: true | MealEntryCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: MealEntryMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: MealEntryMaxAggregateInputType
+  }
+
+  export type GetMealEntryAggregateType<T extends MealEntryAggregateArgs> = {
+        [P in keyof T & keyof AggregateMealEntry]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateMealEntry[P]>
+      : GetScalarType<T[P], AggregateMealEntry[P]>
+  }
+
+
+
+
+  export type MealEntryGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: MealEntryWhereInput
+    orderBy?: MealEntryOrderByWithAggregationInput | MealEntryOrderByWithAggregationInput[]
+    by: MealEntryScalarFieldEnum[] | MealEntryScalarFieldEnum
+    having?: MealEntryScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: MealEntryCountAggregateInputType | true
+    _min?: MealEntryMinAggregateInputType
+    _max?: MealEntryMaxAggregateInputType
+  }
+
+  export type MealEntryGroupByOutputType = {
+    id: string
+    userId: string
+    date: string
+    timestamp: Date
+    slot: string
+    title: string
+    ingredients: JsonValue
+    macros: JsonValue
+    assumptions: JsonValue | null
+    visualUrl: string | null
+    visualMode: string
+    chatNote: string | null
+    transcript: JsonValue | null
+    completed: boolean
+    sourceEntryId: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: MealEntryCountAggregateOutputType | null
+    _min: MealEntryMinAggregateOutputType | null
+    _max: MealEntryMaxAggregateOutputType | null
+  }
+
+  type GetMealEntryGroupByPayload<T extends MealEntryGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<MealEntryGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof MealEntryGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], MealEntryGroupByOutputType[P]>
+            : GetScalarType<T[P], MealEntryGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type MealEntrySelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    date?: boolean
+    timestamp?: boolean
+    slot?: boolean
+    title?: boolean
+    ingredients?: boolean
+    macros?: boolean
+    assumptions?: boolean
+    visualUrl?: boolean
+    visualMode?: boolean
+    chatNote?: boolean
+    transcript?: boolean
+    completed?: boolean
+    sourceEntryId?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mealEntry"]>
+
+  export type MealEntrySelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    date?: boolean
+    timestamp?: boolean
+    slot?: boolean
+    title?: boolean
+    ingredients?: boolean
+    macros?: boolean
+    assumptions?: boolean
+    visualUrl?: boolean
+    visualMode?: boolean
+    chatNote?: boolean
+    transcript?: boolean
+    completed?: boolean
+    sourceEntryId?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mealEntry"]>
+
+  export type MealEntrySelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    date?: boolean
+    timestamp?: boolean
+    slot?: boolean
+    title?: boolean
+    ingredients?: boolean
+    macros?: boolean
+    assumptions?: boolean
+    visualUrl?: boolean
+    visualMode?: boolean
+    chatNote?: boolean
+    transcript?: boolean
+    completed?: boolean
+    sourceEntryId?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mealEntry"]>
+
+  export type MealEntrySelectScalar = {
+    id?: boolean
+    userId?: boolean
+    date?: boolean
+    timestamp?: boolean
+    slot?: boolean
+    title?: boolean
+    ingredients?: boolean
+    macros?: boolean
+    assumptions?: boolean
+    visualUrl?: boolean
+    visualMode?: boolean
+    chatNote?: boolean
+    transcript?: boolean
+    completed?: boolean
+    sourceEntryId?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type MealEntryOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "date" | "timestamp" | "slot" | "title" | "ingredients" | "macros" | "assumptions" | "visualUrl" | "visualMode" | "chatNote" | "transcript" | "completed" | "sourceEntryId" | "createdAt" | "updatedAt", ExtArgs["result"]["mealEntry"]>
+  export type MealEntryInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type MealEntryIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type MealEntryIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+
+  export type $MealEntryPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "MealEntry"
+    objects: {
+      user: Prisma.$UserPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      userId: string
+      date: string
+      timestamp: Date
+      slot: string
+      title: string
+      ingredients: Prisma.JsonValue
+      macros: Prisma.JsonValue
+      assumptions: Prisma.JsonValue | null
+      visualUrl: string | null
+      visualMode: string
+      chatNote: string | null
+      transcript: Prisma.JsonValue | null
+      completed: boolean
+      sourceEntryId: string | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["mealEntry"]>
+    composites: {}
+  }
+
+  type MealEntryGetPayload<S extends boolean | null | undefined | MealEntryDefaultArgs> = $Result.GetResult<Prisma.$MealEntryPayload, S>
+
+  type MealEntryCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<MealEntryFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: MealEntryCountAggregateInputType | true
+    }
+
+  export interface MealEntryDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['MealEntry'], meta: { name: 'MealEntry' } }
+    /**
+     * Find zero or one MealEntry that matches the filter.
+     * @param {MealEntryFindUniqueArgs} args - Arguments to find a MealEntry
+     * @example
+     * // Get one MealEntry
+     * const mealEntry = await prisma.mealEntry.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends MealEntryFindUniqueArgs>(args: SelectSubset<T, MealEntryFindUniqueArgs<ExtArgs>>): Prisma__MealEntryClient<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one MealEntry that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {MealEntryFindUniqueOrThrowArgs} args - Arguments to find a MealEntry
+     * @example
+     * // Get one MealEntry
+     * const mealEntry = await prisma.mealEntry.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends MealEntryFindUniqueOrThrowArgs>(args: SelectSubset<T, MealEntryFindUniqueOrThrowArgs<ExtArgs>>): Prisma__MealEntryClient<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first MealEntry that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MealEntryFindFirstArgs} args - Arguments to find a MealEntry
+     * @example
+     * // Get one MealEntry
+     * const mealEntry = await prisma.mealEntry.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends MealEntryFindFirstArgs>(args?: SelectSubset<T, MealEntryFindFirstArgs<ExtArgs>>): Prisma__MealEntryClient<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first MealEntry that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MealEntryFindFirstOrThrowArgs} args - Arguments to find a MealEntry
+     * @example
+     * // Get one MealEntry
+     * const mealEntry = await prisma.mealEntry.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends MealEntryFindFirstOrThrowArgs>(args?: SelectSubset<T, MealEntryFindFirstOrThrowArgs<ExtArgs>>): Prisma__MealEntryClient<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more MealEntries that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MealEntryFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all MealEntries
+     * const mealEntries = await prisma.mealEntry.findMany()
+     * 
+     * // Get first 10 MealEntries
+     * const mealEntries = await prisma.mealEntry.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const mealEntryWithIdOnly = await prisma.mealEntry.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends MealEntryFindManyArgs>(args?: SelectSubset<T, MealEntryFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a MealEntry.
+     * @param {MealEntryCreateArgs} args - Arguments to create a MealEntry.
+     * @example
+     * // Create one MealEntry
+     * const MealEntry = await prisma.mealEntry.create({
+     *   data: {
+     *     // ... data to create a MealEntry
+     *   }
+     * })
+     * 
+     */
+    create<T extends MealEntryCreateArgs>(args: SelectSubset<T, MealEntryCreateArgs<ExtArgs>>): Prisma__MealEntryClient<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many MealEntries.
+     * @param {MealEntryCreateManyArgs} args - Arguments to create many MealEntries.
+     * @example
+     * // Create many MealEntries
+     * const mealEntry = await prisma.mealEntry.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends MealEntryCreateManyArgs>(args?: SelectSubset<T, MealEntryCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many MealEntries and returns the data saved in the database.
+     * @param {MealEntryCreateManyAndReturnArgs} args - Arguments to create many MealEntries.
+     * @example
+     * // Create many MealEntries
+     * const mealEntry = await prisma.mealEntry.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many MealEntries and only return the `id`
+     * const mealEntryWithIdOnly = await prisma.mealEntry.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends MealEntryCreateManyAndReturnArgs>(args?: SelectSubset<T, MealEntryCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a MealEntry.
+     * @param {MealEntryDeleteArgs} args - Arguments to delete one MealEntry.
+     * @example
+     * // Delete one MealEntry
+     * const MealEntry = await prisma.mealEntry.delete({
+     *   where: {
+     *     // ... filter to delete one MealEntry
+     *   }
+     * })
+     * 
+     */
+    delete<T extends MealEntryDeleteArgs>(args: SelectSubset<T, MealEntryDeleteArgs<ExtArgs>>): Prisma__MealEntryClient<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one MealEntry.
+     * @param {MealEntryUpdateArgs} args - Arguments to update one MealEntry.
+     * @example
+     * // Update one MealEntry
+     * const mealEntry = await prisma.mealEntry.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends MealEntryUpdateArgs>(args: SelectSubset<T, MealEntryUpdateArgs<ExtArgs>>): Prisma__MealEntryClient<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more MealEntries.
+     * @param {MealEntryDeleteManyArgs} args - Arguments to filter MealEntries to delete.
+     * @example
+     * // Delete a few MealEntries
+     * const { count } = await prisma.mealEntry.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends MealEntryDeleteManyArgs>(args?: SelectSubset<T, MealEntryDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more MealEntries.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MealEntryUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many MealEntries
+     * const mealEntry = await prisma.mealEntry.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends MealEntryUpdateManyArgs>(args: SelectSubset<T, MealEntryUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more MealEntries and returns the data updated in the database.
+     * @param {MealEntryUpdateManyAndReturnArgs} args - Arguments to update many MealEntries.
+     * @example
+     * // Update many MealEntries
+     * const mealEntry = await prisma.mealEntry.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more MealEntries and only return the `id`
+     * const mealEntryWithIdOnly = await prisma.mealEntry.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends MealEntryUpdateManyAndReturnArgs>(args: SelectSubset<T, MealEntryUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one MealEntry.
+     * @param {MealEntryUpsertArgs} args - Arguments to update or create a MealEntry.
+     * @example
+     * // Update or create a MealEntry
+     * const mealEntry = await prisma.mealEntry.upsert({
+     *   create: {
+     *     // ... data to create a MealEntry
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the MealEntry we want to update
+     *   }
+     * })
+     */
+    upsert<T extends MealEntryUpsertArgs>(args: SelectSubset<T, MealEntryUpsertArgs<ExtArgs>>): Prisma__MealEntryClient<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of MealEntries.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MealEntryCountArgs} args - Arguments to filter MealEntries to count.
+     * @example
+     * // Count the number of MealEntries
+     * const count = await prisma.mealEntry.count({
+     *   where: {
+     *     // ... the filter for the MealEntries we want to count
+     *   }
+     * })
+    **/
+    count<T extends MealEntryCountArgs>(
+      args?: Subset<T, MealEntryCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], MealEntryCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a MealEntry.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MealEntryAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends MealEntryAggregateArgs>(args: Subset<T, MealEntryAggregateArgs>): Prisma.PrismaPromise<GetMealEntryAggregateType<T>>
+
+    /**
+     * Group by MealEntry.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MealEntryGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends MealEntryGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: MealEntryGroupByArgs['orderBy'] }
+        : { orderBy?: MealEntryGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, MealEntryGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetMealEntryGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the MealEntry model
+   */
+  readonly fields: MealEntryFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for MealEntry.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__MealEntryClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the MealEntry model
+   */
+  interface MealEntryFieldRefs {
+    readonly id: FieldRef<"MealEntry", 'String'>
+    readonly userId: FieldRef<"MealEntry", 'String'>
+    readonly date: FieldRef<"MealEntry", 'String'>
+    readonly timestamp: FieldRef<"MealEntry", 'DateTime'>
+    readonly slot: FieldRef<"MealEntry", 'String'>
+    readonly title: FieldRef<"MealEntry", 'String'>
+    readonly ingredients: FieldRef<"MealEntry", 'Json'>
+    readonly macros: FieldRef<"MealEntry", 'Json'>
+    readonly assumptions: FieldRef<"MealEntry", 'Json'>
+    readonly visualUrl: FieldRef<"MealEntry", 'String'>
+    readonly visualMode: FieldRef<"MealEntry", 'String'>
+    readonly chatNote: FieldRef<"MealEntry", 'String'>
+    readonly transcript: FieldRef<"MealEntry", 'Json'>
+    readonly completed: FieldRef<"MealEntry", 'Boolean'>
+    readonly sourceEntryId: FieldRef<"MealEntry", 'String'>
+    readonly createdAt: FieldRef<"MealEntry", 'DateTime'>
+    readonly updatedAt: FieldRef<"MealEntry", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * MealEntry findUnique
+   */
+  export type MealEntryFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
+    /**
+     * Filter, which MealEntry to fetch.
+     */
+    where: MealEntryWhereUniqueInput
+  }
+
+  /**
+   * MealEntry findUniqueOrThrow
+   */
+  export type MealEntryFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
+    /**
+     * Filter, which MealEntry to fetch.
+     */
+    where: MealEntryWhereUniqueInput
+  }
+
+  /**
+   * MealEntry findFirst
+   */
+  export type MealEntryFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
+    /**
+     * Filter, which MealEntry to fetch.
+     */
+    where?: MealEntryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MealEntries to fetch.
+     */
+    orderBy?: MealEntryOrderByWithRelationInput | MealEntryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for MealEntries.
+     */
+    cursor?: MealEntryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MealEntries from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MealEntries.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MealEntries.
+     */
+    distinct?: MealEntryScalarFieldEnum | MealEntryScalarFieldEnum[]
+  }
+
+  /**
+   * MealEntry findFirstOrThrow
+   */
+  export type MealEntryFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
+    /**
+     * Filter, which MealEntry to fetch.
+     */
+    where?: MealEntryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MealEntries to fetch.
+     */
+    orderBy?: MealEntryOrderByWithRelationInput | MealEntryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for MealEntries.
+     */
+    cursor?: MealEntryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MealEntries from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MealEntries.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MealEntries.
+     */
+    distinct?: MealEntryScalarFieldEnum | MealEntryScalarFieldEnum[]
+  }
+
+  /**
+   * MealEntry findMany
+   */
+  export type MealEntryFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
+    /**
+     * Filter, which MealEntries to fetch.
+     */
+    where?: MealEntryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MealEntries to fetch.
+     */
+    orderBy?: MealEntryOrderByWithRelationInput | MealEntryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing MealEntries.
+     */
+    cursor?: MealEntryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MealEntries from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MealEntries.
+     */
+    skip?: number
+    distinct?: MealEntryScalarFieldEnum | MealEntryScalarFieldEnum[]
+  }
+
+  /**
+   * MealEntry create
+   */
+  export type MealEntryCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
+    /**
+     * The data needed to create a MealEntry.
+     */
+    data: XOR<MealEntryCreateInput, MealEntryUncheckedCreateInput>
+  }
+
+  /**
+   * MealEntry createMany
+   */
+  export type MealEntryCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many MealEntries.
+     */
+    data: MealEntryCreateManyInput | MealEntryCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * MealEntry createManyAndReturn
+   */
+  export type MealEntryCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * The data used to create many MealEntries.
+     */
+    data: MealEntryCreateManyInput | MealEntryCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * MealEntry update
+   */
+  export type MealEntryUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
+    /**
+     * The data needed to update a MealEntry.
+     */
+    data: XOR<MealEntryUpdateInput, MealEntryUncheckedUpdateInput>
+    /**
+     * Choose, which MealEntry to update.
+     */
+    where: MealEntryWhereUniqueInput
+  }
+
+  /**
+   * MealEntry updateMany
+   */
+  export type MealEntryUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update MealEntries.
+     */
+    data: XOR<MealEntryUpdateManyMutationInput, MealEntryUncheckedUpdateManyInput>
+    /**
+     * Filter which MealEntries to update
+     */
+    where?: MealEntryWhereInput
+    /**
+     * Limit how many MealEntries to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * MealEntry updateManyAndReturn
+   */
+  export type MealEntryUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * The data used to update MealEntries.
+     */
+    data: XOR<MealEntryUpdateManyMutationInput, MealEntryUncheckedUpdateManyInput>
+    /**
+     * Filter which MealEntries to update
+     */
+    where?: MealEntryWhereInput
+    /**
+     * Limit how many MealEntries to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * MealEntry upsert
+   */
+  export type MealEntryUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
+    /**
+     * The filter to search for the MealEntry to update in case it exists.
+     */
+    where: MealEntryWhereUniqueInput
+    /**
+     * In case the MealEntry found by the `where` argument doesn't exist, create a new MealEntry with this data.
+     */
+    create: XOR<MealEntryCreateInput, MealEntryUncheckedCreateInput>
+    /**
+     * In case the MealEntry was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<MealEntryUpdateInput, MealEntryUncheckedUpdateInput>
+  }
+
+  /**
+   * MealEntry delete
+   */
+  export type MealEntryDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
+    /**
+     * Filter which MealEntry to delete.
+     */
+    where: MealEntryWhereUniqueInput
+  }
+
+  /**
+   * MealEntry deleteMany
+   */
+  export type MealEntryDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which MealEntries to delete
+     */
+    where?: MealEntryWhereInput
+    /**
+     * Limit how many MealEntries to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * MealEntry without action
+   */
+  export type MealEntryDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MealEntry
+     */
+    select?: MealEntrySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MealEntry
+     */
+    omit?: MealEntryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MealEntryInclude<ExtArgs> | null
   }
 
 
@@ -12507,6 +13841,7 @@ export namespace Prisma {
     age: 'age',
     weight: 'weight',
     goals: 'goals',
+    sex: 'sex',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt',
     activityLevel: 'activityLevel',
@@ -12515,6 +13850,29 @@ export namespace Prisma {
   };
 
   export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
+
+
+  export const MealEntryScalarFieldEnum: {
+    id: 'id',
+    userId: 'userId',
+    date: 'date',
+    timestamp: 'timestamp',
+    slot: 'slot',
+    title: 'title',
+    ingredients: 'ingredients',
+    macros: 'macros',
+    assumptions: 'assumptions',
+    visualUrl: 'visualUrl',
+    visualMode: 'visualMode',
+    chatNote: 'chatNote',
+    transcript: 'transcript',
+    completed: 'completed',
+    sourceEntryId: 'sourceEntryId',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type MealEntryScalarFieldEnum = (typeof MealEntryScalarFieldEnum)[keyof typeof MealEntryScalarFieldEnum]
 
 
   export const UserPreferenceScalarFieldEnum: {
@@ -12647,6 +14005,13 @@ export namespace Prisma {
   export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
+  export const JsonNullValueInput: {
+    JsonNull: typeof JsonNull
+  };
+
+  export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
+
+
   export const NullableJsonNullValueInput: {
     DbNull: typeof DbNull,
     JsonNull: typeof JsonNull
@@ -12756,6 +14121,13 @@ export namespace Prisma {
 
 
   /**
+   * Reference to a field of type 'Boolean'
+   */
+  export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+    
+
+
+  /**
    * Reference to a field of type 'RecipeSourceType'
    */
   export type EnumRecipeSourceTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RecipeSourceType'>
@@ -12781,13 +14153,6 @@ export namespace Prisma {
    */
   export type ListEnumRecipeDifficultyFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RecipeDifficulty[]'>
     
-
-
-  /**
-   * Reference to a field of type 'Boolean'
-   */
-  export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
-    
   /**
    * Deep Input Types
    */
@@ -12804,6 +14169,7 @@ export namespace Prisma {
     age?: IntNullableFilter<"User"> | number | null
     weight?: FloatNullableFilter<"User"> | number | null
     goals?: StringNullableFilter<"User"> | string | null
+    sex?: StringNullableFilter<"User"> | string | null
     createdAt?: DateTimeFilter<"User"> | Date | string
     updatedAt?: DateTimeFilter<"User"> | Date | string
     activityLevel?: StringNullableFilter<"User"> | string | null
@@ -12813,6 +14179,7 @@ export namespace Prisma {
     progress?: ProgressListRelationFilter
     userRecipes?: UserRecipeListRelationFilter
     recipes?: RecipeListRelationFilter
+    mealEntries?: MealEntryListRelationFilter
     preferences?: XOR<UserPreferenceNullableScalarRelationFilter, UserPreferenceWhereInput> | null
   }
 
@@ -12824,6 +14191,7 @@ export namespace Prisma {
     age?: SortOrderInput | SortOrder
     weight?: SortOrderInput | SortOrder
     goals?: SortOrderInput | SortOrder
+    sex?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     activityLevel?: SortOrderInput | SortOrder
@@ -12833,6 +14201,7 @@ export namespace Prisma {
     progress?: ProgressOrderByRelationAggregateInput
     userRecipes?: UserRecipeOrderByRelationAggregateInput
     recipes?: RecipeOrderByRelationAggregateInput
+    mealEntries?: MealEntryOrderByRelationAggregateInput
     preferences?: UserPreferenceOrderByWithRelationInput
   }
 
@@ -12847,6 +14216,7 @@ export namespace Prisma {
     age?: IntNullableFilter<"User"> | number | null
     weight?: FloatNullableFilter<"User"> | number | null
     goals?: StringNullableFilter<"User"> | string | null
+    sex?: StringNullableFilter<"User"> | string | null
     createdAt?: DateTimeFilter<"User"> | Date | string
     updatedAt?: DateTimeFilter<"User"> | Date | string
     activityLevel?: StringNullableFilter<"User"> | string | null
@@ -12856,6 +14226,7 @@ export namespace Prisma {
     progress?: ProgressListRelationFilter
     userRecipes?: UserRecipeListRelationFilter
     recipes?: RecipeListRelationFilter
+    mealEntries?: MealEntryListRelationFilter
     preferences?: XOR<UserPreferenceNullableScalarRelationFilter, UserPreferenceWhereInput> | null
   }, "id" | "clerkId" | "email">
 
@@ -12867,6 +14238,7 @@ export namespace Prisma {
     age?: SortOrderInput | SortOrder
     weight?: SortOrderInput | SortOrder
     goals?: SortOrderInput | SortOrder
+    sex?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     activityLevel?: SortOrderInput | SortOrder
@@ -12890,11 +14262,127 @@ export namespace Prisma {
     age?: IntNullableWithAggregatesFilter<"User"> | number | null
     weight?: FloatNullableWithAggregatesFilter<"User"> | number | null
     goals?: StringNullableWithAggregatesFilter<"User"> | string | null
+    sex?: StringNullableWithAggregatesFilter<"User"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"User"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"User"> | Date | string
     activityLevel?: StringNullableWithAggregatesFilter<"User"> | string | null
     height?: FloatNullableWithAggregatesFilter<"User"> | number | null
     diet_preference?: StringNullableWithAggregatesFilter<"User"> | string | null
+  }
+
+  export type MealEntryWhereInput = {
+    AND?: MealEntryWhereInput | MealEntryWhereInput[]
+    OR?: MealEntryWhereInput[]
+    NOT?: MealEntryWhereInput | MealEntryWhereInput[]
+    id?: StringFilter<"MealEntry"> | string
+    userId?: StringFilter<"MealEntry"> | string
+    date?: StringFilter<"MealEntry"> | string
+    timestamp?: DateTimeFilter<"MealEntry"> | Date | string
+    slot?: StringFilter<"MealEntry"> | string
+    title?: StringFilter<"MealEntry"> | string
+    ingredients?: JsonFilter<"MealEntry">
+    macros?: JsonFilter<"MealEntry">
+    assumptions?: JsonNullableFilter<"MealEntry">
+    visualUrl?: StringNullableFilter<"MealEntry"> | string | null
+    visualMode?: StringFilter<"MealEntry"> | string
+    chatNote?: StringNullableFilter<"MealEntry"> | string | null
+    transcript?: JsonNullableFilter<"MealEntry">
+    completed?: BoolFilter<"MealEntry"> | boolean
+    sourceEntryId?: StringNullableFilter<"MealEntry"> | string | null
+    createdAt?: DateTimeFilter<"MealEntry"> | Date | string
+    updatedAt?: DateTimeFilter<"MealEntry"> | Date | string
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }
+
+  export type MealEntryOrderByWithRelationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    date?: SortOrder
+    timestamp?: SortOrder
+    slot?: SortOrder
+    title?: SortOrder
+    ingredients?: SortOrder
+    macros?: SortOrder
+    assumptions?: SortOrderInput | SortOrder
+    visualUrl?: SortOrderInput | SortOrder
+    visualMode?: SortOrder
+    chatNote?: SortOrderInput | SortOrder
+    transcript?: SortOrderInput | SortOrder
+    completed?: SortOrder
+    sourceEntryId?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    user?: UserOrderByWithRelationInput
+  }
+
+  export type MealEntryWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: MealEntryWhereInput | MealEntryWhereInput[]
+    OR?: MealEntryWhereInput[]
+    NOT?: MealEntryWhereInput | MealEntryWhereInput[]
+    userId?: StringFilter<"MealEntry"> | string
+    date?: StringFilter<"MealEntry"> | string
+    timestamp?: DateTimeFilter<"MealEntry"> | Date | string
+    slot?: StringFilter<"MealEntry"> | string
+    title?: StringFilter<"MealEntry"> | string
+    ingredients?: JsonFilter<"MealEntry">
+    macros?: JsonFilter<"MealEntry">
+    assumptions?: JsonNullableFilter<"MealEntry">
+    visualUrl?: StringNullableFilter<"MealEntry"> | string | null
+    visualMode?: StringFilter<"MealEntry"> | string
+    chatNote?: StringNullableFilter<"MealEntry"> | string | null
+    transcript?: JsonNullableFilter<"MealEntry">
+    completed?: BoolFilter<"MealEntry"> | boolean
+    sourceEntryId?: StringNullableFilter<"MealEntry"> | string | null
+    createdAt?: DateTimeFilter<"MealEntry"> | Date | string
+    updatedAt?: DateTimeFilter<"MealEntry"> | Date | string
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }, "id">
+
+  export type MealEntryOrderByWithAggregationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    date?: SortOrder
+    timestamp?: SortOrder
+    slot?: SortOrder
+    title?: SortOrder
+    ingredients?: SortOrder
+    macros?: SortOrder
+    assumptions?: SortOrderInput | SortOrder
+    visualUrl?: SortOrderInput | SortOrder
+    visualMode?: SortOrder
+    chatNote?: SortOrderInput | SortOrder
+    transcript?: SortOrderInput | SortOrder
+    completed?: SortOrder
+    sourceEntryId?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: MealEntryCountOrderByAggregateInput
+    _max?: MealEntryMaxOrderByAggregateInput
+    _min?: MealEntryMinOrderByAggregateInput
+  }
+
+  export type MealEntryScalarWhereWithAggregatesInput = {
+    AND?: MealEntryScalarWhereWithAggregatesInput | MealEntryScalarWhereWithAggregatesInput[]
+    OR?: MealEntryScalarWhereWithAggregatesInput[]
+    NOT?: MealEntryScalarWhereWithAggregatesInput | MealEntryScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"MealEntry"> | string
+    userId?: StringWithAggregatesFilter<"MealEntry"> | string
+    date?: StringWithAggregatesFilter<"MealEntry"> | string
+    timestamp?: DateTimeWithAggregatesFilter<"MealEntry"> | Date | string
+    slot?: StringWithAggregatesFilter<"MealEntry"> | string
+    title?: StringWithAggregatesFilter<"MealEntry"> | string
+    ingredients?: JsonWithAggregatesFilter<"MealEntry">
+    macros?: JsonWithAggregatesFilter<"MealEntry">
+    assumptions?: JsonNullableWithAggregatesFilter<"MealEntry">
+    visualUrl?: StringNullableWithAggregatesFilter<"MealEntry"> | string | null
+    visualMode?: StringWithAggregatesFilter<"MealEntry"> | string
+    chatNote?: StringNullableWithAggregatesFilter<"MealEntry"> | string | null
+    transcript?: JsonNullableWithAggregatesFilter<"MealEntry">
+    completed?: BoolWithAggregatesFilter<"MealEntry"> | boolean
+    sourceEntryId?: StringNullableWithAggregatesFilter<"MealEntry"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"MealEntry"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"MealEntry"> | Date | string
   }
 
   export type UserPreferenceWhereInput = {
@@ -13556,6 +15044,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -13565,6 +15054,7 @@ export namespace Prisma {
     progress?: ProgressCreateNestedManyWithoutUserInput
     userRecipes?: UserRecipeCreateNestedManyWithoutUserInput
     recipes?: RecipeCreateNestedManyWithoutCreatedByInput
+    mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceCreateNestedOneWithoutUserInput
   }
 
@@ -13576,6 +15066,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -13585,6 +15076,7 @@ export namespace Prisma {
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     userRecipes?: UserRecipeUncheckedCreateNestedManyWithoutUserInput
     recipes?: RecipeUncheckedCreateNestedManyWithoutCreatedByInput
+    mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   }
 
@@ -13596,6 +15088,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -13605,6 +15098,7 @@ export namespace Prisma {
     progress?: ProgressUpdateManyWithoutUserNestedInput
     userRecipes?: UserRecipeUpdateManyWithoutUserNestedInput
     recipes?: RecipeUpdateManyWithoutCreatedByNestedInput
+    mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
   }
 
@@ -13616,6 +15110,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -13625,6 +15120,7 @@ export namespace Prisma {
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     userRecipes?: UserRecipeUncheckedUpdateManyWithoutUserNestedInput
     recipes?: RecipeUncheckedUpdateManyWithoutCreatedByNestedInput
+    mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   }
 
@@ -13636,6 +15132,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -13651,6 +15148,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -13666,11 +15164,151 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type MealEntryCreateInput = {
+    id?: string
+    date: string
+    timestamp?: Date | string
+    slot: string
+    title: string
+    ingredients: JsonNullValueInput | InputJsonValue
+    macros: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: string | null
+    visualMode?: string
+    chatNote?: string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: boolean
+    sourceEntryId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    user: UserCreateNestedOneWithoutMealEntriesInput
+  }
+
+  export type MealEntryUncheckedCreateInput = {
+    id?: string
+    userId: string
+    date: string
+    timestamp?: Date | string
+    slot: string
+    title: string
+    ingredients: JsonNullValueInput | InputJsonValue
+    macros: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: string | null
+    visualMode?: string
+    chatNote?: string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: boolean
+    sourceEntryId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type MealEntryUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    timestamp?: DateTimeFieldUpdateOperationsInput | Date | string
+    slot?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    ingredients?: JsonNullValueInput | InputJsonValue
+    macros?: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    visualMode?: StringFieldUpdateOperationsInput | string
+    chatNote?: NullableStringFieldUpdateOperationsInput | string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: BoolFieldUpdateOperationsInput | boolean
+    sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    user?: UserUpdateOneRequiredWithoutMealEntriesNestedInput
+  }
+
+  export type MealEntryUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    timestamp?: DateTimeFieldUpdateOperationsInput | Date | string
+    slot?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    ingredients?: JsonNullValueInput | InputJsonValue
+    macros?: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    visualMode?: StringFieldUpdateOperationsInput | string
+    chatNote?: NullableStringFieldUpdateOperationsInput | string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: BoolFieldUpdateOperationsInput | boolean
+    sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MealEntryCreateManyInput = {
+    id?: string
+    userId: string
+    date: string
+    timestamp?: Date | string
+    slot: string
+    title: string
+    ingredients: JsonNullValueInput | InputJsonValue
+    macros: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: string | null
+    visualMode?: string
+    chatNote?: string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: boolean
+    sourceEntryId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type MealEntryUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    timestamp?: DateTimeFieldUpdateOperationsInput | Date | string
+    slot?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    ingredients?: JsonNullValueInput | InputJsonValue
+    macros?: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    visualMode?: StringFieldUpdateOperationsInput | string
+    chatNote?: NullableStringFieldUpdateOperationsInput | string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: BoolFieldUpdateOperationsInput | boolean
+    sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MealEntryUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    timestamp?: DateTimeFieldUpdateOperationsInput | Date | string
+    slot?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    ingredients?: JsonNullValueInput | InputJsonValue
+    macros?: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    visualMode?: StringFieldUpdateOperationsInput | string
+    chatNote?: NullableStringFieldUpdateOperationsInput | string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: BoolFieldUpdateOperationsInput | boolean
+    sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type UserPreferenceCreateInput = {
@@ -14459,6 +16097,12 @@ export namespace Prisma {
     none?: RecipeWhereInput
   }
 
+  export type MealEntryListRelationFilter = {
+    every?: MealEntryWhereInput
+    some?: MealEntryWhereInput
+    none?: MealEntryWhereInput
+  }
+
   export type UserPreferenceNullableScalarRelationFilter = {
     is?: UserPreferenceWhereInput | null
     isNot?: UserPreferenceWhereInput | null
@@ -14485,6 +16129,10 @@ export namespace Prisma {
     _count?: SortOrder
   }
 
+  export type MealEntryOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
   export type UserCountOrderByAggregateInput = {
     id?: SortOrder
     clerkId?: SortOrder
@@ -14493,6 +16141,7 @@ export namespace Prisma {
     age?: SortOrder
     weight?: SortOrder
     goals?: SortOrder
+    sex?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     activityLevel?: SortOrder
@@ -14514,6 +16163,7 @@ export namespace Prisma {
     age?: SortOrder
     weight?: SortOrder
     goals?: SortOrder
+    sex?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     activityLevel?: SortOrder
@@ -14529,6 +16179,7 @@ export namespace Prisma {
     age?: SortOrder
     weight?: SortOrder
     goals?: SortOrder
+    sex?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     activityLevel?: SortOrder
@@ -14623,6 +16274,174 @@ export namespace Prisma {
     _min?: NestedDateTimeFilter<$PrismaModel>
     _max?: NestedDateTimeFilter<$PrismaModel>
   }
+  export type JsonFilter<$PrismaModel = never> =
+    | PatchUndefined<
+        Either<Required<JsonFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonFilterBase<$PrismaModel>>, 'path'>>,
+        Required<JsonFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<JsonFilterBase<$PrismaModel>>, 'path'>>
+
+  export type JsonFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+  }
+  export type JsonNullableFilter<$PrismaModel = never> =
+    | PatchUndefined<
+        Either<Required<JsonNullableFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonNullableFilterBase<$PrismaModel>>, 'path'>>,
+        Required<JsonNullableFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<JsonNullableFilterBase<$PrismaModel>>, 'path'>>
+
+  export type JsonNullableFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+  }
+
+  export type BoolFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolFilter<$PrismaModel> | boolean
+  }
+
+  export type UserScalarRelationFilter = {
+    is?: UserWhereInput
+    isNot?: UserWhereInput
+  }
+
+  export type MealEntryCountOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    date?: SortOrder
+    timestamp?: SortOrder
+    slot?: SortOrder
+    title?: SortOrder
+    ingredients?: SortOrder
+    macros?: SortOrder
+    assumptions?: SortOrder
+    visualUrl?: SortOrder
+    visualMode?: SortOrder
+    chatNote?: SortOrder
+    transcript?: SortOrder
+    completed?: SortOrder
+    sourceEntryId?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type MealEntryMaxOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    date?: SortOrder
+    timestamp?: SortOrder
+    slot?: SortOrder
+    title?: SortOrder
+    visualUrl?: SortOrder
+    visualMode?: SortOrder
+    chatNote?: SortOrder
+    completed?: SortOrder
+    sourceEntryId?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type MealEntryMinOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    date?: SortOrder
+    timestamp?: SortOrder
+    slot?: SortOrder
+    title?: SortOrder
+    visualUrl?: SortOrder
+    visualMode?: SortOrder
+    chatNote?: SortOrder
+    completed?: SortOrder
+    sourceEntryId?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+  export type JsonWithAggregatesFilter<$PrismaModel = never> =
+    | PatchUndefined<
+        Either<Required<JsonWithAggregatesFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonWithAggregatesFilterBase<$PrismaModel>>, 'path'>>,
+        Required<JsonWithAggregatesFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<JsonWithAggregatesFilterBase<$PrismaModel>>, 'path'>>
+
+  export type JsonWithAggregatesFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedJsonFilter<$PrismaModel>
+    _max?: NestedJsonFilter<$PrismaModel>
+  }
+  export type JsonNullableWithAggregatesFilter<$PrismaModel = never> =
+    | PatchUndefined<
+        Either<Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, 'path'>>,
+        Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, 'path'>>
+
+  export type JsonNullableWithAggregatesFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedJsonNullableFilter<$PrismaModel>
+    _max?: NestedJsonNullableFilter<$PrismaModel>
+  }
+
+  export type BoolWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedBoolFilter<$PrismaModel>
+    _max?: NestedBoolFilter<$PrismaModel>
+  }
 
   export type IntFilter<$PrismaModel = never> = {
     equals?: number | IntFieldRefInput<$PrismaModel>
@@ -14633,11 +16452,6 @@ export namespace Prisma {
     gt?: number | IntFieldRefInput<$PrismaModel>
     gte?: number | IntFieldRefInput<$PrismaModel>
     not?: NestedIntFilter<$PrismaModel> | number
-  }
-
-  export type UserScalarRelationFilter = {
-    is?: UserWhereInput
-    isNot?: UserWhereInput
   }
 
   export type UserPreferenceCountOrderByAggregateInput = {
@@ -14733,29 +16547,6 @@ export namespace Prisma {
     cachedRecipeId?: SortOrder
     sourceId?: SortOrder
   }
-  export type JsonNullableFilter<$PrismaModel = never> =
-    | PatchUndefined<
-        Either<Required<JsonNullableFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonNullableFilterBase<$PrismaModel>>, 'path'>>,
-        Required<JsonNullableFilterBase<$PrismaModel>>
-      >
-    | OptionalFlat<Omit<Required<JsonNullableFilterBase<$PrismaModel>>, 'path'>>
-
-  export type JsonNullableFilterBase<$PrismaModel = never> = {
-    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    path?: string[]
-    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
-    string_contains?: string | StringFieldRefInput<$PrismaModel>
-    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
-    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
-    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-  }
 
   export type MealPlanItemListRelationFilter = {
     every?: MealPlanItemWhereInput
@@ -14791,32 +16582,6 @@ export namespace Prisma {
     startDate?: SortOrder
     endDate?: SortOrder
     createdAt?: SortOrder
-  }
-  export type JsonNullableWithAggregatesFilter<$PrismaModel = never> =
-    | PatchUndefined<
-        Either<Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, 'path'>>,
-        Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>
-      >
-    | OptionalFlat<Omit<Required<JsonNullableWithAggregatesFilterBase<$PrismaModel>>, 'path'>>
-
-  export type JsonNullableWithAggregatesFilterBase<$PrismaModel = never> = {
-    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    path?: string[]
-    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
-    string_contains?: string | StringFieldRefInput<$PrismaModel>
-    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
-    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
-    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _min?: NestedJsonNullableFilter<$PrismaModel>
-    _max?: NestedJsonNullableFilter<$PrismaModel>
   }
 
   export type MealDishListRelationFilter = {
@@ -15011,11 +16776,6 @@ export namespace Prisma {
     isEmpty?: boolean
   }
 
-  export type BoolFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolFilter<$PrismaModel> | boolean
-  }
-
   export type RecipeIngredientListRelationFilter = {
     every?: RecipeIngredientWhereInput
     some?: RecipeIngredientWhereInput
@@ -15151,14 +16911,6 @@ export namespace Prisma {
     _max?: NestedEnumRecipeDifficultyNullableFilter<$PrismaModel>
   }
 
-  export type BoolWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
-    _count?: NestedIntFilter<$PrismaModel>
-    _min?: NestedBoolFilter<$PrismaModel>
-    _max?: NestedBoolFilter<$PrismaModel>
-  }
-
   export type RecipeIngredientCountOrderByAggregateInput = {
     id?: SortOrder
     recipeId?: SortOrder
@@ -15230,6 +16982,13 @@ export namespace Prisma {
     connect?: RecipeWhereUniqueInput | RecipeWhereUniqueInput[]
   }
 
+  export type MealEntryCreateNestedManyWithoutUserInput = {
+    create?: XOR<MealEntryCreateWithoutUserInput, MealEntryUncheckedCreateWithoutUserInput> | MealEntryCreateWithoutUserInput[] | MealEntryUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: MealEntryCreateOrConnectWithoutUserInput | MealEntryCreateOrConnectWithoutUserInput[]
+    createMany?: MealEntryCreateManyUserInputEnvelope
+    connect?: MealEntryWhereUniqueInput | MealEntryWhereUniqueInput[]
+  }
+
   export type UserPreferenceCreateNestedOneWithoutUserInput = {
     create?: XOR<UserPreferenceCreateWithoutUserInput, UserPreferenceUncheckedCreateWithoutUserInput>
     connectOrCreate?: UserPreferenceCreateOrConnectWithoutUserInput
@@ -15262,6 +17021,13 @@ export namespace Prisma {
     connectOrCreate?: RecipeCreateOrConnectWithoutCreatedByInput | RecipeCreateOrConnectWithoutCreatedByInput[]
     createMany?: RecipeCreateManyCreatedByInputEnvelope
     connect?: RecipeWhereUniqueInput | RecipeWhereUniqueInput[]
+  }
+
+  export type MealEntryUncheckedCreateNestedManyWithoutUserInput = {
+    create?: XOR<MealEntryCreateWithoutUserInput, MealEntryUncheckedCreateWithoutUserInput> | MealEntryCreateWithoutUserInput[] | MealEntryUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: MealEntryCreateOrConnectWithoutUserInput | MealEntryCreateOrConnectWithoutUserInput[]
+    createMany?: MealEntryCreateManyUserInputEnvelope
+    connect?: MealEntryWhereUniqueInput | MealEntryWhereUniqueInput[]
   }
 
   export type UserPreferenceUncheckedCreateNestedOneWithoutUserInput = {
@@ -15354,6 +17120,20 @@ export namespace Prisma {
     deleteMany?: RecipeScalarWhereInput | RecipeScalarWhereInput[]
   }
 
+  export type MealEntryUpdateManyWithoutUserNestedInput = {
+    create?: XOR<MealEntryCreateWithoutUserInput, MealEntryUncheckedCreateWithoutUserInput> | MealEntryCreateWithoutUserInput[] | MealEntryUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: MealEntryCreateOrConnectWithoutUserInput | MealEntryCreateOrConnectWithoutUserInput[]
+    upsert?: MealEntryUpsertWithWhereUniqueWithoutUserInput | MealEntryUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: MealEntryCreateManyUserInputEnvelope
+    set?: MealEntryWhereUniqueInput | MealEntryWhereUniqueInput[]
+    disconnect?: MealEntryWhereUniqueInput | MealEntryWhereUniqueInput[]
+    delete?: MealEntryWhereUniqueInput | MealEntryWhereUniqueInput[]
+    connect?: MealEntryWhereUniqueInput | MealEntryWhereUniqueInput[]
+    update?: MealEntryUpdateWithWhereUniqueWithoutUserInput | MealEntryUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: MealEntryUpdateManyWithWhereWithoutUserInput | MealEntryUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: MealEntryScalarWhereInput | MealEntryScalarWhereInput[]
+  }
+
   export type UserPreferenceUpdateOneWithoutUserNestedInput = {
     create?: XOR<UserPreferenceCreateWithoutUserInput, UserPreferenceUncheckedCreateWithoutUserInput>
     connectOrCreate?: UserPreferenceCreateOrConnectWithoutUserInput
@@ -15420,6 +17200,20 @@ export namespace Prisma {
     deleteMany?: RecipeScalarWhereInput | RecipeScalarWhereInput[]
   }
 
+  export type MealEntryUncheckedUpdateManyWithoutUserNestedInput = {
+    create?: XOR<MealEntryCreateWithoutUserInput, MealEntryUncheckedCreateWithoutUserInput> | MealEntryCreateWithoutUserInput[] | MealEntryUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: MealEntryCreateOrConnectWithoutUserInput | MealEntryCreateOrConnectWithoutUserInput[]
+    upsert?: MealEntryUpsertWithWhereUniqueWithoutUserInput | MealEntryUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: MealEntryCreateManyUserInputEnvelope
+    set?: MealEntryWhereUniqueInput | MealEntryWhereUniqueInput[]
+    disconnect?: MealEntryWhereUniqueInput | MealEntryWhereUniqueInput[]
+    delete?: MealEntryWhereUniqueInput | MealEntryWhereUniqueInput[]
+    connect?: MealEntryWhereUniqueInput | MealEntryWhereUniqueInput[]
+    update?: MealEntryUpdateWithWhereUniqueWithoutUserInput | MealEntryUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: MealEntryUpdateManyWithWhereWithoutUserInput | MealEntryUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: MealEntryScalarWhereInput | MealEntryScalarWhereInput[]
+  }
+
   export type UserPreferenceUncheckedUpdateOneWithoutUserNestedInput = {
     create?: XOR<UserPreferenceCreateWithoutUserInput, UserPreferenceUncheckedCreateWithoutUserInput>
     connectOrCreate?: UserPreferenceCreateOrConnectWithoutUserInput
@@ -15428,6 +17222,24 @@ export namespace Prisma {
     delete?: UserPreferenceWhereInput | boolean
     connect?: UserPreferenceWhereUniqueInput
     update?: XOR<XOR<UserPreferenceUpdateToOneWithWhereWithoutUserInput, UserPreferenceUpdateWithoutUserInput>, UserPreferenceUncheckedUpdateWithoutUserInput>
+  }
+
+  export type UserCreateNestedOneWithoutMealEntriesInput = {
+    create?: XOR<UserCreateWithoutMealEntriesInput, UserUncheckedCreateWithoutMealEntriesInput>
+    connectOrCreate?: UserCreateOrConnectWithoutMealEntriesInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type BoolFieldUpdateOperationsInput = {
+    set?: boolean
+  }
+
+  export type UserUpdateOneRequiredWithoutMealEntriesNestedInput = {
+    create?: XOR<UserCreateWithoutMealEntriesInput, UserUncheckedCreateWithoutMealEntriesInput>
+    connectOrCreate?: UserCreateOrConnectWithoutMealEntriesInput
+    upsert?: UserUpsertWithoutMealEntriesInput
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutMealEntriesInput, UserUpdateWithoutMealEntriesInput>, UserUncheckedUpdateWithoutMealEntriesInput>
   }
 
   export type UserCreateNestedOneWithoutPreferencesInput = {
@@ -15757,10 +17569,6 @@ export namespace Prisma {
     push?: string | string[]
   }
 
-  export type BoolFieldUpdateOperationsInput = {
-    set?: boolean
-  }
-
   export type MealDishUpdateManyWithoutRecipeNestedInput = {
     create?: XOR<MealDishCreateWithoutRecipeInput, MealDishUncheckedCreateWithoutRecipeInput> | MealDishCreateWithoutRecipeInput[] | MealDishUncheckedCreateWithoutRecipeInput[]
     connectOrCreate?: MealDishCreateOrConnectWithoutRecipeInput | MealDishCreateOrConnectWithoutRecipeInput[]
@@ -16049,6 +17857,65 @@ export namespace Prisma {
     _max?: NestedDateTimeFilter<$PrismaModel>
   }
 
+  export type NestedBoolFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolFilter<$PrismaModel> | boolean
+  }
+  export type NestedJsonFilter<$PrismaModel = never> =
+    | PatchUndefined<
+        Either<Required<NestedJsonFilterBase<$PrismaModel>>, Exclude<keyof Required<NestedJsonFilterBase<$PrismaModel>>, 'path'>>,
+        Required<NestedJsonFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<NestedJsonFilterBase<$PrismaModel>>, 'path'>>
+
+  export type NestedJsonFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+  }
+  export type NestedJsonNullableFilter<$PrismaModel = never> =
+    | PatchUndefined<
+        Either<Required<NestedJsonNullableFilterBase<$PrismaModel>>, Exclude<keyof Required<NestedJsonNullableFilterBase<$PrismaModel>>, 'path'>>,
+        Required<NestedJsonNullableFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<NestedJsonNullableFilterBase<$PrismaModel>>, 'path'>>
+
+  export type NestedJsonNullableFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+  }
+
+  export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
+    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedBoolFilter<$PrismaModel>
+    _max?: NestedBoolFilter<$PrismaModel>
+  }
+
   export type NestedIntWithAggregatesFilter<$PrismaModel = never> = {
     equals?: number | IntFieldRefInput<$PrismaModel>
     in?: number[] | ListIntFieldRefInput<$PrismaModel>
@@ -16074,29 +17941,6 @@ export namespace Prisma {
     gt?: number | FloatFieldRefInput<$PrismaModel>
     gte?: number | FloatFieldRefInput<$PrismaModel>
     not?: NestedFloatFilter<$PrismaModel> | number
-  }
-  export type NestedJsonNullableFilter<$PrismaModel = never> =
-    | PatchUndefined<
-        Either<Required<NestedJsonNullableFilterBase<$PrismaModel>>, Exclude<keyof Required<NestedJsonNullableFilterBase<$PrismaModel>>, 'path'>>,
-        Required<NestedJsonNullableFilterBase<$PrismaModel>>
-      >
-    | OptionalFlat<Omit<Required<NestedJsonNullableFilterBase<$PrismaModel>>, 'path'>>
-
-  export type NestedJsonNullableFilterBase<$PrismaModel = never> = {
-    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    path?: string[]
-    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
-    string_contains?: string | StringFieldRefInput<$PrismaModel>
-    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
-    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
-    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
   }
 
   export type NestedFloatWithAggregatesFilter<$PrismaModel = never> = {
@@ -16129,11 +17973,6 @@ export namespace Prisma {
     not?: NestedEnumRecipeDifficultyNullableFilter<$PrismaModel> | $Enums.RecipeDifficulty | null
   }
 
-  export type NestedBoolFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolFilter<$PrismaModel> | boolean
-  }
-
   export type NestedEnumRecipeSourceTypeWithAggregatesFilter<$PrismaModel = never> = {
     equals?: $Enums.RecipeSourceType | EnumRecipeSourceTypeFieldRefInput<$PrismaModel>
     in?: $Enums.RecipeSourceType[] | ListEnumRecipeSourceTypeFieldRefInput<$PrismaModel>
@@ -16152,14 +17991,6 @@ export namespace Prisma {
     _count?: NestedIntNullableFilter<$PrismaModel>
     _min?: NestedEnumRecipeDifficultyNullableFilter<$PrismaModel>
     _max?: NestedEnumRecipeDifficultyNullableFilter<$PrismaModel>
-  }
-
-  export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: boolean | BooleanFieldRefInput<$PrismaModel>
-    not?: NestedBoolWithAggregatesFilter<$PrismaModel> | boolean
-    _count?: NestedIntFilter<$PrismaModel>
-    _min?: NestedBoolFilter<$PrismaModel>
-    _max?: NestedBoolFilter<$PrismaModel>
   }
 
   export type MealPlanCreateWithoutUserInput = {
@@ -16322,6 +18153,54 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type MealEntryCreateWithoutUserInput = {
+    id?: string
+    date: string
+    timestamp?: Date | string
+    slot: string
+    title: string
+    ingredients: JsonNullValueInput | InputJsonValue
+    macros: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: string | null
+    visualMode?: string
+    chatNote?: string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: boolean
+    sourceEntryId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type MealEntryUncheckedCreateWithoutUserInput = {
+    id?: string
+    date: string
+    timestamp?: Date | string
+    slot: string
+    title: string
+    ingredients: JsonNullValueInput | InputJsonValue
+    macros: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: string | null
+    visualMode?: string
+    chatNote?: string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: boolean
+    sourceEntryId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type MealEntryCreateOrConnectWithoutUserInput = {
+    where: MealEntryWhereUniqueInput
+    create: XOR<MealEntryCreateWithoutUserInput, MealEntryUncheckedCreateWithoutUserInput>
+  }
+
+  export type MealEntryCreateManyUserInputEnvelope = {
+    data: MealEntryCreateManyUserInput | MealEntryCreateManyUserInput[]
+    skipDuplicates?: boolean
+  }
+
   export type UserPreferenceCreateWithoutUserInput = {
     id?: string
     weekStartDay?: number
@@ -16480,6 +18359,45 @@ export namespace Prisma {
     rawApiResponse?: JsonNullableFilter<"Recipe">
   }
 
+  export type MealEntryUpsertWithWhereUniqueWithoutUserInput = {
+    where: MealEntryWhereUniqueInput
+    update: XOR<MealEntryUpdateWithoutUserInput, MealEntryUncheckedUpdateWithoutUserInput>
+    create: XOR<MealEntryCreateWithoutUserInput, MealEntryUncheckedCreateWithoutUserInput>
+  }
+
+  export type MealEntryUpdateWithWhereUniqueWithoutUserInput = {
+    where: MealEntryWhereUniqueInput
+    data: XOR<MealEntryUpdateWithoutUserInput, MealEntryUncheckedUpdateWithoutUserInput>
+  }
+
+  export type MealEntryUpdateManyWithWhereWithoutUserInput = {
+    where: MealEntryScalarWhereInput
+    data: XOR<MealEntryUpdateManyMutationInput, MealEntryUncheckedUpdateManyWithoutUserInput>
+  }
+
+  export type MealEntryScalarWhereInput = {
+    AND?: MealEntryScalarWhereInput | MealEntryScalarWhereInput[]
+    OR?: MealEntryScalarWhereInput[]
+    NOT?: MealEntryScalarWhereInput | MealEntryScalarWhereInput[]
+    id?: StringFilter<"MealEntry"> | string
+    userId?: StringFilter<"MealEntry"> | string
+    date?: StringFilter<"MealEntry"> | string
+    timestamp?: DateTimeFilter<"MealEntry"> | Date | string
+    slot?: StringFilter<"MealEntry"> | string
+    title?: StringFilter<"MealEntry"> | string
+    ingredients?: JsonFilter<"MealEntry">
+    macros?: JsonFilter<"MealEntry">
+    assumptions?: JsonNullableFilter<"MealEntry">
+    visualUrl?: StringNullableFilter<"MealEntry"> | string | null
+    visualMode?: StringFilter<"MealEntry"> | string
+    chatNote?: StringNullableFilter<"MealEntry"> | string | null
+    transcript?: JsonNullableFilter<"MealEntry">
+    completed?: BoolFilter<"MealEntry"> | boolean
+    sourceEntryId?: StringNullableFilter<"MealEntry"> | string | null
+    createdAt?: DateTimeFilter<"MealEntry"> | Date | string
+    updatedAt?: DateTimeFilter<"MealEntry"> | Date | string
+  }
+
   export type UserPreferenceUpsertWithoutUserInput = {
     update: XOR<UserPreferenceUpdateWithoutUserInput, UserPreferenceUncheckedUpdateWithoutUserInput>
     create: XOR<UserPreferenceCreateWithoutUserInput, UserPreferenceUncheckedCreateWithoutUserInput>
@@ -16509,7 +18427,7 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
-  export type UserCreateWithoutPreferencesInput = {
+  export type UserCreateWithoutMealEntriesInput = {
     id?: string
     clerkId: string
     email: string
@@ -16517,6 +18435,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -16526,6 +18445,107 @@ export namespace Prisma {
     progress?: ProgressCreateNestedManyWithoutUserInput
     userRecipes?: UserRecipeCreateNestedManyWithoutUserInput
     recipes?: RecipeCreateNestedManyWithoutCreatedByInput
+    preferences?: UserPreferenceCreateNestedOneWithoutUserInput
+  }
+
+  export type UserUncheckedCreateWithoutMealEntriesInput = {
+    id?: string
+    clerkId: string
+    email: string
+    name?: string | null
+    age?: number | null
+    weight?: number | null
+    goals?: string | null
+    sex?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    activityLevel?: string | null
+    height?: number | null
+    diet_preference?: string | null
+    mealPlans?: MealPlanUncheckedCreateNestedManyWithoutUserInput
+    progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
+    userRecipes?: UserRecipeUncheckedCreateNestedManyWithoutUserInput
+    recipes?: RecipeUncheckedCreateNestedManyWithoutCreatedByInput
+    preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
+  }
+
+  export type UserCreateOrConnectWithoutMealEntriesInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutMealEntriesInput, UserUncheckedCreateWithoutMealEntriesInput>
+  }
+
+  export type UserUpsertWithoutMealEntriesInput = {
+    update: XOR<UserUpdateWithoutMealEntriesInput, UserUncheckedUpdateWithoutMealEntriesInput>
+    create: XOR<UserCreateWithoutMealEntriesInput, UserUncheckedCreateWithoutMealEntriesInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutMealEntriesInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutMealEntriesInput, UserUncheckedUpdateWithoutMealEntriesInput>
+  }
+
+  export type UserUpdateWithoutMealEntriesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    clerkId?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    name?: NullableStringFieldUpdateOperationsInput | string | null
+    age?: NullableIntFieldUpdateOperationsInput | number | null
+    weight?: NullableFloatFieldUpdateOperationsInput | number | null
+    goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
+    height?: NullableFloatFieldUpdateOperationsInput | number | null
+    diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    mealPlans?: MealPlanUpdateManyWithoutUserNestedInput
+    progress?: ProgressUpdateManyWithoutUserNestedInput
+    userRecipes?: UserRecipeUpdateManyWithoutUserNestedInput
+    recipes?: RecipeUpdateManyWithoutCreatedByNestedInput
+    preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutMealEntriesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    clerkId?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    name?: NullableStringFieldUpdateOperationsInput | string | null
+    age?: NullableIntFieldUpdateOperationsInput | number | null
+    weight?: NullableFloatFieldUpdateOperationsInput | number | null
+    goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
+    height?: NullableFloatFieldUpdateOperationsInput | number | null
+    diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    mealPlans?: MealPlanUncheckedUpdateManyWithoutUserNestedInput
+    progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
+    userRecipes?: UserRecipeUncheckedUpdateManyWithoutUserNestedInput
+    recipes?: RecipeUncheckedUpdateManyWithoutCreatedByNestedInput
+    preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
+  }
+
+  export type UserCreateWithoutPreferencesInput = {
+    id?: string
+    clerkId: string
+    email: string
+    name?: string | null
+    age?: number | null
+    weight?: number | null
+    goals?: string | null
+    sex?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    activityLevel?: string | null
+    height?: number | null
+    diet_preference?: string | null
+    mealPlans?: MealPlanCreateNestedManyWithoutUserInput
+    progress?: ProgressCreateNestedManyWithoutUserInput
+    userRecipes?: UserRecipeCreateNestedManyWithoutUserInput
+    recipes?: RecipeCreateNestedManyWithoutCreatedByInput
+    mealEntries?: MealEntryCreateNestedManyWithoutUserInput
   }
 
   export type UserUncheckedCreateWithoutPreferencesInput = {
@@ -16536,6 +18556,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -16545,6 +18566,7 @@ export namespace Prisma {
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     userRecipes?: UserRecipeUncheckedCreateNestedManyWithoutUserInput
     recipes?: RecipeUncheckedCreateNestedManyWithoutCreatedByInput
+    mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
   }
 
   export type UserCreateOrConnectWithoutPreferencesInput = {
@@ -16571,6 +18593,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -16580,6 +18603,7 @@ export namespace Prisma {
     progress?: ProgressUpdateManyWithoutUserNestedInput
     userRecipes?: UserRecipeUpdateManyWithoutUserNestedInput
     recipes?: RecipeUpdateManyWithoutCreatedByNestedInput
+    mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
   }
 
   export type UserUncheckedUpdateWithoutPreferencesInput = {
@@ -16590,6 +18614,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -16599,6 +18624,7 @@ export namespace Prisma {
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     userRecipes?: UserRecipeUncheckedUpdateManyWithoutUserNestedInput
     recipes?: RecipeUncheckedUpdateManyWithoutCreatedByNestedInput
+    mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
   }
 
   export type RecipeCreateWithoutUserRecipesInput = {
@@ -16680,6 +18706,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -16688,6 +18715,7 @@ export namespace Prisma {
     mealPlans?: MealPlanCreateNestedManyWithoutUserInput
     progress?: ProgressCreateNestedManyWithoutUserInput
     recipes?: RecipeCreateNestedManyWithoutCreatedByInput
+    mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceCreateNestedOneWithoutUserInput
   }
 
@@ -16699,6 +18727,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -16707,6 +18736,7 @@ export namespace Prisma {
     mealPlans?: MealPlanUncheckedCreateNestedManyWithoutUserInput
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     recipes?: RecipeUncheckedCreateNestedManyWithoutCreatedByInput
+    mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   }
 
@@ -16811,6 +18841,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -16819,6 +18850,7 @@ export namespace Prisma {
     mealPlans?: MealPlanUpdateManyWithoutUserNestedInput
     progress?: ProgressUpdateManyWithoutUserNestedInput
     recipes?: RecipeUpdateManyWithoutCreatedByNestedInput
+    mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
   }
 
@@ -16830,6 +18862,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -16838,6 +18871,7 @@ export namespace Prisma {
     mealPlans?: MealPlanUncheckedUpdateManyWithoutUserNestedInput
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     recipes?: RecipeUncheckedUpdateManyWithoutCreatedByNestedInput
+    mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   }
 
@@ -16849,6 +18883,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -16857,6 +18892,7 @@ export namespace Prisma {
     progress?: ProgressCreateNestedManyWithoutUserInput
     userRecipes?: UserRecipeCreateNestedManyWithoutUserInput
     recipes?: RecipeCreateNestedManyWithoutCreatedByInput
+    mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceCreateNestedOneWithoutUserInput
   }
 
@@ -16868,6 +18904,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -16876,6 +18913,7 @@ export namespace Prisma {
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     userRecipes?: UserRecipeUncheckedCreateNestedManyWithoutUserInput
     recipes?: RecipeUncheckedCreateNestedManyWithoutCreatedByInput
+    mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   }
 
@@ -16931,6 +18969,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -16939,6 +18978,7 @@ export namespace Prisma {
     progress?: ProgressUpdateManyWithoutUserNestedInput
     userRecipes?: UserRecipeUpdateManyWithoutUserNestedInput
     recipes?: RecipeUpdateManyWithoutCreatedByNestedInput
+    mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
   }
 
@@ -16950,6 +18990,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -16958,6 +18999,7 @@ export namespace Prisma {
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     userRecipes?: UserRecipeUncheckedUpdateManyWithoutUserNestedInput
     recipes?: RecipeUncheckedUpdateManyWithoutCreatedByNestedInput
+    mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   }
 
@@ -17455,6 +19497,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -17463,6 +19506,7 @@ export namespace Prisma {
     mealPlans?: MealPlanCreateNestedManyWithoutUserInput
     userRecipes?: UserRecipeCreateNestedManyWithoutUserInput
     recipes?: RecipeCreateNestedManyWithoutCreatedByInput
+    mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceCreateNestedOneWithoutUserInput
   }
 
@@ -17474,6 +19518,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -17482,6 +19527,7 @@ export namespace Prisma {
     mealPlans?: MealPlanUncheckedCreateNestedManyWithoutUserInput
     userRecipes?: UserRecipeUncheckedCreateNestedManyWithoutUserInput
     recipes?: RecipeUncheckedCreateNestedManyWithoutCreatedByInput
+    mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   }
 
@@ -17509,6 +19555,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17517,6 +19564,7 @@ export namespace Prisma {
     mealPlans?: MealPlanUpdateManyWithoutUserNestedInput
     userRecipes?: UserRecipeUpdateManyWithoutUserNestedInput
     recipes?: RecipeUpdateManyWithoutCreatedByNestedInput
+    mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
   }
 
@@ -17528,6 +19576,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17536,6 +19585,7 @@ export namespace Prisma {
     mealPlans?: MealPlanUncheckedUpdateManyWithoutUserNestedInput
     userRecipes?: UserRecipeUncheckedUpdateManyWithoutUserNestedInput
     recipes?: RecipeUncheckedUpdateManyWithoutCreatedByNestedInput
+    mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   }
 
@@ -17657,6 +19707,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -17665,6 +19716,7 @@ export namespace Prisma {
     mealPlans?: MealPlanCreateNestedManyWithoutUserInput
     progress?: ProgressCreateNestedManyWithoutUserInput
     userRecipes?: UserRecipeCreateNestedManyWithoutUserInput
+    mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceCreateNestedOneWithoutUserInput
   }
 
@@ -17676,6 +19728,7 @@ export namespace Prisma {
     age?: number | null
     weight?: number | null
     goals?: string | null
+    sex?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
     activityLevel?: string | null
@@ -17684,6 +19737,7 @@ export namespace Prisma {
     mealPlans?: MealPlanUncheckedCreateNestedManyWithoutUserInput
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     userRecipes?: UserRecipeUncheckedCreateNestedManyWithoutUserInput
+    mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   }
 
@@ -17789,6 +19843,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17797,6 +19852,7 @@ export namespace Prisma {
     mealPlans?: MealPlanUpdateManyWithoutUserNestedInput
     progress?: ProgressUpdateManyWithoutUserNestedInput
     userRecipes?: UserRecipeUpdateManyWithoutUserNestedInput
+    mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
   }
 
@@ -17808,6 +19864,7 @@ export namespace Prisma {
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17816,6 +19873,7 @@ export namespace Prisma {
     mealPlans?: MealPlanUncheckedUpdateManyWithoutUserNestedInput
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     userRecipes?: UserRecipeUncheckedUpdateManyWithoutUserNestedInput
+    mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   }
 
@@ -18022,6 +20080,25 @@ export namespace Prisma {
     rawApiResponse?: NullableJsonNullValueInput | InputJsonValue
   }
 
+  export type MealEntryCreateManyUserInput = {
+    id?: string
+    date: string
+    timestamp?: Date | string
+    slot: string
+    title: string
+    ingredients: JsonNullValueInput | InputJsonValue
+    macros: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: string | null
+    visualMode?: string
+    chatNote?: string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: boolean
+    sourceEntryId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
   export type MealPlanUpdateWithoutUserInput = {
     id?: StringFieldUpdateOperationsInput | string
     startDate?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -18195,6 +20272,63 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     cacheTtlSeconds?: NullableIntFieldUpdateOperationsInput | number | null
     rawApiResponse?: NullableJsonNullValueInput | InputJsonValue
+  }
+
+  export type MealEntryUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    timestamp?: DateTimeFieldUpdateOperationsInput | Date | string
+    slot?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    ingredients?: JsonNullValueInput | InputJsonValue
+    macros?: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    visualMode?: StringFieldUpdateOperationsInput | string
+    chatNote?: NullableStringFieldUpdateOperationsInput | string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: BoolFieldUpdateOperationsInput | boolean
+    sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MealEntryUncheckedUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    timestamp?: DateTimeFieldUpdateOperationsInput | Date | string
+    slot?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    ingredients?: JsonNullValueInput | InputJsonValue
+    macros?: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    visualMode?: StringFieldUpdateOperationsInput | string
+    chatNote?: NullableStringFieldUpdateOperationsInput | string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: BoolFieldUpdateOperationsInput | boolean
+    sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MealEntryUncheckedUpdateManyWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    timestamp?: DateTimeFieldUpdateOperationsInput | Date | string
+    slot?: StringFieldUpdateOperationsInput | string
+    title?: StringFieldUpdateOperationsInput | string
+    ingredients?: JsonNullValueInput | InputJsonValue
+    macros?: JsonNullValueInput | InputJsonValue
+    assumptions?: NullableJsonNullValueInput | InputJsonValue
+    visualUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    visualMode?: StringFieldUpdateOperationsInput | string
+    chatNote?: NullableStringFieldUpdateOperationsInput | string | null
+    transcript?: NullableJsonNullValueInput | InputJsonValue
+    completed?: BoolFieldUpdateOperationsInput | boolean
+    sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type MealPlanItemCreateManyMealPlanInput = {

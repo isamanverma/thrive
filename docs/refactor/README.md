@@ -48,7 +48,7 @@ All four must pass before starting the next phase.
 | `prisma/schema.prisma` (Phase 4 prune applies on top of Phase 1 additions) | Phase 1, then Phase 4 |
 | `src/generated/prisma/**` | Phase 1, then Phase 4 (regenerate + commit) |
 | `src/app/api/meals/route.ts`, `src/app/api/meals/[id]/route.ts` | Phase 1 |
-| `src/lib/mealsClient.ts`, `src/lib/nutritionTargets.ts`, `src/lib/mealDate.ts` | Phase 1 |
+| `src/lib/mealsClient.ts`, `src/lib/mealEntry.ts`, `src/lib/nutritionTargets.ts`, `src/lib/mealDate.ts` | Phase 1 |
 | `tests/meals.test.ts`, `tests/mocks/prisma.ts` | Phase 1 |
 | `package.json`, lockfile | Phase 2 |
 | `.env.local.example` | Phase 2 |

@@ -2,6 +2,8 @@
 
 **Goal:** Add the new meal-entry data model, API, target calculator, and client helpers **without removing or changing any existing Spoonacular app code.**
 
+**Status:** ✅ Completed 2026-12-24.
+
 **Depends on:** Phase 0.
 
 **Owns (new/edit only):**
@@ -10,6 +12,7 @@
 - `src/app/api/meals/route.ts` (new)
 - `src/app/api/meals/[id]/route.ts` (new)
 - `src/lib/mealsClient.ts` (new)
+- `src/lib/mealEntry.ts` (new — shared types, validation, mappers)
 - `src/lib/nutritionTargets.ts` (new)
 - `src/lib/mealDate.ts` (new)
 - `tests/meals.test.ts` (new)
@@ -34,6 +37,8 @@ git add prisma/schema.prisma src/generated/prisma
 ```
 
 > `src/generated/prisma` is tracked in git. Always commit regenerated output or builds will mismatch.
+>
+> **Observed on this repo (2026-12-24):** the live DB has drift columns that are not in `schema.prisma` (`MealPlanItem.completed`, `Progress.caloriesTarget`, `Progress.exercisesCompleted`, `Progress.mealsCompleted`, `Progress.totalExercises`, `Progress.totalMeals`), so `prisma db push` warns it would drop them. To keep Phase 1 strictly additive, apply only the new DDL (`ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "sex" TEXT`, `CREATE TABLE IF NOT EXISTS "MealEntry" (...)` + indexes + FK) instead of running `db push` with `--accept-data-loss`. Phase 4 owns destructive schema pruning. Verified with a Prisma create/read/delete smoke test.
 
 ### 2. Date helpers — `src/lib/mealDate.ts`
 

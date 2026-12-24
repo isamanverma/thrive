@@ -1,0 +1,426 @@
+import { computeTargets, FALLBACK_TARGETS } from "../src/lib/nutritionTargets";
+
+const mockPrisma: Record<string, any> = {
+  user: { findUnique: jest.fn() },
+  mealEntry: {
+    findMany: jest.fn(),
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+    deleteMany: jest.fn(),
+  },
+};
+
+jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
+
+const mockRedis = {
+  get: jest.fn(),
+  set: jest.fn(),
+};
+const mockGetUserCacheVersion = jest.fn(async () => 0);
+const mockInvalidateUserCache = jest.fn(async () => undefined);
+
+jest.mock("../src/lib/redis", () => ({
+  redis: mockRedis,
+  getUserCacheVersion: (...args: unknown[]) =>
+    mockGetUserCacheVersion(...(args as [])),
+  invalidateUserCache: (...args: unknown[]) =>
+    mockInvalidateUserCache(...(args as [])),
+}));
+
+const mockAuth = jest.fn();
+jest.mock("@clerk/nextjs/server", () => ({
+  auth: () => mockAuth(),
+}));
+
+const {
+  GET: listMeals,
+  POST: createMeal,
+} = require("../src/app/api/meals/route");
+const {
+  GET: getMeal,
+  PATCH: patchMeal,
+  DELETE: deleteMeal,
+} = require("../src/app/api/meals/[id]/route");
+
+const profile = {
+  id: "user-1",
+  clerkId: "test-user",
+  email: "test@example.com",
+  name: "Test User",
+  age: 30,
+  weight: 80,
+  height: 180,
+  sex: "male",
+  activityLevel: "Moderately Active",
+  goals: "Lose Weight",
+};
+
+const entryRow = (overrides: Record<string, unknown> = {}) => ({
+  id: "entry-1",
+  userId: "user-1",
+  date: "2026-12-24",
+  timestamp: new Date("2026-12-24T08:15:00.000Z"),
+  slot: "breakfast",
+  title: "Oats with banana",
+  ingredients: [{ name: "oats", amount: 40, unit: "g", calories: 150 }],
+  macros: { calories: 410, protein: 18, carbs: 62, fat: 10 },
+  assumptions: [{ label: "ghee", value: "1 tsp", confidence: "low" }],
+  visualUrl: null,
+  visualMode: "none",
+  chatNote: "oat bowl",
+  transcript: null,
+  completed: true,
+  sourceEntryId: null,
+  createdAt: new Date("2026-12-24T08:15:00.000Z"),
+  updatedAt: new Date("2026-12-24T08:15:00.000Z"),
+  ...overrides,
+});
+
+const validDraft = () => ({
+  date: "2026-12-24",
+  timestamp: "2026-12-24T08:15:00.000Z",
+  slot: "breakfast",
+  title: "Eggs and toast",
+  ingredients: [
+    { name: "eggs", amount: 2, unit: "piece", calories: 140 },
+    { name: "sourdough toast", amount: 1, unit: "slice", calories: 120 },
+  ],
+  macros: { calories: 295, protein: 16, carbs: 24, fat: 14 },
+  assumptions: [{ label: "butter", value: "1 tsp", confidence: "medium" }],
+});
+
+describe("computeTargets", () => {
+  it("computes male BMR, activity factor, and lose-weight adjustment", () => {
+    const targets = computeTargets(profile);
+    // BMR 1780 * 1.55 = 2759; * 0.85 = 2345.15 -> 2345
+    expect(targets.calories).toBe(2345);
+    expect(targets.protein).toBe(176);
+    expect(targets.carbs).toBe(235);
+    expect(targets.fat).toBe(78);
+  });
+
+  it("computes female BMR and lightly active maintenance", () => {
+    const targets = computeTargets({
+      age: 25,
+      weight: 60,
+      height: 165,
+      sex: "female",
+      activityLevel: "Lightly Active",
+      goals: null,
+    });
+    // BMR 1345.25 * 1.375 = 1849.7 -> 1850
+    expect(targets.calories).toBe(1850);
+    expect(targets.protein).toBe(139);
+    expect(targets.carbs).toBe(185);
+    expect(targets.fat).toBe(62);
+  });
+
+  it("applies build-muscle gain adjustment", () => {
+    const base = computeTargets({ ...profile, goals: null });
+    const gain = computeTargets({ ...profile, goals: "Build Muscle" });
+    expect(gain.calories).toBe(Math.round(base.calories * 1.1));
+  });
+
+  it("uses average sex constant when sex is missing", () => {
+    const targets = computeTargets({ ...profile, sex: null });
+    expect(targets.calories).toBe(Math.round(((10 * 80 + 6.25 * 180 - 5 * 30 - 78) * 1.55) * 0.85));
+  });
+
+  it("falls back when profile inputs are missing", () => {
+    expect(computeTargets({})).toEqual(FALLBACK_TARGETS);
+    expect(computeTargets({ age: 30, weight: 0, height: 180 })).toEqual(
+      FALLBACK_TARGETS,
+    );
+  });
+});
+
+describe("GET /api/meals", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(profile);
+    mockPrisma.mealEntry.findMany.mockResolvedValue([entryRow()]);
+    mockRedis.get.mockResolvedValue(null);
+    mockRedis.set.mockResolvedValue("OK");
+    mockGetUserCacheVersion.mockResolvedValue(0);
+    mockInvalidateUserCache.mockResolvedValue(undefined);
+  });
+
+  it("returns 401 when unauthenticated", async () => {
+    mockAuth.mockResolvedValueOnce({ userId: null });
+    const res = await listMeals(
+      new Request("http://localhost/api/meals?from=2026-12-24&to=2026-12-24") as any,
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("returns 404 when the DB user is missing", async () => {
+    mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+    const res = await listMeals(
+      new Request("http://localhost/api/meals?from=2026-12-24&to=2026-12-24") as any,
+    );
+    expect(res.status).toBe(404);
+  });
+
+  it("rejects partial or invalid date ranges", async () => {
+    const partial = await listMeals(
+      new Request("http://localhost/api/meals?from=2026-12-24") as any,
+    );
+    expect(partial.status).toBe(400);
+
+    const invalid = await listMeals(
+      new Request("http://localhost/api/meals?from=2026-02-31&to=2026-12-24") as any,
+    );
+    expect(invalid.status).toBe(400);
+  });
+
+  it("returns entries, targets, and daily totals and caches the response", async () => {
+    const res = await listMeals(
+      new Request("http://localhost/api/meals?from=2026-12-24&to=2026-12-24") as any,
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+
+    expect(json.entries).toHaveLength(1);
+    expect(json.entries[0]).toMatchObject({
+      id: "entry-1",
+      date: "2026-12-24",
+      slot: "breakfast",
+      completed: true,
+      timestamp: "2026-12-24T08:15:00.000Z",
+    });
+    expect(json.entries[0]).not.toHaveProperty("userId");
+    expect(json.targets.calories).toBe(2345);
+    expect(json.dailyTotals["2026-12-24"]).toEqual({
+      calories: 410,
+      protein: 18,
+      carbs: 62,
+      fat: 10,
+    });
+    expect(mockPrisma.mealEntry.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: "user-1",
+          date: { gte: "2026-12-24", lte: "2026-12-24" },
+        },
+      }),
+    );
+    expect(mockRedis.set).toHaveBeenCalled();
+  });
+
+  it("returns cached data without querying Prisma", async () => {
+    const cached = {
+      entries: [],
+      targets: { calories: 2000, protein: 150, carbs: 250, fat: 65 },
+      dailyTotals: {},
+    };
+    mockRedis.get.mockResolvedValueOnce(cached);
+    const res = await listMeals(
+      new Request("http://localhost/api/meals?from=2026-12-24&to=2026-12-24") as any,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(cached);
+    expect(mockPrisma.mealEntry.findMany).not.toHaveBeenCalled();
+  });
+
+  it("defaults to the last 7 days when from/to are omitted", async () => {
+    const res = await listMeals(
+      new Request("http://localhost/api/meals") as any,
+    );
+    expect(res.status).toBe(200);
+    const where = mockPrisma.mealEntry.findMany.mock.calls[0][0].where;
+    expect(where.date.gte <= where.date.lte).toBe(true);
+  });
+});
+
+describe("POST /api/meals", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(profile);
+    mockPrisma.mealEntry.create.mockImplementation(async ({ data }: any) =>
+      entryRow({ ...data, id: "entry-new" }),
+    );
+    mockInvalidateUserCache.mockResolvedValue(undefined);
+  });
+
+  it("returns 401 when unauthenticated", async () => {
+    mockAuth.mockResolvedValueOnce({ userId: null });
+    const res = await createMeal(
+      new Request("http://localhost/api/meals", {
+        method: "POST",
+        body: JSON.stringify(validDraft()),
+      }) as any,
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects invalid body, date, and missing ingredients", async () => {
+    const badJson = await createMeal(
+      new Request("http://localhost/api/meals", {
+        method: "POST",
+        body: "{bad",
+      }) as any,
+    );
+    expect(badJson.status).toBe(400);
+
+    const badDate = await createMeal(
+      new Request("http://localhost/api/meals", {
+        method: "POST",
+        body: JSON.stringify({ ...validDraft(), date: "24-12-2026" }),
+      }) as any,
+    );
+    expect(badDate.status).toBe(400);
+
+    const noIngredients = await createMeal(
+      new Request("http://localhost/api/meals", {
+        method: "POST",
+        body: JSON.stringify({ ...validDraft(), ingredients: [] }),
+      }) as any,
+    );
+    expect(noIngredients.status).toBe(400);
+  });
+
+  it("creates an entry, returns 201 with view shape, and invalidates user cache", async () => {
+    const res = await createMeal(
+      new Request("http://localhost/api/meals", {
+        method: "POST",
+        body: JSON.stringify(validDraft()),
+      }) as any,
+    );
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json).toMatchObject({
+      id: "entry-new",
+      date: "2026-12-24",
+      slot: "breakfast",
+      title: "Eggs and toast",
+      completed: true,
+    });
+    expect(json.macros).toEqual({ calories: 295, protein: 16, carbs: 24, fat: 14 });
+    expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+  });
+});
+
+describe("/api/meals/[id]", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(profile);
+    mockPrisma.mealEntry.findFirst.mockResolvedValue(entryRow());
+    mockPrisma.mealEntry.update.mockImplementation(async ({ data }: any) =>
+      entryRow(data),
+    );
+    mockPrisma.mealEntry.deleteMany.mockResolvedValue({ count: 1 });
+    mockInvalidateUserCache.mockResolvedValue(undefined);
+  });
+
+  it("GET returns 404 when missing and 200 when owned", async () => {
+    mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(null);
+    const missing = await getMeal(
+      new Request("http://localhost/api/meals/missing") as any,
+      { params: Promise.resolve({ id: "missing" }) },
+    );
+    expect(missing.status).toBe(404);
+
+    const found = await getMeal(
+      new Request("http://localhost/api/meals/entry-1") as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(found.status).toBe(200);
+    expect((await found.json()).id).toBe("entry-1");
+    expect(mockPrisma.mealEntry.findFirst).toHaveBeenLastCalledWith({
+      where: { id: "entry-1", userId: "user-1" },
+    });
+  });
+
+  it("PATCH updates completed, returns the entry, and invalidates cache", async () => {
+    const res = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ completed: false }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).completed).toBe(false);
+    expect(mockPrisma.mealEntry.update).toHaveBeenCalledWith({
+      where: { id: "entry-1" },
+      data: { completed: false },
+    });
+    expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+  });
+
+  it("PATCH rejects empty/invalid updates and missing entries", async () => {
+    const empty = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ unknown: true }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(empty.status).toBe(400);
+
+    const invalid = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ completed: "yes" }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(invalid.status).toBe(400);
+
+    mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(null);
+    const missing = await patchMeal(
+      new Request("http://localhost/api/meals/missing", {
+        method: "PATCH",
+        body: JSON.stringify({ completed: false }),
+      }) as any,
+      { params: Promise.resolve({ id: "missing" }) },
+    );
+    expect(missing.status).toBe(404);
+  });
+
+  it("PATCH can clear nullable JSON fields and update macros/ingredients", async () => {
+    const res = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({
+          assumptions: null,
+          transcript: null,
+          macros: { calories: 300, protein: 20, carbs: 30, fat: 10 },
+          ingredients: [{ name: "oats", amount: 45, unit: "g" }],
+        }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(res.status).toBe(200);
+    const data = mockPrisma.mealEntry.update.mock.calls[0][0].data;
+    expect(data.macros).toEqual({
+      calories: 300,
+      protein: 20,
+      carbs: 30,
+      fat: 10,
+    });
+    expect(data.assumptions).toBeDefined();
+    expect(data.transcript).toBeDefined();
+  });
+
+  it("DELETE returns 404 when missing and success when deleted", async () => {
+    mockPrisma.mealEntry.deleteMany.mockResolvedValueOnce({ count: 0 });
+    const missing = await deleteMeal(
+      new Request("http://localhost/api/meals/missing", { method: "DELETE" }) as any,
+      { params: Promise.resolve({ id: "missing" }) },
+    );
+    expect(missing.status).toBe(404);
+
+    const deleted = await deleteMeal(
+      new Request("http://localhost/api/meals/entry-1", { method: "DELETE" }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(deleted.status).toBe(200);
+    expect(await deleted.json()).toEqual({ success: true });
+    expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+  });
+});

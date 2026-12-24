@@ -2,9 +2,25 @@
 // Minimal mocked prisma client for Jest tests used by server routes
 
 const _prisma: any = {};
+_prisma.user = {
+  findUnique: jest.fn(async (_opts: any) => null),
+  create: jest.fn(async (opts: any) => ({ id: "user-1", ...opts.data })),
+  update: jest.fn(async (opts: any) => ({ id: "user-1", ...opts.data })),
+};
 _prisma.recipe = {
   findUnique: jest.fn(async (_opts: any) => null),
-  upsert: jest.fn(async (opts: any) => ({ id: (opts.where && opts.where.id) || 'mocked-id', ...opts.create })),
+  upsert: jest.fn(async (opts: any) => ({
+    id: (opts.where && opts.where.id) || "mocked-id",
+    ...opts.create,
+  })),
+};
+_prisma.mealEntry = {
+  findMany: jest.fn(async (_opts: any) => []),
+  findFirst: jest.fn(async (_opts: any) => null),
+  create: jest.fn(async (opts: any) => ({ id: "meal-1", ...opts.data })),
+  update: jest.fn(async (opts: any) => ({ id: "meal-1", ...opts.data })),
+  deleteMany: jest.fn(async (_opts: any) => ({ count: 0 })),
+  count: jest.fn(async (_opts: any) => 0),
 };
 _prisma.$queryRaw = jest.fn(async () => 1);
 _prisma.$transaction = jest.fn(async (fn: any) => {

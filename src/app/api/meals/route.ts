@@ -1,0 +1,146 @@
+import { NextRequest, NextResponse } from "next/server";
+
+import { auth } from "@clerk/nextjs/server";
+import { Prisma } from "@/generated/prisma";
+import { isDateKey, lastNDaysRange, todayDateKey } from "@/lib/mealDate";
+import {
+  buildDailyTotals,
+  parseMealDraft,
+  toMealEntryView,
+  ValidationError,
+} from "@/lib/mealEntry";
+import type { GetMealsResponse } from "@/lib/mealsClient";
+import { computeTargets } from "@/lib/nutritionTargets";
+import { prisma } from "@/lib/prisma";
+import { getUserCacheVersion, invalidateUserCache, redis } from "@/lib/redis";
+
+export const dynamic = "force-dynamic";
+
+const CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
+
+function jsonError(message: string, status: number): NextResponse {
+  return NextResponse.json({ error: message }, { status });
+}
+
+export async function GET(request: NextRequest) {
+  try {
+    const { userId } = await auth();
+    if (!userId) return jsonError("Unauthorized", 401);
+
+    const user = await prisma.user.findUnique({ where: { clerkId: userId } });
+    if (!user) return jsonError("User not found", 404);
+
+    const url = new URL(request.url);
+    const rawFrom = url.searchParams.get("from");
+    const rawTo = url.searchParams.get("to");
+
+    let from: string;
+    let to: string;
+    if (rawFrom || rawTo) {
+      if (!rawFrom || !rawTo) {
+        return jsonError("Both from and to are required", 400);
+      }
+      if (!isDateKey(rawFrom) || !isDateKey(rawTo)) {
+        return jsonError("from and to must be YYYY-MM-DD", 400);
+      }
+      if (rawFrom > rawTo) {
+        return jsonError("from must be before or equal to to", 400);
+      }
+      from = rawFrom;
+      to = rawTo;
+    } else {
+      const range = lastNDaysRange(todayDateKey(), 7);
+      from = range.from;
+      to = range.to;
+    }
+
+    const version = await getUserCacheVersion(user.id);
+    const cacheKey = `meals:${user.id}:${from}:${to}:v${version}`;
+
+    if (redis) {
+      try {
+        const cached = await redis.get<GetMealsResponse>(cacheKey);
+        if (cached) return NextResponse.json(cached);
+      } catch (cacheError) {
+        console.error("Meals redis get error:", cacheError);
+      }
+    }
+
+    const rows = await prisma.mealEntry.findMany({
+      where: {
+        userId: user.id,
+        date: { gte: from, lte: to },
+      },
+      orderBy: [{ date: "asc" }, { timestamp: "asc" }],
+    });
+
+    const entries = rows.map(toMealEntryView);
+    const responseData: GetMealsResponse = {
+      entries,
+      targets: computeTargets(user),
+      dailyTotals: buildDailyTotals(entries),
+    };
+
+    if (redis) {
+      try {
+        await redis.set(cacheKey, responseData, { ex: CACHE_TTL_SECONDS });
+      } catch (cacheError) {
+        console.error("Meals redis set error:", cacheError);
+      }
+    }
+
+    return NextResponse.json(responseData);
+  } catch (error) {
+    console.error("GET /api/meals error:", error);
+    return jsonError("Failed to load meals", 500);
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const { userId } = await auth();
+    if (!userId) return jsonError("Unauthorized", 401);
+
+    const user = await prisma.user.findUnique({ where: { clerkId: userId } });
+    if (!user) return jsonError("User not found", 404);
+
+    const body: unknown = await request.json().catch(() => {
+      throw new ValidationError("Invalid JSON body");
+    });
+    const draft = parseMealDraft(body);
+
+    const createData = {
+      userId: user.id,
+      date: draft.date,
+      timestamp: draft.timestamp ? new Date(draft.timestamp) : new Date(),
+      slot: draft.slot,
+      title: draft.title,
+      ingredients: draft.ingredients as unknown as Prisma.InputJsonValue,
+      macros: draft.macros as unknown as Prisma.InputJsonValue,
+      assumptions: draft.assumptions as unknown as Prisma.InputJsonValue,
+      visualMode: draft.visualMode ?? "none",
+      chatNote: draft.chatNote ?? null,
+      ...(draft.transcript
+        ? {
+            transcript: draft.transcript as unknown as Prisma.InputJsonValue,
+          }
+        : {}),
+      sourceEntryId: draft.sourceEntryId ?? null,
+      completed: true,
+    } satisfies Prisma.MealEntryUncheckedCreateInput;
+
+    const created = await prisma.mealEntry.create({ data: createData });
+    await invalidateUserCache(user.id);
+
+    return NextResponse.json(toMealEntryView(created), { status: 201 });
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      return jsonError(error.message, 400);
+    }
+    if (error instanceof SyntaxError) {
+      return jsonError("Invalid JSON body", 400);
+    }
+    console.error("POST /api/meals error:", error);
+    return jsonError("Failed to create meal", 500);
+  }
+}
