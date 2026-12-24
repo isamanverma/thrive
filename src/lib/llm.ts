@@ -1,3 +1,5 @@
+import OpenAI from "openai";
+
 import {
   isSlot,
   type Assumption,
@@ -12,7 +14,8 @@ import { isDateKey } from "./mealDate";
 
 export const DEFAULT_OPENCODE_BASE_URL =
   "https://opencode.ai/inference/openai/v1";
-export const DEFAULT_OPENCODE_MODEL = "hy4-flash-free";
+export const DEFAULT_OPENCODE_MODEL = "iceman-free";
+export const OPENCODE_TIMEOUT_MS = 20000;
 export const MAX_CLARIFYING_TURNS = 2;
 
 export interface ClarifyOption {
@@ -353,101 +356,109 @@ function getOpenCodeConfig(): {
   return { apiKey, model, baseUrl };
 }
 
-function extractApiErrorMessage(bodyText: string): string {
-  try {
-    const parsed = JSON.parse(bodyText) as {
-      error?: { message?: unknown } | string;
-      message?: unknown;
-    };
-    if (
-      parsed.error &&
-      typeof parsed.error === "object" &&
-      typeof parsed.error.message === "string"
-    ) {
-      return parsed.error.message;
-    }
-    if (typeof parsed.error === "string") return parsed.error;
-    if (typeof parsed.message === "string") return parsed.message;
-  } catch {
-    // Non-JSON error body.
+function readProviderErrorMessage(value: unknown): string {
+  const record = isRecord(value) ? value : null;
+  if (!record) return "";
+
+  if (typeof record.error === "string") return record.error;
+  if (isRecord(record.error) && typeof record.error.message === "string") {
+    return record.error.message;
+  }
+  if (typeof record.message === "string") {
+    // Some SDK errors prefix the message with the HTTP status.
+    return record.message.replace(/^\d{3}\s+/, "").trim();
   }
   return "";
 }
 
+function mapOpenCodeError(error: unknown): LlmError {
+  if (error instanceof LlmError) return error;
+
+  const record = isRecord(error) ? error : {};
+  const status = typeof record.status === "number" ? record.status : undefined;
+  const name = typeof record.name === "string" ? record.name : "";
+  const message = typeof record.message === "string" ? record.message : "";
+
+  if (
+    name === "APIConnectionTimeoutError" ||
+    name === "TimeoutError" ||
+    name === "AbortError" ||
+    /timed out|timeout/i.test(message)
+  ) {
+    return new LlmError("OpenCode API request timed out", 504);
+  }
+
+  if (status === 429) {
+    return new LlmError(
+      readProviderErrorMessage(error) || "OpenCode API rate limit reached",
+      429,
+    );
+  }
+  if (status === 401 || status === 403) {
+    return new LlmError("OpenCode API authentication failed", 502);
+  }
+  if (status !== undefined) {
+    const apiMessage = readProviderErrorMessage(error);
+    return new LlmError(
+      apiMessage
+        ? `OpenCode API error: ${apiMessage}`
+        : `OpenCode API error (${status})`,
+      502,
+    );
+  }
+  return new LlmError(
+    message ? `Failed to reach OpenCode API: ${message}` : "Failed to reach OpenCode API",
+    502,
+  );
+}
+
 /**
- * Calls the OpenCode OpenAI-compatible chat completions endpoint.
- * Returns the raw text content of the assistant message.
+ * Creates an OpenAI SDK client pointed at OpenCode's OpenAI-compatible
+ * inference API. `x-opencode-session` / `User-Agent` are sent as default headers.
+ */
+export function createOpenCodeClient(options?: {
+  apiKey?: string;
+  baseUrl?: string;
+  timeoutMs?: number;
+}): OpenAI {
+  const config = getOpenCodeConfig();
+  return new OpenAI({
+    apiKey: options?.apiKey ?? config.apiKey,
+    baseURL: options?.baseUrl ?? config.baseUrl,
+    timeout: options?.timeoutMs ?? OPENCODE_TIMEOUT_MS,
+    maxRetries: 0,
+    defaultHeaders: {
+      "x-opencode-session": `thrive-${Date.now().toString(36)}`,
+      "User-Agent": "thrive-app/1.0",
+    },
+  });
+}
+
+/**
+ * Calls the OpenCode OpenAI-compatible chat completions endpoint via the
+ * official `openai` SDK. Returns the raw assistant message text.
  */
 export async function callOpenCodeChat(
   messages: ChatMessage[],
   options?: { timeoutMs?: number },
 ): Promise<string> {
-  const { apiKey, model, baseUrl } = getOpenCodeConfig();
-  const timeoutMs = options?.timeoutMs ?? 20000;
-  const url = `${baseUrl}/chat/completions`;
+  const { model } = getOpenCodeConfig();
+  const client = createOpenCodeClient({ timeoutMs: options?.timeoutMs });
 
-  let response: Response;
+  let completion: OpenAI.Chat.Completions.ChatCompletion;
   try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-        "x-opencode-session": `thrive-${Date.now().toString(36)}`,
-        "User-Agent": "thrive-app/1.0",
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: 0.2,
-        max_tokens: 1500,
-        response_format: { type: "json_object" },
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
+    completion = await client.chat.completions.create({
+      model,
+      messages: messages as OpenAI.Chat.Completions.ChatCompletionMessageParam[],
+      temperature: 0.2,
+      max_tokens: 1500,
+      response_format: { type: "json_object" },
     });
   } catch (error) {
-    const isTimeout =
-      error instanceof Error &&
-      (error.name === "TimeoutError" || error.name === "AbortError");
-    throw new LlmError(
-      isTimeout
-        ? "OpenCode API request timed out"
-        : "Failed to reach OpenCode API",
-      isTimeout ? 504 : 502,
-    );
+    throw mapOpenCodeError(error);
   }
 
-  if (!response.ok) {
-    const bodyText = await response.text().catch(() => "");
-    const apiMessage = extractApiErrorMessage(bodyText);
-    if (response.status === 429) {
-      throw new LlmError(
-        apiMessage || "OpenCode API rate limit reached",
-        429,
-      );
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new LlmError("OpenCode API authentication failed", 502);
-    }
-    throw new LlmError(
-      apiMessage
-        ? `OpenCode API error: ${apiMessage}`
-        : `OpenCode API error (${response.status})`,
-      502,
-    );
-  }
-
-  const data: unknown = await response.json().catch(() => null);
-  if (!isRecord(data) || !Array.isArray(data.choices)) {
-    throw new LlmError("Unexpected OpenCode API response", 502);
-  }
-  const firstChoice = data.choices[0];
-  const message =
-    isRecord(firstChoice) && isRecord(firstChoice.message)
-      ? firstChoice.message
-      : null;
-  const content = message?.content;
-
+  const content: unknown = completion.choices?.[0]?.message?.content;
   if (typeof content === "string") {
     return content;
   }

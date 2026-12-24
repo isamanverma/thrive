@@ -50,7 +50,7 @@ All four must pass before starting the next phase.
 | `src/app/api/meals/route.ts`, `src/app/api/meals/[id]/route.ts` | Phase 1 |
 | `src/lib/mealsClient.ts`, `src/lib/mealEntry.ts`, `src/lib/nutritionTargets.ts`, `src/lib/mealDate.ts` | Phase 1 |
 | `tests/meals.test.ts`, `tests/mocks/prisma.ts` | Phase 1 |
-| `package.json`, lockfile | Phase 2 (not modified — no SDK dependency) |
+| `package.json`, lockfile | Phase 2 (`openai` dependency) |
 | `.env.local.example` | Phase 2 |
 | `src/app/api/meals/parse/route.ts`, `src/lib/llm.ts`, `src/lib/parseRateLimit.ts` | Phase 2 |
 | `src/components/meals/**`, `src/app/dashboard/log/page.tsx`, `tests/parseRoute.test.ts` | Phase 2 |

@@ -1,6 +1,21 @@
+const mockCreate = jest.fn();
+const mockOpenAIConstructor = jest.fn();
+
+jest.mock("openai", () => ({
+  __esModule: true,
+  default: class MockOpenAI {
+    chat = { completions: { create: mockCreate } };
+    constructor(options: unknown) {
+      mockOpenAIConstructor(options);
+    }
+  },
+}));
+
 import {
   buildMessages,
   callOpenCodeChat,
+  DEFAULT_OPENCODE_BASE_URL,
+  DEFAULT_OPENCODE_MODEL,
   extractJsonObject,
   LlmError,
   normalizeParseResponse,
@@ -18,21 +33,16 @@ const baseInput = (overrides: Partial<ParseLlmInput> = {}): ParseLlmInput => ({
   ...overrides,
 });
 
-const okFetchResponse = (content: string) => ({
-  ok: true,
-  status: 200,
-  json: async () => ({
-    choices: [{ message: { role: "assistant", content } }],
-  }),
-  text: async () => JSON.stringify({ choices: [{ message: { content } }] }),
+const okCompletion = (content: string) => ({
+  choices: [{ message: { role: "assistant", content } }],
 });
 
 describe("extractJsonObject", () => {
   it("parses plain JSON and fenced JSON with surrounding text", () => {
     expect(extractJsonObject('{"a":1}')).toEqual({ a: 1 });
-    expect(
-      extractJsonObject('```json\n{"title":"Eggs"}\n```'),
-    ).toEqual({ title: "Eggs" });
+    expect(extractJsonObject('```json\n{"title":"Eggs"}\n```')).toEqual({
+      title: "Eggs",
+    });
     expect(
       extractJsonObject('Sure! {"title":"Eggs"} hope that helps'),
     ).toEqual({ title: "Eggs" });
@@ -187,15 +197,14 @@ describe("buildMessages", () => {
   });
 });
 
-describe("callOpenCodeChat", () => {
+describe("callOpenCodeChat (openai SDK)", () => {
   const originalEnv = { ...process.env };
-  const fetchMock = jest.fn();
 
   beforeEach(() => {
-    fetchMock.mockReset();
-    (global as any).fetch = fetchMock;
+    mockCreate.mockReset();
+    mockOpenAIConstructor.mockReset();
     process.env.OPENCODE_API_KEY = "test-opencode-key";
-    process.env.OPENCODE_MODEL = "hy4-flash-free";
+    process.env.OPENCODE_MODEL = "iceman-free";
     delete process.env.OPENCODE_BASE_URL;
   });
 
@@ -203,34 +212,60 @@ describe("callOpenCodeChat", () => {
     process.env = originalEnv;
   });
 
-  it("calls the OpenCode OpenAI-compatible endpoint with auth headers", async () => {
-    fetchMock.mockResolvedValueOnce(okFetchResponse('{"title":"Eggs"}'));
+  it("configures the openai SDK client for the OpenCode endpoint/headers", async () => {
+    mockCreate.mockResolvedValueOnce(okCompletion('{"title":"Eggs"}'));
     const content = await callOpenCodeChat([
       { role: "user", content: "hi" },
     ]);
     expect(content).toBe('{"title":"Eggs"}');
 
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(
-      "https://opencode.ai/inference/openai/v1/chat/completions",
+    expect(mockOpenAIConstructor).toHaveBeenCalledTimes(1);
+    expect(mockOpenAIConstructor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apiKey: "test-opencode-key",
+        baseURL: DEFAULT_OPENCODE_BASE_URL,
+        timeout: 20000,
+        maxRetries: 0,
+        defaultHeaders: expect.objectContaining({
+          "User-Agent": "thrive-app/1.0",
+          "x-opencode-session": expect.any(String),
+        }),
+      }),
     );
-    expect(init.method).toBe("POST");
-    expect(init.headers.Authorization).toBe("Bearer test-opencode-key");
-    expect(init.headers["Content-Type"]).toBe("application/json");
-    expect(typeof init.headers["x-opencode-session"]).toBe("string");
-    expect(init.headers["User-Agent"]).toBeTruthy();
-    const body = JSON.parse(init.body);
-    expect(body.model).toBe("hy4-flash-free");
-    expect(body.messages).toEqual([{ role: "user", content: "hi" }]);
-    expect(body.response_format).toEqual({ type: "json_object" });
+
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: "iceman-free",
+        messages: [{ role: "user", content: "hi" }],
+        temperature: 0.2,
+        max_tokens: 1500,
+        response_format: { type: "json_object" },
+      }),
+    );
   });
 
-  it("respects OPENCODE_BASE_URL override", async () => {
+  it("uses the default model when OPENCODE_MODEL is unset and forwards timeoutMs", async () => {
+    delete process.env.OPENCODE_MODEL;
+    mockCreate.mockResolvedValueOnce(okCompletion('{"ok":true}'));
+    await callOpenCodeChat([{ role: "user", content: "hi" }], {
+      timeoutMs: 5000,
+    });
+
+    expect(DEFAULT_OPENCODE_MODEL).toBe("iceman-free");
+    expect(mockOpenAIConstructor).toHaveBeenCalledWith(
+      expect.objectContaining({ timeout: 5000 }),
+    );
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "iceman-free" }),
+    );
+  });
+
+  it("respects OPENCODE_BASE_URL override and strips trailing slash", async () => {
     process.env.OPENCODE_BASE_URL = "https://example.test/v1/";
-    fetchMock.mockResolvedValueOnce(okFetchResponse('{"ok":true}'));
+    mockCreate.mockResolvedValueOnce(okCompletion('{"ok":true}'));
     await callOpenCodeChat([{ role: "user", content: "hi" }]);
-    expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://example.test/v1/chat/completions",
+    expect(mockOpenAIConstructor).toHaveBeenCalledWith(
+      expect.objectContaining({ baseURL: "https://example.test/v1" }),
     );
   });
 
@@ -239,22 +274,17 @@ describe("callOpenCodeChat", () => {
     await expect(
       callOpenCodeChat([{ role: "user", content: "hi" }]),
     ).rejects.toMatchObject({ status: 500 });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mockOpenAIConstructor).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it("maps provider 429 errors to LlmError with the provider message", async () => {
-    fetchMock.mockResolvedValueOnce({
-      ok: false,
-      status: 429,
-      text: async () =>
-        JSON.stringify({
-          type: "error",
-          error: {
-            type: "FreeUsageLimitError",
-            message: "Free usage limit reached.",
-          },
-        }),
-    });
+    mockCreate.mockRejectedValueOnce(
+      Object.assign(new Error("429 Free usage limit reached."), {
+        status: 429,
+        error: { message: "Free usage limit reached." },
+      }),
+    );
     await expect(
       callOpenCodeChat([{ role: "user", content: "hi" }]),
     ).rejects.toMatchObject({
@@ -263,49 +293,66 @@ describe("callOpenCodeChat", () => {
     });
   });
 
-  it("maps other provider failures to 502 and timeouts to 504", async () => {
-    fetchMock.mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-      text: async () => "boom",
+  it("maps 401/403 to 502 auth errors, 5xx to 502, and timeouts to 504", async () => {
+    mockCreate.mockRejectedValueOnce(
+      Object.assign(new Error("Unauthorized"), { status: 401 }),
+    );
+    await expect(
+      callOpenCodeChat([{ role: "user", content: "hi" }]),
+    ).rejects.toMatchObject({
+      status: 502,
+      message: "OpenCode API authentication failed",
     });
+
+    mockCreate.mockRejectedValueOnce(
+      Object.assign(new Error("500 boom"), { status: 500 }),
+    );
     await expect(
       callOpenCodeChat([{ role: "user", content: "hi" }]),
     ).rejects.toMatchObject({ status: 502 });
 
-    fetchMock.mockRejectedValueOnce(
-      Object.assign(new Error("timed out"), { name: "TimeoutError" }),
+    mockCreate.mockRejectedValueOnce(
+      Object.assign(new Error("Request timed out."), {
+        name: "APIConnectionTimeoutError",
+      }),
     );
     await expect(
       callOpenCodeChat([{ role: "user", content: "hi" }]),
     ).rejects.toMatchObject({ status: 504 });
   });
 
-  it("handles array-style content parts", async () => {
-    fetchMock.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        choices: [
-          { message: { content: [{ type: "text", text: '{"a":' }, { type: "text", text: "1}" }] } },
-        ],
-      }),
+  it("handles array-style content parts and empty responses", async () => {
+    mockCreate.mockResolvedValueOnce({
+      choices: [
+        {
+          message: {
+            content: [
+              { type: "text", text: '{"a":' },
+              { type: "text", text: "1}" },
+            ],
+          },
+        },
+      ],
     });
     expect(
       await callOpenCodeChat([{ role: "user", content: "hi" }]),
     ).toBe('{"a":1}');
+
+    mockCreate.mockResolvedValueOnce({ choices: [] });
+    await expect(
+      callOpenCodeChat([{ role: "user", content: "hi" }]),
+    ).rejects.toMatchObject({ status: 502 });
   });
 });
 
 describe("parseMealMessage", () => {
-  const fetchMock = jest.fn();
   const originalEnv = { ...process.env };
 
   beforeEach(() => {
-    fetchMock.mockReset();
-    (global as any).fetch = fetchMock;
+    mockCreate.mockReset();
+    mockOpenAIConstructor.mockReset();
     process.env.OPENCODE_API_KEY = "test-opencode-key";
-    process.env.OPENCODE_MODEL = "hy4-flash-free";
+    process.env.OPENCODE_MODEL = "iceman-free";
   });
 
   afterAll(() => {
@@ -313,8 +360,8 @@ describe("parseMealMessage", () => {
   });
 
   it("parses a valid JSON response", async () => {
-    fetchMock.mockResolvedValueOnce(
-      okFetchResponse(
+    mockCreate.mockResolvedValueOnce(
+      okCompletion(
         JSON.stringify({
           title: "Eggs and toast",
           slot: "breakfast",
@@ -330,14 +377,14 @@ describe("parseMealMessage", () => {
     const result = await parseMealMessage(baseInput());
     expect(result.draft.title).toBe("Eggs and toast");
     expect(result.readyToCommit).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
   });
 
   it("retries once when the model returns invalid JSON", async () => {
-    fetchMock
-      .mockResolvedValueOnce(okFetchResponse("not json"))
+    mockCreate
+      .mockResolvedValueOnce(okCompletion("not json"))
       .mockResolvedValueOnce(
-        okFetchResponse(
+        okCompletion(
           JSON.stringify({
             title: "Eggs",
             ingredients: [{ name: "eggs", amount: 1, unit: "piece" }],
@@ -348,19 +395,19 @@ describe("parseMealMessage", () => {
       );
     const result = await parseMealMessage(baseInput());
     expect(result.draft.title).toBe("Eggs");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const secondBody = JSON.parse(fetchMock.mock.calls[1][1].body);
-    expect(secondBody.messages.at(-1).content).toContain("not valid JSON");
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+    const secondCall = mockCreate.mock.calls[1][0];
+    expect(secondCall.messages.at(-1).content).toContain("not valid JSON");
   });
 
   it("throws LlmError after the retry also fails", async () => {
-    fetchMock
-      .mockResolvedValueOnce(okFetchResponse("nope"))
-      .mockResolvedValueOnce(okFetchResponse("still nope"));
+    mockCreate
+      .mockResolvedValueOnce(okCompletion("nope"))
+      .mockResolvedValueOnce(okCompletion("still nope"));
     await expect(parseMealMessage(baseInput())).rejects.toMatchObject({
       name: "LlmError",
       status: 502,
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(mockCreate).toHaveBeenCalledTimes(2);
   });
 });

@@ -2,11 +2,12 @@
 
 **Goal:** Build the chat-driven meal composer (voice/text → structured draft → live preview card → refine → commit) and the structured-output LLM endpoint.
 
-**Status:** ✅ Completed 2026-12-24 (mocked tests + live endpoint check; live chat call blocked by OpenCode free-tier restriction, see notes).
+**Status:** ✅ Completed 2026-12-24 (reworked to official `openai` SDK; mocked tests pass, live endpoint check returns 429 for free-tier models from external clients).
 
 **Depends on:** Phase 1 (for `/api/meals` + `MealEntry` schema/generated client).
 
 **Owns:**
+- `package.json`, `package-lock.json` (`openai` dependency)
 - `.env.local.example` (replaces `SPOONACULAR_API_KEY` with OpenCode vars)
 - `src/lib/llm.ts` (new)
 - `src/lib/parseRateLimit.ts` (new)
@@ -20,40 +21,43 @@
 ## LLM provider (locked)
 
 - **API:** OpenCode inference API, OpenAI-compatible chat completions.
-- **URL:** `${OPENCODE_BASE_URL}/chat/completions`, default `https://opencode.ai/inference/openai/v1/chat/completions`.
-- **Model:** `OPENCODE_MODEL`, default `hy4-flash-free`.
+- **SDK:** official `openai` npm package (`^7.82.1`) — installed with `npm install openai --legacy-peer-deps` (repo has an existing `@clerk/nextjs` peer conflict with Next 16).
+- **Client config** (`createOpenCodeClient` in `src/lib/llm.ts`):
+  - `new OpenAI({ apiKey: OPENCODE_API_KEY, baseURL: OPENCODE_BASE_URL || "https://opencode.ai/inference/openai/v1", timeout: 20000, maxRetries: 0, defaultHeaders: { "x-opencode-session": "thrive-<id>", "User-Agent": "thrive-app/1.0" } })`
+- **Call:** `client.chat.completions.create({ model, messages, temperature: 0.2, max_tokens: 1500, response_format: { type: "json_object" } })`
+- **Model:** `OPENCODE_MODEL` (currently `iceman-free`), default constant `DEFAULT_OPENCODE_MODEL = "iceman-free"`.
 - **Auth/env:** `OPENCODE_API_KEY` required; optional `OPENCODE_BASE_URL`.
-- **Request headers:** `Authorization: Bearer <key>`, `Content-Type: application/json`, `x-opencode-session`, `User-Agent`.
-- **Request body:** `{ model, messages, temperature: 0.2, max_tokens: 1500, response_format: { type: "json_object" } }`.
-- **No npm dependency** — plain `fetch` with `AbortSignal.timeout(20000)`.
+- **Response strategy:** JSON object mode + our own shape validation/normalization + one repair retry on invalid JSON.
+- **Error mapping:** provider 429 → `LlmError(429)` with provider message (route returns 429); 401/403 → 502 auth failed; other HTTP/provider errors → 502; SDK timeout (`APIConnectionTimeoutError` / `AbortError`) → 504; missing key → 500.
 
 ### Live check note (2026-12-24)
 
-- `GET https://opencode.ai/inference/openai/v1/models` with the `.env` key → `200` (145 models, `hy4-flash-free` present, free, `api.chat-completions.base_url = https://opencode.ai/inference/openai/v1`).
-- `POST .../chat/completions` with `hy4-flash-free` (and other free models) → `429 FreeUsageLimitError: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going...`.
-- So the integration is wired correctly, but free models can't be called by external clients. To get live responses, use an OpenCode Go/paid model (set `OPENCODE_MODEL`), or replace the client later.
-- Wrapper maps provider `429` → route `429` with provider message; other provider errors → `502 Could not parse meal`; missing key → `500`.
+- `GET https://opencode.ai/inference/openai/v1/models` with the `.env` key → `200` (145 models, `iceman-free` present, free, `api.chat-completions.base_url = https://opencode.ai/inference/openai/v1`).
+- `POST .../chat/completions` with `iceman-free` (and other free models: `hy4-flash-free`, `deepseek-v4.1-flash-free`, `big-pickle`) → `429 FreeUsageLimitError: Free usage limit reached. Free models work in OpenCode (https://opencode.ai); subscribe to OpenCode Go to keep going...`.
+- Free models are restricted to the OpenCode app from external clients. The integration is wired correctly; set `OPENCODE_MODEL` to a paid/Go model when you want live responses. Until then, composer calls fail gracefully with `429` and the provider message.
 
 ## Steps (implemented)
 
-### 1. Env
+### 1. Dependency + env
 
-`.env.local.example` now has:
+- `npm install openai --legacy-peer-deps` added `openai@^7.82.1` to `package.json` / `package-lock.json`.
+- `.env.local.example` now has:
 
 ```env
 OPENCODE_API_KEY=your_opencode_api_key
-OPENCODE_MODEL=hy4-flash-free
+OPENCODE_MODEL=iceman-free
 OPENCODE_BASE_URL=https://opencode.ai/inference/openai/v1
 ```
 
-Local `.env` already contains `OPENCODE_API_KEY=...` and `OPENCODE_MODEL=hy4-flash-free`.
+Local `.env` contains `OPENCODE_API_KEY=...` and `OPENCODE_MODEL=iceman-free`.
 
 ### 2. LLM wrapper — `src/lib/llm.ts`
 
-- Exports `parseMealMessage(input: ParseLlmInput): Promise<ParseLlmResult>`, `callOpenCodeChat(messages)`, `buildMessages`, `extractJsonObject`, `normalizeParseResponse`, `normalizeClarifyOptions`, `countAssistantTurns`, `LlmError`, `MAX_CLARIFYING_TURNS = 2`, constants `DEFAULT_OPENCODE_BASE_URL`, `DEFAULT_OPENCODE_MODEL`.
+- Exports `createOpenCodeClient`, `callOpenCodeChat`, `parseMealMessage(input: ParseLlmInput): Promise<ParseLlmResult>`, `buildMessages`, `extractJsonObject`, `normalizeParseResponse`, `normalizeClarifyOptions`, `countAssistantTurns`, `LlmError`, `MAX_CLARIFYING_TURNS = 2`, `OPENCODE_TIMEOUT_MS = 20000`, `DEFAULT_OPENCODE_BASE_URL`, `DEFAULT_OPENCODE_MODEL = "iceman-free"`.
+- `callOpenCodeChat` uses the `openai` SDK (typed messages, `response_format: { type: "json_object" }`), maps SDK/provider errors to `LlmError`, handles string or array content parts.
 - System prompt requires ONLY JSON with shape: `title`, `slot`, `ingredients[{name,amount,unit,calories?}]`, `macros{calories,protein,carbs,fat}`, `assumptions[{label,value,confidence?}]`, `clarifyingQuestion|null`, `clarifyingOptions[{label,caloriesDelta?}]`, `readyToCommit`.
 - Context injected: date, requested slot, recent entries (compact, last 10 in last 7 days), current draft, chat history, current user message.
-- Extracts JSON even if wrapped in code fences; retries once on invalid JSON with a repair prompt; timeout 20s; forced commit after 2 assistant turns.
+- Extracts JSON even if wrapped in code fences; retries once on invalid JSON with a repair prompt; forced commit after 2 assistant turns.
 - Normalization clamps numbers to non-negative ints, ignores invalid ingredients/assumptions, caps clarify options at 4.
 
 ### 3. Parse route — `src/app/api/meals/parse/route.ts`
@@ -79,14 +83,14 @@ Local `.env` already contains `OPENCODE_API_KEY=...` and `OPENCODE_MODEL=hy4-fla
 ### 5. Tests
 
 - `tests/parseRoute.test.ts`: 401/404, body validation (7 cases), invalid JSON, happy path incl. recent entries passed to LLM + transcript/chatNote, 2-turn force-commit, rate limiter 429 after 10, provider 429, 502 generic failure, 500 missing key.
-- `tests/llm.test.ts`: `extractJsonObject` (plain/fenced/extra text/invalid), `normalizeParseResponse` (fallbacks, clamping, clarify option normalization, 2-turn force commit), `buildMessages`, `callOpenCodeChat` (URL/headers/body, base URL override, missing key, provider 429 message, 502/504 mapping, array content parts), `parseMealMessage` (valid, retry on invalid JSON, retry failure).
+- `tests/llm.test.ts` (mocks the `openai` SDK): `extractJsonObject` (plain/fenced/extra text/invalid), `normalizeParseResponse` (fallbacks, clamping, clarify option normalization, 2-turn force commit), `buildMessages`, `callOpenCodeChat` (verifies SDK constructor options: apiKey, baseURL, timeout, maxRetries, `x-opencode-session`/`User-Agent` headers; verifies `chat.completions.create` args incl. model, json_object; base URL override; default model `iceman-free`; missing key; provider 429 message; 401→502, 5xx→502, timeout→504; array content parts; empty response), `parseMealMessage` (valid, retry on invalid JSON, retry failure).
 
 ## Verify
 
 ```bash
 npx tsc --noEmit   # ✅
 npm run lint       # ✅ 0 errors, warnings only
-npm test           # ✅ 6 suites, 49/49 tests
+npm test           # ✅ 6 suites, 50/50 tests
 npm run build      # ✅ routes /api/meals/parse and /dashboard/log built
 ```
 
