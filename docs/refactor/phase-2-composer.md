@@ -73,13 +73,14 @@ Local `.env` contains `OPENCODE_API_KEY=...` and `OPENCODE_MODEL=iceman-free`.
 ### 4. Composer components — `src/components/meals/`
 
 - `types.ts` — `SLOTS`, `SLOT_LABELS`, `ComposerMessage`, `ParseResponse`, `ComposerDraft`, `ComposerInitialDraft`, `MealComposerModalProps`.
-- `useMealComposer.ts` — state + actions: `draft`, `updateDraft`, `updateAssumption`, `messages`, `recentEntries` (loaded via `fetchMeals(date-6, date)`), `chooseRecent(entry)`, `sendMessage(text)` (POST `/api/meals/parse`), `commit()` (POST `/api/meals` or PATCH `/api/meals/[id]`), loading/error states.
+- `useMealComposer.ts` — state + actions: `draft`, `updateDraft`, `messages`, `recentEntries` (loaded via `fetchMeals(date-6, date)`), `chooseRecent(entry)`, `sendMessage(text)` (POST `/api/meals/parse`; `currentDraft` only sends non-empty fields), `commit()` (POST `/api/meals` or PATCH `/api/meals/[id]`), loading/error states.
 - `useSpeechToText.ts` — optional Web Speech API mic (`SpeechRecognition` / `webkitSpeechRecognition`), graceful unsupported callback.
 - `MacroBreakdown.tsx` — P/C/F colored split bar (green / blue / amber).
-- `ComposerPreviewCard.tsx` — visual placeholder + calorie badge, editable title, editable date/time, macro bar, ingredient list with per-item calories, editable assumptions.
-- `MealComposerModal.tsx` — Radix `Dialog`; header (back, title, disabled camera button), slot tabs, recent chips, preview card, chat thread with clarify options (`label` + `+N kcal`), error alert, speech/text input, CTA `Save to <Slot> · <kcal> kcal` (`Save changes` when editing). Mounted only when `open` so state resets naturally.
+- `ComposerPreviewCard.tsx` — simplified v1 read-only preview: visual placeholder + calorie badge, meal name, date/time line, macro bar, ingredient list with per-item calories, assumptions list (no inline inputs; refine through chat).
+- `MealComposerModal.tsx` — Radix `Dialog`; header (back, title, disabled camera button), slot tabs, recent chips, preview card, chat thread with clarify options (`label` + `+N kcal`), error alert, speech/text input (placeholder switches between “Describe your meal…” and “Refine…”), CTA `Save to <Slot> · <kcal> kcal` (`Save changes` when editing). Mounted only when `open` so state resets naturally.
 - `index.ts` — barrel exports.
 - `/dashboard/log` page renders a `+ Log meal` button + today's entries with toggle completed, delete, edit (reopens composer with `initialDraft` + `editingId`), refreshing after commit.
+- Parse route tolerates placeholder empties in `currentDraft` (skips blank `title`, empty `ingredients`/`assumptions`/`transcript`, blank `chatNote`) so the composer's initial empty draft never causes `title must not be empty`.
 
 ### 5. Tests
 

@@ -162,11 +162,7 @@ function MealComposerContent({
             </div>
           )}
 
-        <ComposerPreviewCard
-          draft={composer.draft}
-          onChange={composer.updateDraft}
-          onAssumptionChange={composer.updateAssumption}
-        />
+        <ComposerPreviewCard draft={composer.draft} />
 
         {/* Conversational refine thread */}
         {composer.messages.length > 0 && (
@@ -246,7 +242,8 @@ function MealComposerContent({
 
         {composer.messages.length === 0 && (
           <p className="text-center text-xs text-muted-foreground">
-            Try: &ldquo;2 eggs, toast, and a little butter&rdquo;
+            Type what you ate below, or tap a recent meal. Voice works in
+            supported browsers.
           </p>
         )}
       </div>
@@ -261,7 +258,7 @@ function MealComposerContent({
 
         {composer.readyToCommit && composer.messages.length > 0 && (
           <p className="text-[11px] text-muted-foreground">
-            Looks good — edit anything above or tap Save.
+            Looks good — tap Save below, or keep refining in chat.
           </p>
         )}
 
@@ -269,7 +266,11 @@ function MealComposerContent({
           <Input
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Speak or type to refine (e.g. 'plus coffee')"
+            placeholder={
+              composer.messages.length === 0
+                ? "Describe your meal (e.g. '2 eggs and toast')"
+                : "Refine (e.g. 'plus coffee')"
+            }
             className="h-10 flex-1 rounded-full"
             aria-label="Describe or refine your meal"
             disabled={composer.isParsing}

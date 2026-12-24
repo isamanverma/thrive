@@ -188,6 +188,33 @@ describe("POST /api/meals/parse", () => {
     expect(parseArg.recentEntries[0]).not.toHaveProperty("userId");
   });
 
+  it("tolerates empty placeholder fields in currentDraft", async () => {
+    const res = await parseMeal(
+      makeRequest({
+        message:
+          "2 egg and 4 bread sandwitch. used 2 spoons of roasted garlic mayo and 2 small sachet of ketchup",
+        date: "2026-12-24",
+        slot: "snack",
+        currentDraft: {
+          date: "2026-12-24",
+          slot: "snack",
+          title: "",
+          ingredients: [],
+          macros: { calories: 0, protein: 0, carbs: 0, fat: 0 },
+          assumptions: [],
+          visualMode: "none",
+        },
+      }) as any,
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).draft.title).toBe("Eggs and toast");
+
+    const parseArg = mockParseMealMessage.mock.calls.at(-1)[0];
+    expect(parseArg.currentDraft.title).toBeUndefined();
+    expect(parseArg.currentDraft.ingredients).toBeUndefined();
+    expect(parseArg.currentDraft.slot).toBe("snack");
+  });
+
   it("forces readyToCommit and clears the question after 2 assistant turns", async () => {
     const res = await parseMeal(
       makeRequest({

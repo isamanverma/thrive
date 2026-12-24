@@ -170,6 +170,24 @@ export function useMealComposer({
       setError(null);
       setIsParsing(true);
 
+      const currentDraft = {
+        date: draft.date,
+        slot: draft.slot,
+        ...(draft.title.trim() ? { title: draft.title } : {}),
+        ...(draft.ingredients.length > 0
+          ? { ingredients: draft.ingredients }
+          : {}),
+        ...(draft.macros.calories > 0 ||
+        draft.macros.protein > 0 ||
+        draft.macros.carbs > 0 ||
+        draft.macros.fat > 0
+          ? { macros: draft.macros }
+          : {}),
+        ...(draft.assumptions.length > 0
+          ? { assumptions: draft.assumptions }
+          : {}),
+      };
+
       try {
         const res = await fetch("/api/meals/parse", {
           method: "POST",
@@ -179,16 +197,7 @@ export function useMealComposer({
             date: draft.date,
             slot: draft.slot,
             history,
-            currentDraft: {
-              date: draft.date,
-              timestamp: draft.timestamp,
-              slot: draft.slot,
-              title: draft.title,
-              ingredients: draft.ingredients,
-              macros: draft.macros,
-              assumptions: draft.assumptions,
-              visualMode: draft.visualMode,
-            },
+            currentDraft,
           }),
         });
 
@@ -243,15 +252,6 @@ export function useMealComposer({
 
   const updateDraft = useCallback((patch: Partial<ComposerDraft>) => {
     setDraft((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  const updateAssumption = useCallback((index: number, value: string) => {
-    setDraft((prev) => ({
-      ...prev,
-      assumptions: prev.assumptions.map((item, i) =>
-        i === index ? { ...item, value } : item,
-      ),
-    }));
   }, []);
 
   const commit = useCallback(async (): Promise<MealEntryView | null> => {
@@ -309,7 +309,6 @@ export function useMealComposer({
     draft,
     setDraft,
     updateDraft,
-    updateAssumption,
     messages,
     clarifyingOptions,
     readyToCommit,

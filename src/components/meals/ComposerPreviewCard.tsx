@@ -1,41 +1,36 @@
 "use client";
 
-import { Flame, UtensilsCrossed } from "lucide-react";
+import { CalendarDays, Flame, UtensilsCrossed } from "lucide-react";
 
 import { MacroBreakdown } from "./MacroBreakdown";
 import type { ComposerDraft } from "./types";
 
 interface ComposerPreviewCardProps {
   draft: ComposerDraft;
-  onChange: (patch: Partial<ComposerDraft>) => void;
-  onAssumptionChange: (index: number, value: string) => void;
 }
 
-function toDateInputValue(timestamp?: string): string {
-  if (!timestamp) return "";
-  const date = new Date(timestamp);
-  if (Number.isNaN(date.getTime())) return "";
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+function formatDateLine(draft: ComposerDraft): string {
+  const parsed = draft.timestamp ? new Date(draft.timestamp) : null;
+  const date =
+    parsed && !Number.isNaN(parsed.getTime())
+      ? parsed
+      : new Date(`${draft.date}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return draft.date;
+  const datePart = date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+  const timePart = date.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return `${datePart} · ${timePart}`;
 }
 
-function updateTimestamp(
-  draft: ComposerDraft,
-  patch: { date?: string; time?: string },
-): Partial<ComposerDraft> {
-  const date = patch.date ?? draft.date;
-  const time = patch.time ?? (toDateInputValue(draft.timestamp) || "12:00");
-  const combined = new Date(`${date}T${time}:00`);
-  if (Number.isNaN(combined.getTime())) return { date };
-  return { date, timestamp: combined.toISOString() };
-}
-
-export function ComposerPreviewCard({
-  draft,
-  onChange,
-  onAssumptionChange,
-}: ComposerPreviewCardProps) {
-  const timeValue = toDateInputValue(draft.timestamp);
-  const hasContent = draft.title.trim().length > 0 || draft.ingredients.length > 0;
+export function ComposerPreviewCard({ draft }: ComposerPreviewCardProps) {
+  const hasContent =
+    draft.title.trim().length > 0 || draft.ingredients.length > 0;
+  const title = draft.title.trim();
 
   return (
     <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
@@ -45,7 +40,7 @@ export function ComposerPreviewCard({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={draft.visualUrl}
-            alt={draft.title || "Meal visual"}
+            alt={title || "Meal visual"}
             className="h-full w-full object-cover"
           />
         ) : (
@@ -63,45 +58,22 @@ export function ComposerPreviewCard({
       </div>
 
       <div className="space-y-3 p-4 pt-5">
-        {/* Title */}
-        <input
-          value={draft.title}
-          onChange={(event) => onChange({ title: event.target.value })}
-          placeholder="Meal name"
-          className="w-full bg-transparent text-lg font-bold text-foreground outline-none placeholder:text-muted-foreground/60"
-          aria-label="Meal name"
-        />
-
-        {/* Date + time */}
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="date"
-            value={draft.date}
-            onChange={(event) =>
-              onChange(updateTimestamp(draft, { date: event.target.value }))
-            }
-            className="rounded-md border border-border bg-background px-2 py-1 text-foreground outline-none focus-visible:border-ring"
-            aria-label="Meal date"
-          />
-          <input
-            type="time"
-            value={timeValue}
-            onChange={(event) =>
-              onChange(updateTimestamp(draft, { time: event.target.value }))
-            }
-            className="rounded-md border border-border bg-background px-2 py-1 text-foreground outline-none focus-visible:border-ring"
-            aria-label="Meal time"
-          />
+        <div>
+          <h3 className="text-lg font-bold text-foreground">
+            {title || "Your meal"}
+          </h3>
+          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+            <CalendarDays className="h-3.5 w-3.5" />
+            {formatDateLine(draft)}
+          </p>
         </div>
 
-        {/* Macro split */}
         <MacroBreakdown
           protein={draft.macros.protein}
           carbs={draft.macros.carbs}
           fat={draft.macros.fat}
         />
 
-        {/* Ingredients */}
         {draft.ingredients.length > 0 && (
           <ul className="divide-y divide-border/70">
             {draft.ingredients.map((ingredient, index) => (
@@ -125,31 +97,17 @@ export function ComposerPreviewCard({
           </ul>
         )}
 
-        {/* Editable assumptions */}
         {draft.assumptions.length > 0 && (
-          <div className="space-y-1.5 rounded-xl bg-muted/50 p-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Assumptions (editable)
-            </p>
+          <ul className="space-y-1 rounded-xl bg-muted/50 p-2.5 text-xs text-muted-foreground">
             {draft.assumptions.map((assumption, index) => (
-              <div
-                key={`${assumption.label}-${index}`}
-                className="flex items-center gap-2 text-xs"
-              >
-                <span className="w-20 shrink-0 truncate text-muted-foreground">
-                  {assumption.label}
-                </span>
-                <input
-                  value={assumption.value}
-                  onChange={(event) =>
-                    onAssumptionChange(index, event.target.value)
-                  }
-                  className="min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1 text-foreground outline-none focus-visible:border-ring"
-                  aria-label={`${assumption.label} assumption`}
-                />
-              </div>
+              <li key={`${assumption.label}-${index}`}>
+                <span className="font-medium text-foreground">
+                  {assumption.label}:
+                </span>{" "}
+                {assumption.value}
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>

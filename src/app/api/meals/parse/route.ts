@@ -100,12 +100,59 @@ function parseCurrentDraft(raw: unknown): Partial<MealDraft> | undefined {
   }
   const filtered: Record<string, unknown> = {};
   for (const key of DRAFT_KEYS) {
-    if (Object.prototype.hasOwnProperty.call(raw, key)) {
-      filtered[key] = raw[key];
+    if (!Object.prototype.hasOwnProperty.call(raw, key)) continue;
+    const value = raw[key];
+    if (value === undefined || value === null) continue;
+    // The composer sends its initial draft with empty placeholders; skip them
+    // so the LLM receives only meaningful context instead of failing validation.
+    if (key === "title" && (typeof value !== "string" || !value.trim())) {
+      continue;
     }
+    if (
+      key === "ingredients" &&
+      Array.isArray(value) &&
+      value.length === 0
+    ) {
+      continue;
+    }
+    if (
+      (key === "assumptions" || key === "transcript") &&
+      Array.isArray(value) &&
+      value.length === 0
+    ) {
+      continue;
+    }
+    if (key === "chatNote" && typeof value === "string" && !value.trim()) {
+      continue;
+    }
+    filtered[key] = value;
   }
   if (Object.keys(filtered).length === 0) return undefined;
-  return parseMealPatch(filtered) as Partial<MealDraft>;
+
+  const patch = parseMealPatch(filtered);
+  const draft: Partial<MealDraft> = {};
+  if (patch.date !== undefined) draft.date = patch.date;
+  if (patch.timestamp !== undefined) {
+    draft.timestamp = patch.timestamp.toISOString();
+  }
+  if (patch.slot !== undefined) draft.slot = patch.slot;
+  if (patch.title !== undefined) draft.title = patch.title;
+  if (patch.ingredients !== undefined) draft.ingredients = patch.ingredients;
+  if (patch.macros !== undefined) draft.macros = patch.macros;
+  if (patch.assumptions !== undefined && patch.assumptions !== null) {
+    draft.assumptions = patch.assumptions;
+  }
+  if (patch.visualMode !== undefined) draft.visualMode = patch.visualMode;
+  if (patch.chatNote !== undefined && patch.chatNote !== null) {
+    draft.chatNote = patch.chatNote;
+  }
+  if (patch.transcript !== undefined && patch.transcript !== null) {
+    draft.transcript = patch.transcript;
+  }
+  if (patch.sourceEntryId !== undefined && patch.sourceEntryId !== null) {
+    draft.sourceEntryId = patch.sourceEntryId;
+  }
+  return draft;
 }
 
 function parseRequestBody(raw: unknown): ParsedBody {
