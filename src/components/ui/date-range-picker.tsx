@@ -63,7 +63,9 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
   const [isDragging, setIsDragging] = React.useState(false);
 
   const onSelectRef = React.useRef(onSelect);
-  onSelectRef.current = onSelect;
+  React.useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
 
   React.useEffect(() => {
     if (!isSameMonth(displayMonth, value.from)) {

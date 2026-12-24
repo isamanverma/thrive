@@ -103,7 +103,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Try to find existing meal plan for current week
-    let mealPlan = await prisma.mealPlan.findFirst({
+    const mealPlan = await prisma.mealPlan.findFirst({
       where: {
         userId: user.id,
         startDate: { lte: endOfWeek },

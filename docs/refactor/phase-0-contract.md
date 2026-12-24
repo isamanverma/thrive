@@ -33,4 +33,14 @@
 - Branch created; dirty work committed.
 - Contract reviewed and decisions recorded.
 - Database backup taken.
-- Baseline checks run on branch (see Phase 1 precondition; results noted in repo handoff).
+- Baseline checks run on branch:
+  - `npx tsc --noEmit` ✅
+  - `npm test` ✅ (5/5) — fixed stale `meal-plans/current` mock/assertion
+  - `npm run lint` ✅ (0 errors, warnings only) — migrated `eslint.config.mjs` to Next 16 flat config and fixed 4 pre-existing lint errors
+  - `npm run build` ✅
+- Baseline cleanup committed separately before Phase 1 starts.
+
+## Notes
+
+- Backup restore: the JSON backup contains all table rows keyed by model name (`tables.user`, `tables.mealPlan`, etc.). Restore with a small Prisma seed script if ever needed.
+- `pg_dump` mismatch: server is PostgreSQL 17.12 and local `pg_dump` is 14.22. If a SQL dump is required later, install `postgresql@17` (`brew install postgresql@17`) and rerun `pg_dump`.

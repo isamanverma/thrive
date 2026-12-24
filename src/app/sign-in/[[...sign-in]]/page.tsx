@@ -23,8 +23,8 @@ export default function Page() {
         <div className="absolute bottom-12 left-12 right-12">
           <blockquote className="space-y-2">
             <p className="text-lg text-zinc-700 italic">
-              "Thrive helped me discover a healthier relationship with food.
-              Every meal feels intentional and nourishing."
+              &ldquo;Thrive helped me discover a healthier relationship with
+              food. Every meal feels intentional and nourishing.&rdquo;
             </p>
             <footer className="text-sm text-zinc-500 font-medium">
               — Sarah, Thrive User

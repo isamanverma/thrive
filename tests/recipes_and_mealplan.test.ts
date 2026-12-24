@@ -30,8 +30,14 @@ const mockPrisma: Record<string, any> = {
     create: jest.fn(),
   },
   mealPlanItem: {
+    findMany: jest.fn(),
     deleteMany: jest.fn(),
+    create: jest.fn(),
     createMany: jest.fn(),
+  },
+  mealDish: {
+    deleteMany: jest.fn(),
+    create: jest.fn(),
   },
   $transaction: jest.fn(async (fn: any) => {
     // pass a tx object that proxies to mockPrisma
@@ -194,6 +200,7 @@ describe("Meal plan persistence endpoints (basic)", () => {
     });
 
     // Deleting existing items is a no-op
+    mockPrisma.mealPlanItem.findMany.mockResolvedValueOnce([]);
     mockPrisma.mealPlanItem.deleteMany.mockResolvedValueOnce({ count: 0 });
 
     // Creating recipe for meal and creating mealPlanItems
@@ -203,7 +210,8 @@ describe("Meal plan persistence endpoints (basic)", () => {
       title: "Test Meal",
       sourceId: "R1",
     });
-    mockPrisma.mealPlanItem.createMany.mockResolvedValueOnce({ count: 1 });
+    mockPrisma.mealPlanItem.create.mockResolvedValueOnce({ id: "mpi-1" });
+    mockPrisma.mealDish.create.mockResolvedValueOnce({ id: "dish-1" });
 
     const sampleWeeklyMeals = {
       0: {
@@ -237,7 +245,7 @@ describe("Meal plan persistence endpoints (basic)", () => {
     // Assert
     expect(json.success).toBeTruthy();
     expect(json.mealPlanId).toBeDefined();
-    expect(json.itemsCreated).toBeGreaterThanOrEqual(0);
+    expect(json.weekRange).toBeDefined();
   });
 });
 
