@@ -13,8 +13,9 @@ import {
 import { isDateKey } from "./mealDate";
 
 export const DEFAULT_OPENCODE_BASE_URL =
-  "https://opencode.ai/inference/openai/v1";
-export const DEFAULT_OPENCODE_MODEL = "iceman-free";
+  "https://opencode.ai/inference/go/openai/v1";
+export const DEFAULT_OPENCODE_MODEL = "iceman-contributor-free";
+export const OPENCODE_USER_AGENT = "my-coding-agent/1.0";
 export const OPENCODE_TIMEOUT_MS = 20000;
 export const MAX_CLARIFYING_TURNS = 2;
 
@@ -463,6 +464,14 @@ function mapOpenCodeError(error: unknown): LlmError {
  * Creates an OpenAI SDK client pointed at OpenCode's OpenAI-compatible
  * inference API. `x-opencode-session` / `User-Agent` are sent as default headers.
  */
+function createOpenCodeSessionId(): string {
+  const uuid =
+    typeof globalThis.crypto?.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  return `ses_${uuid}`;
+}
+
 export function createOpenCodeClient(options?: {
   apiKey?: string;
   baseUrl?: string;
@@ -475,8 +484,8 @@ export function createOpenCodeClient(options?: {
     timeout: options?.timeoutMs ?? OPENCODE_TIMEOUT_MS,
     maxRetries: 0,
     defaultHeaders: {
-      "x-opencode-session": `thrive-${Date.now().toString(36)}`,
-      "User-Agent": "thrive-app/1.0",
+      "x-opencode-session": createOpenCodeSessionId(),
+      "User-Agent": OPENCODE_USER_AGENT,
     },
   });
 }

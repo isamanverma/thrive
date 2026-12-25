@@ -237,7 +237,7 @@ describe("callOpenCodeChat (openai SDK)", () => {
     mockCreate.mockReset();
     mockOpenAIConstructor.mockReset();
     process.env.OPENCODE_API_KEY = "test-opencode-key";
-    process.env.OPENCODE_MODEL = "iceman-free";
+    process.env.OPENCODE_MODEL = "iceman-contributor-free";
     delete process.env.OPENCODE_BASE_URL;
     delete process.env.OPENAI_BASE_URL;
     delete process.env.OPENAI_MODEL;
@@ -262,15 +262,15 @@ describe("callOpenCodeChat (openai SDK)", () => {
         timeout: 20000,
         maxRetries: 0,
         defaultHeaders: expect.objectContaining({
-          "User-Agent": "thrive-app/1.0",
-          "x-opencode-session": expect.any(String),
+          "User-Agent": "my-coding-agent/1.0",
+          "x-opencode-session": expect.stringMatching(/^ses_/),
         }),
       }),
     );
 
     expect(mockCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: "iceman-free",
+        model: "iceman-contributor-free",
         messages: [{ role: "user", content: "hi" }],
         temperature: 0.2,
         max_tokens: 2000,
@@ -287,12 +287,12 @@ describe("callOpenCodeChat (openai SDK)", () => {
       timeoutMs: 5000,
     });
 
-    expect(DEFAULT_OPENCODE_MODEL).toBe("iceman-free");
+    expect(DEFAULT_OPENCODE_MODEL).toBe("iceman-contributor-free");
     expect(mockOpenAIConstructor).toHaveBeenCalledWith(
       expect.objectContaining({ timeout: 5000 }),
     );
     expect(mockCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ model: "iceman-free" }),
+      expect.objectContaining({ model: "iceman-contributor-free" }),
     );
   });
 
@@ -306,12 +306,30 @@ describe("callOpenCodeChat (openai SDK)", () => {
 
     mockOpenAIConstructor.mockReset();
     delete process.env.OPENCODE_BASE_URL;
-    process.env.OPENAI_BASE_URL = "https://opencode.ai/inference/go/v1/";
+    process.env.OPENAI_BASE_URL = "https://opencode.ai/inference/go/openai/v1/";
     mockCreate.mockResolvedValueOnce(okCompletion('{"ok":true}'));
     await callOpenCodeChat([{ role: "user", content: "hi" }]);
     expect(mockOpenAIConstructor).toHaveBeenCalledWith(
-      expect.objectContaining({ baseURL: "https://opencode.ai/inference/go/v1" }),
+      expect.objectContaining({
+        baseURL: "https://opencode.ai/inference/go/openai/v1",
+      }),
     );
+  });
+
+  it("generates a fresh ses_<uuid> session per client", async () => {
+    mockCreate.mockResolvedValue(okCompletion('{"ok":true}'));
+    await callOpenCodeChat([{ role: "user", content: "hi" }]);
+    await callOpenCodeChat([{ role: "user", content: "hi" }]);
+    const firstSession =
+      mockOpenAIConstructor.mock.calls[0][0].defaultHeaders[
+        "x-opencode-session"
+      ];
+    const secondSession =
+      mockOpenAIConstructor.mock.calls[1][0].defaultHeaders[
+        "x-opencode-session"
+      ];
+    expect(firstSession).toMatch(/^ses_[0-9a-z-]+$/);
+    expect(secondSession).not.toBe(firstSession);
   });
 
   it("falls back to OPENAI_MODEL when OPENCODE_MODEL is unset", async () => {
@@ -407,7 +425,7 @@ describe("parseMealMessage", () => {
     mockCreate.mockReset();
     mockOpenAIConstructor.mockReset();
     process.env.OPENCODE_API_KEY = "test-opencode-key";
-    process.env.OPENCODE_MODEL = "iceman-free";
+    process.env.OPENCODE_MODEL = "iceman-contributor-free";
   });
 
   afterAll(() => {

@@ -23,19 +23,21 @@
 - **API:** OpenCode inference API, OpenAI-compatible chat completions.
 - **SDK:** official `openai` npm package (`^7.82.1`) — installed with `npm install openai --legacy-peer-deps` (repo has an existing `@clerk/nextjs` peer conflict with Next 16).
 - **Client config** (`createOpenCodeClient` in `src/lib/llm.ts`):
-  - `new OpenAI({ apiKey: OPENCODE_API_KEY, baseURL: OPENCODE_BASE_URL || "https://opencode.ai/inference/openai/v1", timeout: 20000, maxRetries: 0, defaultHeaders: { "x-opencode-session": "thrive-<id>", "User-Agent": "thrive-app/1.0" } })`
-- **Call:** `client.chat.completions.create({ model, messages, temperature: 0.2, max_tokens: 1500, response_format: { type: "json_object" }, reasoning_effort: "none" })`. `reasoning_effort: "none"` is important for reasoning models like `hy4-flash`: otherwise reasoning tokens consume the whole `max_tokens` budget and `content` comes back `null` (`finish_reason: "length"`).
-- **Model:** `OPENCODE_MODEL` (or `OPENAI_MODEL`) — currently `hy4-flash`; default constant `DEFAULT_OPENCODE_MODEL = "iceman-free"`.
-- **Auth/env:** `OPENCODE_API_KEY` required; base URL from `OPENCODE_BASE_URL` or `OPENAI_BASE_URL`, default `https://opencode.ai/inference/openai/v1`. Current `.env` uses `OPENAI_BASE_URL=https://opencode.ai/inference/go/v1` (OpenCode Go).
+  - `new OpenAI({ apiKey: OPENCODE_API_KEY, baseURL: OPENCODE_BASE_URL || OPENAI_BASE_URL || "https://opencode.ai/inference/go/openai/v1", timeout: 20000, maxRetries: 0, defaultHeaders: { "x-opencode-session": "ses_<uuid>", "User-Agent": "my-coding-agent/1.0" } })`
+- **Call:** `client.chat.completions.create({ model, messages, temperature: 0.2, max_tokens: 2000, response_format: { type: "json_object" }, reasoning_effort: "none" })`. `reasoning_effort: "none"` is important for reasoning models like `hy4-flash`: otherwise reasoning tokens consume the whole `max_tokens` budget and `content` comes back `null` (`finish_reason: "length"`).
+- **Model:** `OPENCODE_MODEL` (or `OPENAI_MODEL`) — currently `iceman-contributor-free`; default constant `DEFAULT_OPENCODE_MODEL = "iceman-contributor-free"`.
+- **Auth/env:** `OPENCODE_API_KEY` required; base URL from `OPENCODE_BASE_URL` or `OPENAI_BASE_URL`, default `https://opencode.ai/inference/go/openai/v1`. Current `.env` uses `OPENAI_BASE_URL=https://opencode.ai/inference/go/openai/v1` (OpenCode Go, matching the friend's working curl setup).
 - **Response strategy:** JSON object mode + our own shape validation/normalization + one repair retry on invalid JSON.
 - **Error mapping:** provider 429 → `LlmError(429)` with provider message (route returns 429); 401/403 → 502 auth failed; other HTTP/provider errors → 502; SDK timeout (`APIConnectionTimeoutError` / `AbortError`) → 504; missing key → 500.
 
-### Live check note (2026-12-24)
+### Live check note (updated 2026-12-25)
 
-- Plain `/inference/openai/v1` + `iceman-free` / `iceman-contributor` dropped to a 429 / model-unavailable path; request via **`OPENAI_BASE_URL=https://opencode.ai/inference/go/v1`** with **`OPENCODE_MODEL=hy4-flash`** works.
-- Verified live through `parseMealMessage("2 eggs, toast, and a little butter")` and `"2 egg and 4 bread sandwitch. used 2 spoons of roasted garlic mayo and 2 small sachet of ketchup"` (~4–9s): the sandwich call returned title, 4 ingredients, macros `684/27/66/34`, and **4 specific questions** (mayo spoon size, bread type, how eggs were cooked, extras like cheese) each with calorie-delta options; `readyToCommit: false`.
-- `iceman-contributor` is not included in OpenCode Go (`400 Model iceman-contributor isn't included in OpenCode Go`); the Go catalog has `iceman-contributor-free` but it requires enabling training-data paid endpoints in console privacy settings. We set `.env` to `OPENCODE_MODEL=hy4-flash`.
-- Without `reasoning_effort: "none"`, `hy4-flash` spent all 1500 output tokens on reasoning (`reasoning_tokens: 1500`, `content: null`, `finish_reason: length`). With it, responses are ~3-4s with reasoning tokens 0.
+- Friend's working setup (verified request shape): `POST https://opencode.ai/inference/go/openai/v1/chat/completions` + `Authorization: Bearer <key>` + `User-Agent: my-coding-agent/1.0` + `x-opencode-session: ses_<uuid>` + model `iceman-contributor-free`. Code/env now match this exactly.
+- With our `.env` key, `iceman-contributor-free` returns `400`: *`Every provider serving this model trains on request data. Turn on "Allow paid endpoints that train on request data" at https://opencode.ai/console/.../settings/privacy#training to use it.`* → enable that setting in the OpenCode console for the key's workspace, then live calls work.
+- Meanwhile `hy4-flash` on the same base URL `.../go/openai/v1` works live (200 + valid JSON) and remains a drop-in `.env` fallback (`OPENCODE_MODEL=hy4-flash`).
+- `hy4-flash` reasoning note: without `reasoning_effort: "none"`, reasoning tokens can consume `max_tokens` (`content: null`, `finish_reason: length`); with it, responses return JSON quickly.
+- ⚠️ A friend's API key was pasted in chat — treat it as compromised and ask them to rotate it in OpenCode console. Never commit `.env`.
+- Earlier verified live through `parseMealMessage("2 eggs, toast, and a little butter")` and `"2 egg and 4 bread sandwitch. used 2 spoons of roasted garlic mayo and 2 small sachet of ketchup"` (~4–9s): the sandwich call returned title, 4 ingredients, macros `684/27/66/34`, and **4 specific questions** (mayo spoon size, bread type, how eggs were cooked, extras like cheese) each with calorie-delta options; `readyToCommit: false`.
 
 ## Steps (implemented)
 
@@ -46,15 +48,15 @@
 
 ```env
 OPENCODE_API_KEY=your_opencode_api_key
-OPENCODE_MODEL=iceman-free
-OPENCODE_BASE_URL=https://opencode.ai/inference/openai/v1
+OPENCODE_MODEL=iceman-contributor-free
+OPENAI_BASE_URL=https://opencode.ai/inference/go/openai/v1
 ```
 
-Local `.env` contains `OPENCODE_API_KEY=...` and `OPENCODE_MODEL=iceman-free`.
+Local `.env` contains `OPENCODE_API_KEY=...`, `OPENCODE_MODEL=iceman-contributor-free`, and `OPENAI_BASE_URL=https://opencode.ai/inference/go/openai/v1`.
 
 ### 2. LLM wrapper — `src/lib/llm.ts`
 
-- Exports `createOpenCodeClient`, `callOpenCodeChat`, `parseMealMessage(input: ParseLlmInput): Promise<ParseLlmResult>`, `buildMessages`, `extractJsonObject`, `normalizeParseResponse`, `normalizeClarifyOptions`, `countAssistantTurns`, `LlmError`, `MAX_CLARIFYING_TURNS = 2`, `OPENCODE_TIMEOUT_MS = 20000`, `DEFAULT_OPENCODE_BASE_URL`, `DEFAULT_OPENCODE_MODEL = "iceman-free"`.
+- Exports `createOpenCodeClient`, `OPENCODE_USER_AGENT`, `callOpenCodeChat`, `parseMealMessage(input: ParseLlmInput): Promise<ParseLlmResult>`, `buildMessages`, `extractJsonObject`, `normalizeParseResponse`, `normalizeClarifyOptions`, `normalizeClarifyQuestions`, `countAssistantTurns`, `LlmError`, `MAX_CLARIFYING_TURNS = 2`, `OPENCODE_TIMEOUT_MS = 20000`, `DEFAULT_OPENCODE_BASE_URL`, `DEFAULT_OPENCODE_MODEL = "iceman-contributor-free"`. Session ids are generated as `ses_<uuid>` per client via `crypto.randomUUID()`.
 - `callOpenCodeChat` uses the `openai` SDK (typed messages, `response_format: { type: "json_object" }`), maps SDK/provider errors to `LlmError`, handles string or array content parts.
 - System prompt requires ONLY JSON with shape: `title`, `slot`, `ingredients[{name,amount,unit,calories?}]`, `macros{calories,protein,carbs,fat}`, `assumptions[{label,value,confidence?}]`, `clarifyingQuestions[{question,options:[{label,caloriesDelta}]}]`, `readyToCommit`.
 - Prompt asks for 4–5 food-specific clarifying questions (max 5, ordered by calorie impact; e.g. spoon size, bread type, cooking fat/oil, sauces, extra cheese) whenever details are unknown; each has 2–4 options with signed `caloriesDelta`; skips answered/precise details; `readyToCommit=false` while questions remain.
@@ -86,7 +88,7 @@ Local `.env` contains `OPENCODE_API_KEY=...` and `OPENCODE_MODEL=iceman-free`.
 ### 5. Tests
 
 - `tests/parseRoute.test.ts`: 401/404, body validation (7 cases), invalid JSON, happy path incl. recent entries passed to LLM + transcript/chatNote + 4-question batch, empty currentDraft placeholders tolerated, 2-turn force-commit clears questions, rate limiter 429 after 10, provider 429, 502 generic failure, 500 missing key.
-- `tests/llm.test.ts` (mocks the `openai` SDK): `extractJsonObject` (plain/fenced/extra text/invalid), `normalizeParseResponse` (fallbacks, clamping, multi-question batch normalization, option strings/objects, signed deltas, caps, legacy single-question support, 2-turn force commit), `buildMessages`, `callOpenCodeChat` (verifies SDK constructor options: apiKey, baseURL, timeout, maxRetries, `x-opencode-session`/`User-Agent` headers; verifies `chat.completions.create` args incl. model, json_object, reasoning_effort none, max_tokens 2000; base URL override; default model `iceman-free`; missing key; provider 429 message; 401→502, 5xx→502, timeout→504; array content parts; empty response), `parseMealMessage` (valid, retry on invalid JSON, retry failure).
+- `tests/llm.test.ts` (mocks the `openai` SDK): `extractJsonObject` (plain/fenced/extra text/invalid), `normalizeParseResponse` (fallbacks, clamping, multi-question batch normalization, option strings/objects, signed deltas, caps, legacy single-question support, 2-turn force commit), `buildMessages`, `callOpenCodeChat` (verifies SDK constructor options: apiKey, baseURL, timeout, maxRetries, `x-opencode-session`/`User-Agent` headers; verifies `chat.completions.create` args incl. model, json_object, reasoning_effort none, max_tokens 2000; base URL override; default model `iceman-contributor-free`; session `ses_<uuid>`; missing key; provider 429 message; 401→502, 5xx→502, timeout→504; array content parts; empty response), `parseMealMessage` (valid, retry on invalid JSON, retry failure).
 
 ## Verify
 
