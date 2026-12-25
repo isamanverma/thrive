@@ -14,7 +14,7 @@ import {
 } from "@/lib/mealEntry";
 import { computeTargets } from "@/lib/nutritionTargets";
 import { prisma } from "@/lib/prisma";
-import { getUserCacheVersion, redis } from "@/lib/redis";
+import { cacheGet, cacheSet, getUserCacheVersion } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
 
@@ -76,14 +76,8 @@ export async function GET(request: NextRequest) {
 
     const version = await getUserCacheVersion(user.id);
     const cacheKey = `dashboard:overview:${user.id}:${targetDateKey}:v${version}`;
-    if (redis) {
-      try {
-        const cached = await redis.get(cacheKey);
-        if (cached) return NextResponse.json(cached);
-      } catch (err) {
-        console.error("Dashboard redis get error:", err);
-      }
-    }
+    const cached = await cacheGet<Record<string, unknown>>(cacheKey);
+    if (cached) return NextResponse.json(cached);
 
     const { from: weekFrom, to: weekTo } = weekRange(targetDateKey, 1, 7);
     const todayKey = todayDateKey();
@@ -93,13 +87,32 @@ export async function GET(request: NextRequest) {
         : addDays(todayKey, -60);
     const queryTo = weekTo > todayKey ? weekTo : todayKey;
 
-    const rows = await prisma.mealEntry.findMany({
-      where: {
-        userId: user.id,
-        date: { gte: queryFrom, lte: queryTo },
-      },
-      orderBy: [{ date: "asc" }, { timestamp: "asc" }],
-    });
+    const progressStart = parseDateKey(weekFrom);
+    const progressEnd = new Date(
+      parseDateKey(weekTo).getTime() + 24 * 60 * 60 * 1000 - 1,
+    );
+
+    const [rows, progressRows] = await Promise.all([
+      prisma.mealEntry.findMany({
+        where: {
+          userId: user.id,
+          date: { gte: queryFrom, lte: queryTo },
+        },
+        orderBy: [{ date: "asc" }, { timestamp: "asc" }],
+      }),
+      prisma.progress
+        .findMany({
+          where: {
+            userId: user.id,
+            date: { gte: progressStart, lte: progressEnd },
+          },
+          orderBy: { date: "asc" },
+        })
+        .catch((progressError) => {
+          console.error("Dashboard progress query error:", progressError);
+          return [] as Array<{ date: Date; weight: number | null }>;
+        }),
+    ]);
     const entries = rows.map(toMealEntryView);
 
     const weekEntries = entries.filter(
@@ -122,28 +135,14 @@ export async function GET(request: NextRequest) {
         return order[a.type] - order[b.type];
       });
 
-    let weightByDate = new Map<string, number>();
-    try {
-      const start = parseDateKey(weekFrom);
-      const end = new Date(parseDateKey(weekTo).getTime() + 24 * 60 * 60 * 1000 - 1);
-      const progressRows = await prisma.progress.findMany({
-        where: {
-          userId: user.id,
-          date: { gte: start, lte: end },
-        },
-        orderBy: { date: "asc" },
-      });
-      weightByDate = new Map(
-        progressRows
-          .filter((row) => typeof row.weight === "number")
-          .map((row) => [
-            row.date.toISOString().slice(0, 10),
-            row.weight as number,
-          ]),
-      );
-    } catch (progressError) {
-      console.error("Dashboard progress query error:", progressError);
-    }
+    const weightByDate = new Map<string, number>(
+      progressRows
+        .filter((row) => typeof row.weight === "number")
+        .map((row) => [
+          row.date.toISOString().slice(0, 10),
+          row.weight as number,
+        ]),
+    );
 
     const weeklyData = Array.from({ length: 7 }, (_, index) => {
       const dateKey = addDays(weekFrom, index);
@@ -213,13 +212,7 @@ export async function GET(request: NextRequest) {
       },
     };
 
-    if (redis) {
-      try {
-        await redis.set(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
-      } catch (err) {
-        console.error("Dashboard redis set error:", err);
-      }
-    }
+    await cacheSet(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
 
     return NextResponse.json(responseData);
   } catch (error) {

@@ -175,17 +175,35 @@ export async function createOrUpdateUser(userData: UserData) {
       throw new Error('Failed to save user data');
     }
 
-    return await response.json();
+    const saved = await response.json();
+    userDataCache.delete(userData.clerkId);
+    return saved;
   } catch (error) {
     console.error('Error saving user data:', error);
     throw error;
   }
 }
 
-// Request deduplication cache
+// Request deduplication + short-lived response cache for user profile checks
+// (UserCheck and DashboardHeader both read the same user during dashboard mount).
 const userRequestCache = new Map<string, Promise<UserData | null>>();
+const userDataCache = new Map<string, { ts: number; data: UserData }>();
+const USER_DATA_CACHE_TTL_MS = 30_000;
+
+export function invalidateUserDataCache(clerkId?: string): void {
+  if (clerkId) {
+    userDataCache.delete(clerkId);
+  } else {
+    userDataCache.clear();
+  }
+}
 
 export async function getUserByClerkId(clerkId: string): Promise<UserData | null> {
+  const cached = userDataCache.get(clerkId);
+  if (cached && Date.now() - cached.ts < USER_DATA_CACHE_TTL_MS) {
+    return cached.data;
+  }
+
   // Check if we already have a pending request for this user
   if (userRequestCache.has(clerkId)) {
     return userRequestCache.get(clerkId)!;
@@ -199,11 +217,12 @@ export async function getUserByClerkId(clerkId: string): Promise<UserData | null
   
   try {
     const result = await requestPromise;
-    // Clear cache after successful completion
     userRequestCache.delete(clerkId);
+    if (result) {
+      userDataCache.set(clerkId, { ts: Date.now(), data: result });
+    }
     return result;
   } catch (error) {
-    // Clear cache on error too
     userRequestCache.delete(clerkId);
     throw error;
   }

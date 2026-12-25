@@ -12,7 +12,12 @@ import {
 import type { GetMealsResponse } from "@/lib/mealsClient";
 import { computeTargets } from "@/lib/nutritionTargets";
 import { prisma } from "@/lib/prisma";
-import { getUserCacheVersion, invalidateUserCache, redis } from "@/lib/redis";
+import {
+  cacheGet,
+  cacheSet,
+  getUserCacheVersion,
+  invalidateUserCache,
+} from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
 
@@ -56,15 +61,8 @@ export async function GET(request: NextRequest) {
 
     const version = await getUserCacheVersion(user.id);
     const cacheKey = `meals:${user.id}:${from}:${to}:v${version}`;
-
-    if (redis) {
-      try {
-        const cached = await redis.get<GetMealsResponse>(cacheKey);
-        if (cached) return NextResponse.json(cached);
-      } catch (cacheError) {
-        console.error("Meals redis get error:", cacheError);
-      }
-    }
+    const cached = await cacheGet<GetMealsResponse>(cacheKey);
+    if (cached) return NextResponse.json(cached);
 
     const rows = await prisma.mealEntry.findMany({
       where: {
@@ -81,13 +79,7 @@ export async function GET(request: NextRequest) {
       dailyTotals: buildDailyTotals(entries),
     };
 
-    if (redis) {
-      try {
-        await redis.set(cacheKey, responseData, { ex: CACHE_TTL_SECONDS });
-      } catch (cacheError) {
-        console.error("Meals redis set error:", cacheError);
-      }
-    }
+    await cacheSet(cacheKey, responseData, { ex: CACHE_TTL_SECONDS });
 
     return NextResponse.json(responseData);
   } catch (error) {

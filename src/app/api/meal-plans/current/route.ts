@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { redis, getUserCacheVersion, invalidateUserCache } from "@/lib/redis";
+import {
+  cacheGet,
+  cacheSet,
+  getUserCacheVersion,
+  invalidateUserCache,
+} from "@/lib/redis";
 
 interface DishPayload {
   recipeId: string;
@@ -91,15 +96,9 @@ export async function GET(request: NextRequest) {
     const cacheVersion = await getUserCacheVersion(user.id);
     const cacheKey = `meal-plans:current:${user.id}:${startOfWeek.toISOString().split("T")[0]}:v${cacheVersion}`;
 
-    if (redis) {
-      try {
-        const cached = await redis.get(cacheKey);
-        if (cached) {
-          return NextResponse.json(cached);
-        }
-      } catch (err) {
-        console.error("Redis get error:", err);
-      }
+    const cached = await cacheGet<unknown>(cacheKey);
+    if (cached) {
+      return NextResponse.json(cached);
     }
 
     // Try to find existing meal plan for current week
@@ -196,13 +195,7 @@ export async function GET(request: NextRequest) {
         endDate: mealPlan.endDate,
       };
 
-      if (redis) {
-        try {
-          await redis.set(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
-        } catch (err) {
-          console.error("Redis set error:", err);
-        }
-      }
+      await cacheSet(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
 
       return NextResponse.json(responseData);
     }
@@ -224,13 +217,7 @@ export async function GET(request: NextRequest) {
         endDate: endOfWeek.toISOString(),
       };
 
-      if (redis) {
-        try {
-          await redis.set(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
-        } catch (err) {
-          console.error("Redis set error:", err);
-        }
-      }
+      await cacheSet(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
 
       return NextResponse.json(responseData);
     }
@@ -428,9 +415,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    if (redis) {
-      await invalidateUserCache(user.id);
-    }
+    await invalidateUserCache(user.id);
 
     return NextResponse.json({
       success: true,

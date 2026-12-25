@@ -12,6 +12,8 @@ const mockRedis = { get: jest.fn(), set: jest.fn() };
 const mockGetUserCacheVersion = jest.fn(async () => 0);
 jest.mock("../src/lib/redis", () => ({
   redis: mockRedis,
+  cacheGet: (...args: unknown[]) => mockRedis.get(...(args as [])),
+  cacheSet: (...args: unknown[]) => mockRedis.set(...(args as [])),
   getUserCacheVersion: (...args: unknown[]) =>
     mockGetUserCacheVersion(...(args as [])),
   invalidateUserCache: jest.fn(async () => undefined),

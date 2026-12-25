@@ -29,6 +29,28 @@ export interface DashboardStats {
   streakDays: number;
 }
 
+const overviewInFlight = new Map<string, Promise<DashboardData>>();
+
+async function fetchOverviewData(dateKey: string): Promise<DashboardData> {
+  const existing = overviewInFlight.get(dateKey);
+  if (existing) return existing;
+
+  const request = (async () => {
+    const response = await fetch(
+      `/api/dashboard/overview?date=${encodeURIComponent(dateKey)}`,
+    );
+    if (!response.ok) {
+      throw new Error(`Failed to fetch dashboard data (${response.status})`);
+    }
+    return (await response.json()) as DashboardData;
+  })().finally(() => {
+    overviewInFlight.delete(dateKey);
+  });
+
+  overviewInFlight.set(dateKey, request);
+  return request;
+}
+
 export interface DashboardData {
   user: {
     name: string | null;
@@ -53,13 +75,7 @@ export function useDashboardData(date: Date) {
       setError(null);
 
       try {
-        const response = await fetch(
-          `/api/dashboard/overview?date=${encodeURIComponent(dateKey)}`,
-        );
-        if (!response.ok) {
-          throw new Error(`Failed to fetch dashboard data (${response.status})`);
-        }
-        const json: DashboardData = await response.json();
+        const json = await fetchOverviewData(dateKey);
         setData(json);
       } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";

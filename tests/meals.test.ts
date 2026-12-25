@@ -22,6 +22,8 @@ const mockInvalidateUserCache = jest.fn(async () => undefined);
 
 jest.mock("../src/lib/redis", () => ({
   redis: mockRedis,
+  cacheGet: (...args: unknown[]) => mockRedis.get(...(args as [])),
+  cacheSet: (...args: unknown[]) => mockRedis.set(...(args as [])),
   getUserCacheVersion: (...args: unknown[]) =>
     mockGetUserCacheVersion(...(args as [])),
   invalidateUserCache: (...args: unknown[]) =>
