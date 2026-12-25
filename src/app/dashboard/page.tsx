@@ -11,23 +11,27 @@ import {
   Cookie,
   ChevronDown,
   ChevronUp,
+  Plus,
 } from "lucide-react";
 import { addDays, isToday as isTodayFn } from "date-fns";
 import { motion } from "motion/react";
+
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
-import { MealCard, type Meal } from "@/components/dashboard/MealCard";
+import { MealCard } from "@/components/dashboard/MealCard";
 import {
   ExerciseCard,
   type Exercise,
 } from "@/components/dashboard/ExerciseCard";
-
 import { DailyProgressPanel } from "@/components/dashboard/DailyProgressPanel";
-import { useDashboardData } from "@/hooks/useDashboardData";
-import { Skeleton } from "@/components/ui/skeleton";
+import { MealComposerModal } from "@/components/meals";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import Link from "next/link";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useDashboardData } from "@/hooks/useDashboardData";
+import { toLocalDateKey } from "@/lib/mealDate";
+import type { MealEntryView, Slot } from "@/lib/mealEntry";
+import { useMemo } from "react";
 
 const dummyExercises: Exercise[] = [
   {
@@ -47,6 +51,15 @@ const dummyExercises: Exercise[] = [
     completed: false,
   },
 ];
+
+function inferSlot(date: Date): Slot {
+  if (!isTodayFn(date)) return "breakfast";
+  const hour = new Date().getHours();
+  if (hour < 11) return "breakfast";
+  if (hour < 15) return "lunch";
+  if (hour < 18) return "snack";
+  return "dinner";
+}
 
 function ProgressPanelSkeleton() {
   return (
@@ -82,26 +95,17 @@ function MealSkeleton() {
   );
 }
 
-const mealVariants = {
-  hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0 },
-};
-
-const listVariants = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 60 },
-  },
-};
-
 export default function DashboardPage() {
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const { data, loading, error, toggleMeal } = useDashboardData(selectedDate);
+  const { data, loading, error, toggleMeal, removeMeal, refetch } =
+    useDashboardData(selectedDate);
   const [exercises] = useState(dummyExercises);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
     {},
   );
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerSlot, setComposerSlot] = useState<Slot | undefined>(undefined);
+  const [editingEntry, setEditingEntry] = useState<MealEntryView | null>(null);
 
   const toggleGroup = (type: string) => {
     setExpandedGroups((prev) => ({ ...prev, [type]: !prev[type] }));
@@ -116,28 +120,33 @@ export default function DashboardPage() {
 
   const isToday = isTodayFn(selectedDate);
 
-  const handleExerciseToggle = (id: string) => {};
+  const mealData = useMemo(
+    () =>
+      data?.todayMeals.map((meal) => ({
+        ...meal,
+        completed: meal.completed,
+      })) ?? [],
+    [data],
+  );
 
-  const mealData =
-    data?.todayMeals.map((m) => ({ ...m, completed: m.completed })) ?? [];
+  const mealGroups = useMemo(
+    () => ({
+      Breakfast: mealData
+        .filter((meal) => meal.type === "Breakfast")
+        .sort((a, b) => Number(a.completed) - Number(b.completed)),
+      Lunch: mealData
+        .filter((meal) => meal.type === "Lunch")
+        .sort((a, b) => Number(a.completed) - Number(b.completed)),
+      Dinner: mealData
+        .filter((meal) => meal.type === "Dinner")
+        .sort((a, b) => Number(a.completed) - Number(b.completed)),
+      Snack: mealData
+        .filter((meal) => meal.type === "Snack")
+        .sort((a, b) => Number(a.completed) - Number(b.completed)),
+    }),
+    [mealData],
+  );
 
-  // Group meals by type and sort incomplete first
-  const mealGroups = {
-    Breakfast: mealData
-      .filter((m) => m.type === "Breakfast")
-      .sort((a, b) => Number(a.completed) - Number(b.completed)),
-    Lunch: mealData
-      .filter((m) => m.type === "Lunch")
-      .sort((a, b) => Number(a.completed) - Number(b.completed)),
-    Dinner: mealData
-      .filter((m) => m.type === "Dinner")
-      .sort((a, b) => Number(a.completed) - Number(b.completed)),
-    Snack: mealData
-      .filter((m) => m.type === "Snack")
-      .sort((a, b) => Number(a.completed) - Number(b.completed)),
-  };
-
-  // Exercise summary
   const exerciseTotal = exercises.length;
   const exerciseCompleted = exercises.filter((e) => e.completed).length;
   const exerciseDuration = exercises.reduce((sum, e) => {
@@ -145,14 +154,38 @@ export default function DashboardPage() {
     return sum + (match ? parseInt(match[1], 10) : 0);
   }, 0);
 
-  const mealStatuses = mealData.map((m) => ({
-    type: m.type,
-    completed: m.completed,
+  const mealStatuses = mealData.map((meal) => ({
+    type: meal.type,
+    completed: meal.completed,
   }));
 
   const caloriesConsumed = mealData
-    .filter((m) => m.completed)
-    .reduce((sum, m) => sum + m.calories, 0);
+    .filter((meal) => meal.completed)
+    .reduce((sum, meal) => sum + meal.calories, 0);
+
+  const openCreate = (slot?: Slot) => {
+    setEditingEntry(null);
+    setComposerSlot(slot ?? inferSlot(selectedDate));
+    setComposerOpen(true);
+  };
+
+  const openEdit = (id: string) => {
+    const fullMeal = data?.todayMeals.find((meal) => meal.id === id);
+    if (!fullMeal) return;
+    setEditingEntry(fullMeal);
+    setComposerSlot(fullMeal.slot);
+    setComposerOpen(true);
+  };
+
+  const handleDelete = async (id: string) => {
+    if (
+      typeof window !== "undefined" &&
+      !window.confirm("Delete this meal entry?")
+    ) {
+      return;
+    }
+    await removeMeal(id);
+  };
 
   if (loading) {
     return (
@@ -175,7 +208,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (error) {
+  if (error && !data) {
     return (
       <div className="min-h-screen bg-background">
         <main className="flex-1 overflow-y-auto px-4 py-6 max-w-7xl mx-auto">
@@ -194,11 +227,22 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <main className="flex-1 overflow-y-auto px-4 py-6 max-w-7xl mx-auto">
-        {/* Top Bar */}
+      <main className="flex-1 overflow-y-auto px-4 py-6 max-w-7xl mx-auto pb-24">
+        {/* Top bar */}
         <div className="flex flex-col gap-4 mb-6">
-          <DashboardHeader />
-          <div className="flex items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <DashboardHeader />
+            <Button
+              type="button"
+              size="lg"
+              onClick={() => openCreate()}
+              className="rounded-full"
+            >
+              <Plus className="h-4 w-4" />
+              Log meal
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
             <Button
               variant="ghost"
               size="icon"
@@ -234,11 +278,20 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {error && (
+          <p
+            role="alert"
+            className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          >
+            {error}
+          </p>
+        )}
+
         {/* Daily Progress Panel */}
         {data && (
           <DailyProgressPanel
             caloriesConsumed={caloriesConsumed}
-            caloriesTarget={data.stats.totalCaloriesToday}
+            caloriesTarget={data.stats.targets.calories}
             meals={mealStatuses}
             exerciseDuration={exerciseDuration}
             exerciseCompleted={exerciseCompleted}
@@ -246,7 +299,6 @@ export default function DashboardPage() {
           />
         )}
 
-        {/* Bento Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
           {/* Meals */}
           <div>
@@ -255,76 +307,95 @@ export default function DashboardPage() {
               <Badge variant="secondary">{mealData.length} today</Badge>
             </div>
             {mealData.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="flex flex-col items-center justify-center py-12 text-center rounded-2xl border border-dashed border-border">
                 <p className="text-sm text-muted-foreground mb-4">
-                  No meals planned for this day.
+                  No meals logged for this day.
                 </p>
-                <Button asChild variant="outline">
-                  <Link href="/dashboard/meal-plans">Generate meal plan</Link>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => openCreate()}
+                >
+                  <Plus className="h-4 w-4" />
+                  Log your first meal
                 </Button>
               </div>
             ) : (
               <div className="space-y-6 max-w-xl mx-auto">
                 {Object.entries(mealGroups).map(([type, meals]) => {
-                  const allComplete = meals.every((m) => m.completed);
+                  if (meals.length === 0) return null;
+                  const allComplete = meals.every((meal) => meal.completed);
                   const isExpanded = expandedGroups[type] ?? !allComplete;
                   const Icon = mealIcons[type as keyof typeof mealIcons];
                   return (
-                    meals.length > 0 && (
-                      <div
-                        key={type}
-                        className={`transition-all duration-300 rounded-lg ${allComplete ? "opacity-60" : ""}`}
+                    <div
+                      key={type}
+                      className={`transition-all duration-300 rounded-lg ${
+                        allComplete ? "opacity-60" : ""
+                      }`}
+                    >
+                      <button
+                        onClick={() => toggleGroup(type)}
+                        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/5 transition-all text-left ${allComplete ? "opacity-80" : ""}`}
                       >
-                        <button
-                          onClick={() => toggleGroup(type)}
-                          className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/5 transition-all text-left ${allComplete ? "opacity-80" : ""}`}
+                        <Icon className="w-4 h-4 text-muted-foreground" />
+                        <span
+                          className={`text-sm font-medium text-muted-foreground flex-1 ${allComplete ? "line-through" : ""}`}
                         >
-                          <Icon className="w-4 h-4 text-muted-foreground" />
-                          <span
-                            className={`text-sm font-medium text-muted-foreground flex-1 ${allComplete ? "line-through" : ""}`}
+                          {type}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {meals.filter((meal) => meal.completed).length}/
+                          {meals.length}
+                        </span>
+                        {isExpanded ? (
+                          <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
+                        )}
+                      </button>
+                      <div
+                        className={`transition-all duration-300 overflow-hidden ${
+                          isExpanded
+                            ? "max-h-[2000px] opacity-100 mt-1 space-y-2"
+                            : "max-h-0 opacity-0"
+                        }`}
+                      >
+                        {meals.map((meal) => (
+                          <motion.div
+                            key={meal.id}
+                            layout="position"
+                            transition={{
+                              type: "spring",
+                              stiffness: 400,
+                              damping: 30,
+                            }}
                           >
-                            {type}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {meals.filter((m) => m.completed).length}/
-                            {meals.length}
-                          </span>
-                          {isExpanded ? (
-                            <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" />
-                          ) : (
-                            <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
-                          )}
-                        </button>
-                        <div
-                          className={`transition-all duration-300 overflow-hidden ${isExpanded ? "max-h-[1000px] opacity-100 mt-1 space-y-2" : "max-h-0 opacity-0"}`}
-                        >
-                          {meals.map((meal) => (
-                            <motion.div
-                              key={meal.id}
-                              variants={mealVariants}
-                              layout="position"
-                              transition={{
-                                type: "spring",
-                                stiffness: 400,
-                                damping: 30,
+                            <MealCard
+                              meal={{
+                                id: meal.id,
+                                name: meal.name,
+                                type: meal.type,
+                                image: meal.image,
+                                completed: meal.completed,
+                                calories: meal.calories,
+                                timestamp: meal.timestamp,
                               }}
-                            >
-                              <MealCard
-                                meal={meal as Meal}
-                                onToggleComplete={toggleMeal}
-                              />
-                            </motion.div>
-                          ))}
-                        </div>
+                              onToggleComplete={(id) => void toggleMeal(id)}
+                              onEdit={openEdit}
+                              onDelete={(id) => void handleDelete(id)}
+                            />
+                          </motion.div>
+                        ))}
                       </div>
-                    )
+                    </div>
                   );
                 })}
               </div>
             )}
           </div>
 
-          {/* Exercise */}
+          {/* Exercise (placeholder for a later phase) */}
           <div>
             <div className="flex items-center gap-2 mb-4">
               <Dumbbell className="h-4 w-4 text-amber-500" />
@@ -332,12 +403,9 @@ export default function DashboardPage() {
             </div>
             {exercises.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center">
-                <p className="text-sm text-muted-foreground mb-4">
-                  No exercise planned.
+                <p className="text-sm text-muted-foreground">
+                  Exercise tracking comes later.
                 </p>
-                <Button asChild variant="outline">
-                  <Link href="/dashboard/exercise-plans">Browse exercises</Link>
-                </Button>
               </div>
             ) : (
               <div className="divide-y divide-border/50">
@@ -345,7 +413,7 @@ export default function DashboardPage() {
                   <ExerciseCard
                     key={exercise.id}
                     exercise={exercise}
-                    onToggleComplete={handleExerciseToggle}
+                    onToggleComplete={() => {}}
                   />
                 ))}
               </div>
@@ -353,6 +421,32 @@ export default function DashboardPage() {
           </div>
         </div>
       </main>
+
+      {/* Mobile floating + */}
+      <Button
+        type="button"
+        size="icon-lg"
+        onClick={() => openCreate()}
+        aria-label="Log meal"
+        className="fixed bottom-6 right-6 z-30 h-14 w-14 rounded-full shadow-lg sm:hidden"
+      >
+        <Plus className="h-6 w-6" />
+      </Button>
+
+      <MealComposerModal
+        open={composerOpen}
+        onClose={() => {
+          setComposerOpen(false);
+          setEditingEntry(null);
+        }}
+        date={toLocalDateKey(selectedDate)}
+        slot={composerSlot}
+        initialDraft={editingEntry}
+        editingId={editingEntry?.id ?? null}
+        onCommitted={() => {
+          void refetch();
+        }}
+      />
     </div>
   );
 }

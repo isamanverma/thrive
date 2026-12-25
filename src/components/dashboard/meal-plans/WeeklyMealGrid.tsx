@@ -1,33 +1,24 @@
-import type {
-  DraggedItem,
-  DropZone,
-  MealTypeCapitalized,
-  WeeklyMeals,
-} from "./types";
+import type { MealTypeCapitalized, WeeklyMeals } from "./types";
 
 import { MealTypeRow } from "./MealTypeRow";
 import React from "react";
 
 interface WeeklyMealGridProps {
   weeklyMeals: WeeklyMeals;
-  draggedItem: DraggedItem | null;
-  activeDropZone: DropZone | null;
   currentDayIndex: number;
   todayInCurrentWeek: number | null;
   dayCount: number;
-  currentDate: Date;
+  dayDates: Date[];
   onSlotClick: (mealType: string, dayIndex: number) => void;
   onEmptySlotClick: (mealType: string, dayIndex: number) => void;
 }
 
 export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
   weeklyMeals,
-  draggedItem,
-  activeDropZone,
   currentDayIndex,
   todayInCurrentWeek,
   dayCount,
-  currentDate,
+  dayDates,
   onSlotClick,
   onEmptySlotClick,
 }: WeeklyMealGridProps) {
@@ -38,36 +29,38 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
     "Dinner",
   ];
 
-  const adjustedDayIndex = (currentDayIndex) % dayCount;
-
-  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const dayHeaders = Array.from({ length: dayCount }, (_, i) => {
-    const date = new Date(currentDate);
-    date.setDate(date.getDate() + i);
-    return {
-      name: dayNames[date.getDay()],
-      date: date.getDate(),
-    };
-  });
-
   return (
     <div className="w-full h-full min-h-0 flex flex-col">
       {/* Day headers — label spacer + N day columns */}
-      <div className="grid gap-x-2" style={{ gridTemplateColumns: `40px repeat(${dayCount}, 1fr)` }}>
-        <div /> {/* empty label spacer */}
-        {dayHeaders.map((day, index) => (
-          <div
-            key={`${day.name}-${day.date}-${index}`}
-            className={`py-1 text-center transition-colors rounded-lg ${
-              todayInCurrentWeek !== null && index === todayInCurrentWeek
-                ? "bg-primary/10 text-primary ring-2 ring-primary/30"
-                : "text-foreground"
-            }`}
-          >
-            <div className="text-xs font-semibold">{day.name}</div>
-            <div className="text-lg font-bold">{day.date}</div>
-          </div>
-        ))}
+      <div
+        className="grid gap-x-2"
+        style={{ gridTemplateColumns: `40px repeat(${dayCount}, 1fr)` }}
+      >
+        <div />
+        {dayDates.map((date, index) => {
+          const isSelected = index === currentDayIndex;
+          const isToday = todayInCurrentWeek !== null && index === todayInCurrentWeek;
+          return (
+            <div
+              key={`${date.toISOString()}-${index}`}
+              className={`py-1 text-center transition-colors rounded-lg ${
+                isSelected
+                  ? "bg-primary/10 text-primary ring-2 ring-primary/30"
+                  : "text-foreground"
+              }`}
+            >
+              <div className="text-xs font-semibold">
+                {date.toLocaleDateString("en-US", { weekday: "short" })}
+              </div>
+              <div className="text-lg font-bold flex items-center justify-center gap-1">
+                {date.getDate()}
+                {isToday && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {/* Meal type rows */}
@@ -80,9 +73,7 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
             key={mealType}
             mealType={mealType}
             weeklyMeals={weeklyMeals}
-            draggedItem={draggedItem}
-            activeDropZone={activeDropZone}
-            todayIndex={adjustedDayIndex}
+            todayIndex={currentDayIndex}
             todayInCurrentWeek={todayInCurrentWeek}
             dayCount={dayCount}
             onSlotClick={onSlotClick}

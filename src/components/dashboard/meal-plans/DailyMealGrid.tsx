@@ -1,72 +1,29 @@
-import type {
-  Dish,
-  MealPlanItem,
-  MealTypeCapitalized,
-  WeeklyMeals,
-} from "./types";
+import type { MealEntryView, MealTypeCapitalized } from "./types";
 
-import {
-  Coffee,
-  UtensilsCrossed,
-  Cookie,
-  Utensils,
-  Plus,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
-import React, { useState } from "react";
+import { Coffee, UtensilsCrossed, Cookie, Utensils, Plus } from "lucide-react";
+import React from "react";
 import { MealItem } from "./MealItem";
 import { cn } from "@/lib/utils";
 
 interface DailyMealGridProps {
-  weeklyMeals: WeeklyMeals;
-  onSlotClick: (mealType: string, dayIndex: number) => void;
-  onEmptySlotClick: (mealType: string, dayIndex: number) => void;
-  currentDayIndex?: number;
+  entries: MealEntryView[];
+  onAddEntry: (mealType: MealTypeCapitalized) => void;
+  onEditEntry: (entry: MealEntryView) => void;
+  onToggleEntry: (entry: MealEntryView) => void;
+  onDeleteEntry: (entry: MealEntryView) => void;
+  busyEntryId?: string | null;
 }
 
-function resolveNutrientAmount(
-  nutrition: unknown,
-  name: "protein" | "carbs" | "fat",
-): number {
-  if (!nutrition || typeof nutrition !== "object") return 0;
-  const rn = nutrition as {
-    nutrients?: Array<{ name?: string; amount?: number }>;
-  };
-  if (!Array.isArray(rn.nutrients)) return 0;
-
-  const normalizedName = name === "carbs" ? "carbohydrates" : name;
-  const found = rn.nutrients.find((n) => {
-    const nName = n?.name?.toLowerCase() || "";
-    return nName.includes(normalizedName) && typeof n?.amount === "number";
-  });
-  return typeof found?.amount === "number" ? Math.round(found.amount) : 0;
-}
-
-function calculateMacros(dishes: Dish[]) {
-  let calories = 0;
-  let protein = 0;
-  let carbs = 0;
-  let fat = 0;
-
-  dishes.forEach((dish) => {
-    calories += dish.calories || 0;
-    protein += resolveNutrientAmount(dish.nutrition, "protein");
-    carbs += resolveNutrientAmount(dish.nutrition, "carbs");
-    fat += resolveNutrientAmount(dish.nutrition, "fat");
-  });
-
-  return { calories, protein, carbs, fat };
-}
+const mealTypes: MealTypeCapitalized[] = [
+  "Breakfast",
+  "Lunch",
+  "Snack",
+  "Dinner",
+];
 
 const mealTypeConfig: Record<
   MealTypeCapitalized,
-  {
-    dot: string;
-    label: string;
-    hoverBg: string;
-    icon: React.ElementType;
-  }
+  { dot: string; label: string; hoverBg: string; icon: React.ElementType }
 > = {
   Breakfast: {
     dot: "bg-orange-400",
@@ -94,144 +51,47 @@ const mealTypeConfig: Record<
   },
 };
 
-function MealSectionHeader({
-  type,
-  macros,
-  itemCount,
-  config,
-  onClick,
-}: {
-  type: MealTypeCapitalized;
-  macros: { calories: number; protein: number; carbs: number; fat: number };
-  itemCount: number;
-  config: (typeof mealTypeConfig)[MealTypeCapitalized];
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-3 w-full py-4 px-3 rounded-lg transition-colors cursor-pointer group",
-        config.hoverBg,
-      )}
-    >
-      <span
-        className={cn(
-          "h-3 w-3 rounded-full shrink-0 border-2 border-background",
-          config.dot,
-        )}
-      />
-      <div className="flex flex-col items-start">
-        <div className="flex items-center gap-2">
-          <span className={cn("text-[14px] font-semibold", config.label)}>
-            {type}
-          </span>
-          <span className="text-[12px] text-muted-foreground">
-            {itemCount} {itemCount === 1 ? "item" : "items"}
-          </span>
-        </div>
-        {itemCount > 0 && (
-          <div className="flex items-center gap-3 mt-0.5 text-[11px] text-muted-foreground">
-            <span>{macros.calories} kcal</span>
-            <span className="text-foreground/30">|</span>
-            <span>P: {macros.protein}g</span>
-            <span>C: {macros.carbs}g</span>
-            <span>F: {macros.fat}g</span>
-          </div>
-        )}
-      </div>
-      <Plus className="ml-auto h-4 w-4 text-muted-foreground/40 opacity-0 group-hover:opacity-100 transition-opacity" />
-    </button>
-  );
-}
-
-function CollapsibleMealItems({
-  dishes,
-  type,
-  dayIndex,
-  onSlotClick,
-}: {
-  dishes: Dish[];
-  type: MealTypeCapitalized;
-  dayIndex: number;
-  onSlotClick: (mealType: string, dayIndex: number) => void;
-}) {
-  const [expanded, setExpanded] = useState(true);
-  const COLLAPSE_THRESHOLD = 5;
-  const shouldCollapse = dishes.length > COLLAPSE_THRESHOLD;
-  const visibleDishes =
-    shouldCollapse && !expanded ? dishes.slice(0, COLLAPSE_THRESHOLD) : dishes;
-
-  return (
-    <div className="pl-5 pb-1 space-y-0.5">
-      {visibleDishes.map((dish, index) => (
-        <MealItem key={`${dish.recipeId}-${dish.name}-${index}`} dish={dish} />
-      ))}
-      {shouldCollapse && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            setExpanded(!expanded);
-          }}
-          className="flex items-center gap-1 py-1.5 px-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-        >
-          {expanded ? (
-            <>
-              <ChevronUp className="h-3 w-3" />
-              Show less
-            </>
-          ) : (
-            <>
-              <ChevronDown className="h-3 w-3" />
-              Show {dishes.length - COLLAPSE_THRESHOLD} more
-            </>
-          )}
-        </button>
-      )}
-    </div>
+function sumMacros(entries: MealEntryView[]) {
+  return entries.reduce(
+    (acc, entry) => ({
+      calories: acc.calories + entry.macros.calories,
+      protein: acc.protein + entry.macros.protein,
+      carbs: acc.carbs + entry.macros.carbs,
+      fat: acc.fat + entry.macros.fat,
+    }),
+    { calories: 0, protein: 0, carbs: 0, fat: 0 },
   );
 }
 
 export function DailyMealGrid({
-  weeklyMeals,
-  onSlotClick,
-  onEmptySlotClick,
-  currentDayIndex = 0,
+  entries,
+  onAddEntry,
+  onEditEntry,
+  onToggleEntry,
+  onDeleteEntry,
+  busyEntryId,
 }: DailyMealGridProps) {
-  const mealTypes: MealTypeCapitalized[] = [
-    "Breakfast",
-    "Lunch",
-    "Snack",
-    "Dinner",
-  ];
-
-  const adjustedDayIndex = (currentDayIndex - 1 + 7) % 7;
+  const entriesByType = (type: MealTypeCapitalized) =>
+    entries
+      .filter((entry) => entry.slot === type.toLowerCase())
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      {/* Meal flow with timeline spine */}
       <div className="relative">
-        {/* Vertical timeline line */}
         <div className="absolute left-[13px] top-4 bottom-4 w-px bg-border/80" />
-
         <div className="space-y-3">
-          {mealTypes.map((type, mealIdx) => {
-            const key = type.toLowerCase() as keyof (typeof weeklyMeals)[0];
-            const meal = weeklyMeals[adjustedDayIndex]?.[key] as
-              | MealPlanItem
-              | undefined;
-            const dishes: Dish[] = meal?.dishes || [];
+          {mealTypes.map((type, index) => {
+            const typeEntries = entriesByType(type);
             const config = mealTypeConfig[type];
-            const macros = calculateMacros(dishes);
+            const macros = sumMacros(typeEntries);
 
             return (
               <div key={type} className="relative">
-                {dishes.length === 0 ? (
+                {typeEntries.length === 0 ? (
                   <button
                     type="button"
-                    onClick={() => onEmptySlotClick(type, adjustedDayIndex)}
+                    onClick={() => onAddEntry(type)}
                     className={cn(
                       "relative flex items-center gap-2 w-full py-4 px-3 rounded-lg transition-colors cursor-pointer",
                       config.hoverBg,
@@ -252,29 +112,65 @@ export function DailyMealGrid({
                     </span>
                     <Plus className="ml-1 h-3 w-3 text-muted-foreground/40" />
                     <span className="text-[12px] text-muted-foreground/60">
-                      Add dishes
+                      Add meal
                     </span>
                   </button>
                 ) : (
                   <div>
-                    <MealSectionHeader
-                      type={type}
-                      macros={macros}
-                      itemCount={dishes.length}
-                      config={config}
-                      onClick={() => onSlotClick(type, adjustedDayIndex)}
-                    />
-                    <CollapsibleMealItems
-                      dishes={dishes}
-                      type={type}
-                      dayIndex={adjustedDayIndex}
-                      onSlotClick={onSlotClick}
-                    />
+                    <button
+                      type="button"
+                      onClick={() => onAddEntry(type)}
+                      className={cn(
+                        "flex items-center gap-3 w-full py-4 px-3 rounded-lg transition-colors cursor-pointer group text-left",
+                        config.hoverBg,
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-3 w-3 rounded-full shrink-0 border-2 border-background",
+                          config.dot,
+                        )}
+                      />
+                      <div className="flex flex-col items-start">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "text-[14px] font-semibold",
+                              config.label,
+                            )}
+                          >
+                            {type}
+                          </span>
+                          <span className="text-[12px] text-muted-foreground">
+                            {typeEntries.length}{" "}
+                            {typeEntries.length === 1 ? "entry" : "entries"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 mt-0.5 text-[11px] text-muted-foreground">
+                          <span>{macros.calories} kcal</span>
+                          <span className="text-foreground/30">|</span>
+                          <span>P: {macros.protein}g</span>
+                          <span>C: {macros.carbs}g</span>
+                          <span>F: {macros.fat}g</span>
+                        </div>
+                      </div>
+                      <Plus className="ml-auto h-4 w-4 text-muted-foreground/40 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </button>
+                    <div className="pl-5 pb-1 space-y-0.5">
+                      {typeEntries.map((entry) => (
+                        <MealItem
+                          key={entry.id}
+                          entry={entry}
+                          busy={busyEntryId === entry.id}
+                          onEdit={onEditEntry}
+                          onToggle={onToggleEntry}
+                          onDelete={onDeleteEntry}
+                        />
+                      ))}
+                    </div>
                   </div>
                 )}
-
-                {/* Thin separator between meals (not after last) */}
-                {mealIdx < mealTypes.length - 1 && (
+                {index < mealTypes.length - 1 && (
                   <div className="ml-4 border-b border-border/20" />
                 )}
               </div>

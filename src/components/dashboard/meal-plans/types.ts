@@ -1,34 +1,15 @@
-export interface Dish {
-  recipeId: string;
-  sourceId?: string;
-  name: string;
-  calories: number;
-  image?: string;
-  description?: string;
-  quantity: number;
-  unit: string;
-  nutrition?: unknown;
-}
+import type { MacroTargets, MealEntryView } from "@/lib/mealsClient";
 
-export interface MealPlanItem {
-  id: number;
-  name: string;
-  calories?: number;
-  image?: string;
-  description?: string;
-  nutrition?: unknown;
-  // New: array of dishes for multi-dish support
-  dishes?: Dish[];
-}
+export type { MealEntryView, MacroTargets };
+
+export type ViewMode = "weekly" | "daily";
+export type MealType = "breakfast" | "lunch" | "snack" | "dinner";
+export type MealTypeCapitalized = "Breakfast" | "Lunch" | "Snack" | "Dinner";
 
 export interface WeeklyMeals {
-  // Each day index (0-6) maps to a partial set of meals — some slots may be empty
-  [dayIndex: number]: Partial<{
-    breakfast: MealPlanItem;
-    lunch: MealPlanItem;
-    snack: MealPlanItem;
-    dinner: MealPlanItem;
-  }>;
+  // Each day index (0..dayCount-1) maps to a partial set of meal slots,
+  // each holding one or more dated MealEntry snapshots.
+  [dayIndex: number]: Partial<Record<MealType, MealEntryView[]>>;
 }
 
 export interface WeeklyStats {
@@ -45,22 +26,21 @@ export interface DailyStats {
   carbs: number;
   fat: number;
   goal: number;
+  targets: MacroTargets;
 }
 
-export interface DraggedItem {
-  meal: MealPlanItem;
-  mealType: string;
-  dayIndex: number;
+// Legacy recipe/dish shapes still referenced by MealDrawer until Phase 4.
+export interface Dish {
+  recipeId: string;
+  sourceId?: string;
+  name: string;
+  calories: number;
+  image?: string;
+  description?: string;
+  quantity: number;
+  unit: string;
+  nutrition?: unknown;
 }
-
-export interface DropZone {
-  mealType: string;
-  dayIndex: number;
-}
-
-export type ViewMode = "weekly" | "daily";
-export type MealType = "breakfast" | "lunch" | "snack" | "dinner";
-export type MealTypeCapitalized = "Breakfast" | "Lunch" | "Snack" | "Dinner";
 
 export const DISH_UNITS = [
   "serving",

@@ -2,7 +2,18 @@
 
 **Goal:** Rewire the dashboard and meal-planning UI to read/write `MealEntry` via `/api/meals` and mount the Phase 2 composer. At the end of this phase the 6-step user journey works end-to-end. Old Spoonacular files remain on disk but are no longer imported by active pages.
 
+**Status:** ✅ Completed 2026-12-25 (dashboard + meal planner now use `MealEntry`/`/api/meals`; legacy files left in place for Phase 4).
+
 **Depends on:** Phase 1 (APIs + `mealsClient`) and Phase 2 (composer).
+
+## Completion notes (2026-12-25)
+
+- `GET /api/dashboard/overview`: queries `prisma.mealEntry` (date range), returns `todayMeals` with full `MealEntryView` + `name/type/image/calories` aliases, `weeklyData` from completed entries, `stats.targets` from `computeTargets`, `mealCompletionRate`, `caloriesConsumedToday`, `caloriesRemaining`, and streak from completed entry dates; retains versioned Redis cache and no longer references `mealPlan`/`MealDish`/`Recipe`.
+- `useDashboardData`: `DashboardStats.targets`, `toggleMeal` persists via `PATCH /api/meals/[id]` with optimistic toggle + silent refetch, `removeMeal` persists via `DELETE /api/meals/[id]`.
+- Dashboard page: prominent **Log meal** buttons (top + mobile FAB), `MealComposerModal` mounted for create/edit, `MealCard` rewritten with check/edit/delete actions and no `/recipe` links, targets passed to `DailyProgressPanel`. Exercise placeholder still dummy (later phase).
+- Meal planner: `useMealPlanData` fetches week via `fetchMeals` and groups entries by day/slot; no debounced week-save, swap, or dish mutations. Weekly grid + daily grid render `MealEntryView[]`; header has **Log meal**; daily entries support toggle/edit/delete via API; `MealComposerModal` replaces `MealDrawer`; `NutritionSummary`/`WeeklyMacroChart` read `entry.macros` and `stats.targets`.
+- `MealDrawer.tsx` file / `mealPlanClient` / legacy routes untouched and still compile until Phase 4.
+- Added `tests/dashboardOverview.test.ts` (auth/404/400, MealEntry aggregation, targets, weeklyData, streak, Redis cache). Gate: `tsc` ✅, `lint` ✅ 0 errors, `tests` ✅ **7 suites / 58 tests**, `build` ✅.
 
 **Owns (edit):** existing dashboard/meal-plan UI + overview route
 - `src/app/api/dashboard/overview/route.ts`

@@ -1,64 +1,24 @@
 # Meal Plans Components
 
-This directory contains modular components for the meal planning feature, extracted from the original 1000+ line page component for better maintainability.
+Components for the daily/weekly meal timeline backed by `MealEntry` (`/api/meals`).
 
-## Components Structure
+## Components
 
-### Core Components
+- **`MealPlanHeader`** — date navigation, Day/Multi-Day switch, **Log meal** button
+- **`WeeklyStatsCard`** — average daily calories/macros over the visible week
+- **`WeeklyMealGrid`** / **`MealTypeRow`** / **`MealSlotCard`** — weekly view; day columns × meal type rows, showing entry summaries and opening the composer for a slot
+- **`DailyMealGrid`** / **`MealItem`** — daily timeline; entries grouped by meal slot with toggle/edit/delete actions and add buttons
+- **`NutritionSummary`** — daily radar/macro bars/insights driven by `entry.macros` and profile targets
+- **`WeeklyMacroChart`** — protein/carbs/fat per day from `MealEntry.macros`
+- **`DailyStatsCard`** / **`DateNavigation`** — kept helpers
 
-- **`MealPlanHeader`** - Header with view toggle, regenerate button, and user avatar
-- **`DateNavigation`** - Date navigation with previous/next buttons
-- **`WeeklyStatsCard`** - Displays weekly nutrition statistics
-- **`DailyStatsCard`** - Displays daily nutrition breakdown
-- **`WeeklyMealGrid`** - Main weekly view with drag-and-drop functionality
-- **`DailyMealGrid`** - Simple 4-column grid for daily view
-- **`MealTypeRow`** - Individual rows for each meal type in weekly view
+## State / Data
 
-### Utilities
+- **`hooks/useMealPlanData.ts`** — fetches the visible week with `fetchMeals`, groups entries by day/slot, computes daily/weekly stats against targets, and exposes `refresh`, `updateEntry`, `deleteEntry`, `navigateDate`.
+- **`types.ts`** — `MealEntryView`, `WeeklyMeals` (`dayIndex -> slot -> MealEntryView[]`), stats shapes, plus legacy `Dish`/`DISH_UNITS` needed by the untouched `MealDrawer` until Phase 4 removes it.
+- **`index.ts`** — barrel exports (`MealDrawer` export removed; file left for Phase 4 deletion).
 
-- **`types.ts`** - Shared TypeScript interfaces and types
-- **`hooks/useMealPlanData.ts`** - Custom hook for state management and calculations
-- **`index.ts`** - Barrel export for clean imports
+## Notes
 
-## Usage
-
-```tsx
-import {
-  MealPlanHeader,
-  DateNavigation,
-  WeeklyStatsCard,
-  DailyStatsCard,
-  WeeklyMealGrid,
-  DailyMealGrid,
-  useMealPlanData,
-  type MealPlanItem,
-} from "@/components/dashboard/meal-plans";
-```
-
-## Benefits of This Structure
-
-1. **Maintainability** - Each component has a single responsibility
-2. **Reusability** - Components can be reused across different pages
-3. **Testability** - Smaller components are easier to unit test
-4. **Performance** - Better tree-shaking and code splitting opportunities
-5. **Readability** - Main page component reduced from 1000+ lines to ~100 lines
-
-## State Management
-
-The `useMealPlanData` hook centralizes:
-
-- Meal plan data and weekly meals state
-- Drag and drop state management
-- Date navigation logic
-- Weekly statistics calculations
-- Sample meal data
-
-## Type Safety
-
-All components use TypeScript with proper interfaces defined in `types.ts` for:
-
-- Meal plan items structure
-- Weekly meals organization
-- Statistics data
-- Drag and drop state
-- View modes and meal types
+- Drag/drop slot swapping and debounced whole-week saving were removed; every mutation is a `MealEntry` create/patch/delete with cache invalidation.
+- `MealComposerModal` (from `src/components/meals`) is mounted by `app/dashboard/meal-plans/page.tsx` instead of `MealDrawer`.

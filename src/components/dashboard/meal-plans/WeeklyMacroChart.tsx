@@ -30,7 +30,7 @@ const chartConfig = {
 
 const dayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-function computeDayMacros(dayMeals: WeeklyMeals[number]): {
+function computeDayMacros(dayMeals: WeeklyMeals[number] | undefined): {
   protein: number;
   carbs: number;
   fat: number;
@@ -39,32 +39,12 @@ function computeDayMacros(dayMeals: WeeklyMeals[number]): {
   let carbs = 0;
   let fat = 0;
 
-  Object.values(dayMeals).forEach((meal) => {
-    if (meal?.dishes) {
-      meal.dishes.forEach((dish) => {
-        const nut = dish.nutrition as
-          | {
-              nutrients?: Array<{ name: string; amount: number }>;
-            }
-          | undefined;
-        if (nut?.nutrients) {
-          const p = nut.nutrients.find(
-            (n) => n.name?.toLowerCase() === "protein",
-          )?.amount;
-          const c = nut.nutrients.find(
-            (n) =>
-              n.name?.toLowerCase() === "carbohydrates" ||
-              n.name?.toLowerCase() === "carbs",
-          )?.amount;
-          const f = nut.nutrients.find(
-            (n) => n.name?.toLowerCase() === "fat",
-          )?.amount;
-          protein += p ? Math.round(p * dish.quantity) : 0;
-          carbs += c ? Math.round(c * dish.quantity) : 0;
-          fat += f ? Math.round(f * dish.quantity) : 0;
-        }
-      });
-    }
+  Object.values(dayMeals ?? {}).forEach((entries) => {
+    entries?.forEach((entry) => {
+      protein += entry.macros.protein;
+      carbs += entry.macros.carbs;
+      fat += entry.macros.fat;
+    });
   });
 
   return { protein, carbs, fat };
@@ -74,14 +54,12 @@ export function WeeklyMacroChart({
   weeklyMeals,
   currentDayIndex,
 }: WeeklyMacroChartProps) {
-  const adjustedDayIndex = (currentDayIndex - 1 + 7) % 7;
-
   const data = dayLabels.map((label, i) => {
-    const macros = computeDayMacros(weeklyMeals[i] || {});
+    const macros = computeDayMacros(weeklyMeals[i]);
     return {
       day: label,
       ...macros,
-      isToday: i === adjustedDayIndex,
+      isToday: i === currentDayIndex,
     };
   });
 

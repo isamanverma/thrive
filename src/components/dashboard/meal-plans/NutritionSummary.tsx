@@ -113,8 +113,9 @@ function getStatusHeadline(stats: DailyStats): {
   text: string;
   variant: "good" | "warning" | "over";
 } {
-  const caloriePct = stats.totalCalories / stats.goal;
-  const proteinPct = stats.protein / MACRO_TARGETS.protein;
+  const targets = stats.targets;
+  const caloriePct = stats.totalCalories / targets.calories;
+  const proteinPct = stats.protein / targets.protein;
   const remaining = stats.caloriesLeft;
 
   if (remaining <= 0) {
@@ -138,13 +139,14 @@ function getInsight(stats: DailyStats): {
   action: string;
   type: "warn" | "good" | "info";
 } | null {
-  const proteinPct = stats.protein / MACRO_TARGETS.protein;
-  const carbsPct = stats.carbs / MACRO_TARGETS.carbs;
-  const fatPct = stats.fat / MACRO_TARGETS.fat;
-  const caloriePct = stats.totalCalories / stats.goal;
+  const targets = stats.targets;
+  const proteinPct = stats.protein / targets.protein;
+  const carbsPct = stats.carbs / targets.carbs;
+  const fatPct = stats.fat / targets.fat;
+  const caloriePct = stats.totalCalories / targets.calories;
 
   if (proteinPct < 0.4 && caloriePct > 0.3) {
-    const short = Math.round(MACRO_TARGETS.protein * (1 - proteinPct));
+    const short = Math.round(targets.protein * (1 - proteinPct));
     return {
       title: "Low protein",
       body: `You're ~${short}g short of target`,
@@ -183,7 +185,7 @@ function getInsight(stats: DailyStats): {
   if (fatPct > 0.9) {
     return {
       title: "Fat nearing limit",
-      body: `${Math.round(MACRO_TARGETS.fat * fatPct)}g of ${MACRO_TARGETS.fat}g used`,
+      body: `${Math.round(targets.fat * fatPct)}g of ${targets.fat}g used`,
       action: "Go lighter on oil/ghee next",
       type: "warn",
     };
@@ -206,7 +208,13 @@ export function NutritionSummary({
   weeklyMeals,
   currentDayIndex,
 }: NutritionSummaryProps) {
-  const caloriePct = Math.round((stats.totalCalories / stats.goal) * 100);
+  const targets = stats.targets ?? {
+    calories: stats.goal,
+    protein: MACRO_TARGETS.protein,
+    carbs: MACRO_TARGETS.carbs,
+    fat: MACRO_TARGETS.fat,
+  };
+  const caloriePct = Math.round((stats.totalCalories / targets.calories) * 100);
   const remaining = stats.caloriesLeft;
   const isOver = remaining <= 0;
 
@@ -218,19 +226,19 @@ export function NutritionSummary({
       subject: "Protein",
       value: Math.min(
         100,
-        Math.round((stats.protein / MACRO_TARGETS.protein) * 100),
+        Math.round((stats.protein / targets.protein) * 100),
       ),
     },
     {
       subject: "Carbs",
       value: Math.min(
         100,
-        Math.round((stats.carbs / MACRO_TARGETS.carbs) * 100),
+        Math.round((stats.carbs / targets.carbs) * 100),
       ),
     },
     {
       subject: "Fat",
-      value: Math.min(100, Math.round((stats.fat / MACRO_TARGETS.fat) * 100)),
+      value: Math.min(100, Math.round((stats.fat / targets.fat) * 100)),
     },
     {
       subject: "Cals",
@@ -322,25 +330,25 @@ export function NutritionSummary({
         <MacroBar
           label="Protein"
           value={stats.protein}
-          target={MACRO_TARGETS.protein}
+          target={targets.protein}
           color="bg-sky-500"
         />
         <MacroBar
           label="Carbs"
           value={stats.carbs}
-          target={MACRO_TARGETS.carbs}
+          target={targets.carbs}
           color="bg-orange-500"
         />
         <MacroBar
           label="Fat"
           value={stats.fat}
-          target={MACRO_TARGETS.fat}
+          target={targets.fat}
           color="bg-rose-500"
         />
         <MacroBar
           label="Calories"
           value={stats.totalCalories}
-          target={stats.goal}
+          target={targets.calories}
           color="bg-amber-500"
         />
       </div>

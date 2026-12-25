@@ -1,0 +1,165 @@
+import { addDays, todayDateKey } from "../src/lib/mealDate";
+
+const mockPrisma: Record<string, any> = {
+  user: { findUnique: jest.fn() },
+  mealEntry: { findMany: jest.fn() },
+  progress: { findMany: jest.fn() },
+};
+
+jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
+
+const mockRedis = { get: jest.fn(), set: jest.fn() };
+const mockGetUserCacheVersion = jest.fn(async () => 0);
+jest.mock("../src/lib/redis", () => ({
+  redis: mockRedis,
+  getUserCacheVersion: (...args: unknown[]) =>
+    mockGetUserCacheVersion(...(args as [])),
+  invalidateUserCache: jest.fn(async () => undefined),
+}));
+
+const mockAuth = jest.fn();
+jest.mock("@clerk/nextjs/server", () => ({ auth: () => mockAuth() }));
+
+const { GET: getOverview } = require("../src/app/api/dashboard/overview/route");
+
+const today = todayDateKey();
+const yesterday = addDays(today, -1);
+
+const profile = {
+  id: "user-1",
+  clerkId: "test-user",
+  email: "test@example.com",
+  name: "Test User",
+  age: 30,
+  weight: 80,
+  height: 180,
+  sex: "male",
+  activityLevel: "Moderately Active",
+  goals: "Lose Weight",
+};
+
+function entry(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "entry-1",
+    userId: "user-1",
+    date: today,
+    timestamp: new Date(`${today}T08:15:00.000Z`),
+    slot: "breakfast",
+    title: "Oats",
+    ingredients: [{ name: "oats", amount: 40, unit: "g" }],
+    macros: { calories: 300, protein: 12, carbs: 50, fat: 6 },
+    assumptions: [],
+    visualUrl: null,
+    visualMode: "none",
+    chatNote: null,
+    transcript: null,
+    completed: true,
+    sourceEntryId: null,
+    createdAt: new Date(`${today}T08:15:00.000Z`),
+    updatedAt: new Date(`${today}T08:15:00.000Z`),
+    ...overrides,
+  };
+}
+
+describe("GET /api/dashboard/overview", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(profile);
+    mockPrisma.mealEntry.findMany.mockResolvedValue([]);
+    mockPrisma.progress.findMany.mockResolvedValue([]);
+    mockRedis.get.mockResolvedValue(null);
+    mockRedis.set.mockResolvedValue("OK");
+    mockGetUserCacheVersion.mockResolvedValue(0);
+  });
+
+  it("returns 401 unauthenticated and 404 when user missing", async () => {
+    mockAuth.mockResolvedValueOnce({ userId: null });
+    const unauth = await getOverview(
+      new Request(`http://localhost/api/dashboard/overview?date=${today}`) as any,
+    );
+    expect(unauth.status).toBe(401);
+
+    mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+    const missing = await getOverview(
+      new Request(`http://localhost/api/dashboard/overview?date=${today}`) as any,
+    );
+    expect(missing.status).toBe(404);
+  });
+
+  it("rejects invalid date", async () => {
+    const res = await getOverview(
+      new Request("http://localhost/api/dashboard/overview?date=24-12-2026") as any,
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("aggregates today's MealEntry rows, weekly data, targets, and streak", async () => {
+    mockPrisma.mealEntry.findMany.mockResolvedValueOnce([
+      entry({ id: "yesterday", date: yesterday, title: "Yesterday meal" }),
+      entry({ id: "e1", title: "Oats", slot: "breakfast" }),
+      entry({
+        id: "e2",
+        title: "Chicken salad",
+        slot: "lunch",
+        timestamp: new Date(`${today}T13:00:00.000Z`),
+        macros: { calories: 500, protein: 40, carbs: 20, fat: 20 },
+        completed: false,
+      }),
+    ]);
+
+    const res = await getOverview(
+      new Request(`http://localhost/api/dashboard/overview?date=${today}`) as any,
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+
+    expect(json.todayMeals).toHaveLength(2);
+    expect(json.todayMeals[0]).toMatchObject({
+      id: "e1",
+      name: "Oats",
+      type: "Breakfast",
+      calories: 300,
+      completed: true,
+    });
+    expect(json.todayMeals[1]).toMatchObject({
+      id: "e2",
+      name: "Chicken salad",
+      type: "Lunch",
+      calories: 500,
+      completed: false,
+    });
+    expect(json.todayMeals[0]).not.toHaveProperty("spoonacularId");
+
+    expect(json.weeklyData).toHaveLength(7);
+    const todayRow = json.weeklyData.find(
+      (row: { date: string }) => row.date === today,
+    );
+    expect(todayRow).toMatchObject({ caloriesConsumed: 300, weight: null });
+
+    expect(json.stats.totalCaloriesToday).toBe(800);
+    expect(json.stats.caloriesConsumedToday).toBe(300);
+    expect(json.stats.mealCompletionRate).toBe(50);
+    expect(json.stats.targets.calories).toBeGreaterThan(0);
+    expect(json.stats.caloriesRemaining).toBe(
+      json.stats.targets.calories - 300,
+    );
+    expect(json.stats.streakDays).toBe(2);
+    expect(mockRedis.set).toHaveBeenCalled();
+  });
+
+  it("returns cached overview without querying MealEntry", async () => {
+    const cached = {
+      todayMeals: [],
+      weeklyData: [],
+      stats: { targets: { calories: 2000, protein: 150, carbs: 250, fat: 65 } },
+    };
+    mockRedis.get.mockResolvedValueOnce(cached);
+    const res = await getOverview(
+      new Request(`http://localhost/api/dashboard/overview?date=${today}`) as any,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(cached);
+    expect(mockPrisma.mealEntry.findMany).not.toHaveBeenCalled();
+  });
+});

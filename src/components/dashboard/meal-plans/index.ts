@@ -8,6 +8,5 @@ export { MealItem } from "./MealItem";
 export { WeeklyMacroChart } from "./WeeklyMacroChart";
 export { MealTypeRow } from "./MealTypeRow";
 export { MealSlotCard } from "./MealSlotCard";
-export { MealDrawer } from "./MealDrawer";
 export { useMealPlanData } from "./hooks/useMealPlanData";
 export * from "./types";

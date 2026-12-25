@@ -1,28 +1,27 @@
 "use client";
 
-import { Bookmark, Check, Repeat, Award } from "lucide-react";
+import { Check, Pencil, Trash2, Utensils } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
 
 export interface Meal {
   id: string;
   name: string;
   type: "Breakfast" | "Lunch" | "Dinner" | "Snack";
   image: string;
-  completed?: boolean;
-  spoonacularId?: number;
+  completed: boolean;
+  calories: number;
+  timestamp?: string;
 }
 
 interface MealCardProps {
   meal: Meal;
   onToggleComplete?: (id: string) => void;
-  onRepeat?: (id: string) => void;
-  onSave?: (id: string) => void;
+  onEdit?: (id: string) => void;
+  onDelete?: (id: string) => void;
 }
 
 const mealTypeAccents = {
@@ -58,54 +57,36 @@ const mealTypeAccents = {
 export function MealCard({
   meal,
   onToggleComplete,
-  onRepeat,
-  onSave,
+  onEdit,
+  onDelete,
 }: MealCardProps) {
-  const router = useRouter();
-  const [isHovered, setIsHovered] = useState(false);
   const accents = mealTypeAccents[meal.type];
-
-  const handleMealClick = () => {
-    if (meal.spoonacularId) {
-      router.push(`/recipe/${meal.spoonacularId}`);
-    }
-  };
-
-  const isClickable = !!meal.spoonacularId;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className={`group relative flex items-center gap-4 rounded-xl border transition-all duration-400 overflow-visible ${
+      className={`group relative flex items-center gap-4 rounded-xl border transition-all duration-300 overflow-visible ${
         meal.completed
           ? `${accents.bg} ${accents.border} opacity-85 py-3 px-4`
-          : `bg-card border-border hover:${accents.border} hover:${accents.bg} p-4`
-      } ${isClickable ? "cursor-pointer" : ""}`}
-      onClick={handleMealClick}
-      role={isClickable ? "button" : undefined}
-      tabIndex={isClickable ? 0 : undefined}
-      onKeyDown={(e) => {
-        if (isClickable && (e.key === "Enter" || e.key === " ")) {
-          e.preventDefault();
-          handleMealClick();
-        }
-      }}
+          : `bg-card border-border p-4`
+      }`}
     >
-      {/* Meal Image with completion overlay */}
-      <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 shadow-sm">
-        <Image
-          src={meal.image}
-          alt={meal.name}
-          fill
-          sizes="56px"
-          className={`object-cover transition-all duration-500 ${meal.completed ? "brightness-90 saturate-75" : ""}`}
-        />
+      {/* Meal thumbnail / placeholder */}
+      <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 shadow-sm bg-muted flex items-center justify-center">
+        {meal.image ? (
+          <Image
+            src={meal.image}
+            alt={meal.name}
+            fill
+            sizes="56px"
+            className={`object-cover transition-all duration-500 ${meal.completed ? "brightness-90 saturate-75" : ""}`}
+          />
+        ) : (
+          <Utensils className={`w-6 h-6 ${accents.accent}`} />
+        )}
 
-        {/* Completion badge overlay */}
         <AnimatePresence>
           {meal.completed && (
             <motion.div
@@ -128,84 +109,62 @@ export function MealCard({
         </AnimatePresence>
       </div>
 
-      {/* Content area */}
+      {/* Content */}
       <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <h4
-            className={`font-semibold truncate text-base transition-all duration-300 ${meal.completed ? "line-through opacity-60" : ""}`}
-          >
-            {meal.name}
-          </h4>
-        </div>
-
-        <Badge
-          variant="secondary"
-          className={`mt-1.5 border-0 ${accents.badge}`}
+        <h4
+          className={`font-semibold truncate text-base transition-all duration-300 ${
+            meal.completed ? "line-through opacity-60" : ""
+          }`}
         >
-          {meal.type}
-        </Badge>
+          {meal.name}
+        </h4>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+          <Badge variant="secondary" className={`border-0 ${accents.badge}`}>
+            {meal.type}
+          </Badge>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {meal.calories} kcal
+          </span>
+        </div>
       </div>
 
-      {/* Action buttons */}
-      <div
-        className="flex items-center gap-1 shrink-0"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <motion.div whileTap={{ scale: 0.9 }}>
-          <Button
-            variant="ghost"
-            size="icon"
-            className={`h-9 w-9 rounded-full transition-all duration-200 ${
-              meal.completed
-                ? "bg-emerald-500/12 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
-                : "hover:bg-muted"
-            }`}
-            onClick={() => onToggleComplete?.(meal.id)}
-            aria-label={
-              meal.completed ? "Mark meal incomplete" : "Mark meal complete"
-            }
-          >
-            <Check className="h-4.5 w-4.5" />
-          </Button>
-        </motion.div>
-
-        <motion.div
-          whileTap={{ scale: 0.9 }}
-          animate={{
-            opacity: isHovered || meal.completed ? 1 : 0.6,
-            x: isHovered || meal.completed ? 0 : 8,
-          }}
-          transition={{ duration: 0.2 }}
+      {/* Actions */}
+      <div className="flex items-center gap-1 shrink-0">
+        <Button
+          variant="ghost"
+          size="icon"
+          className={`h-9 w-9 rounded-full ${
+            meal.completed
+              ? "bg-emerald-500/12 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
+              : "hover:bg-muted"
+          }`}
+          onClick={() => onToggleComplete?.(meal.id)}
+          aria-label={
+            meal.completed ? "Mark meal incomplete" : "Mark meal complete"
+          }
         >
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-9 w-9 rounded-full hover:bg-muted"
-            onClick={() => onRepeat?.(meal.id)}
-            aria-label="Repeat meal"
-          >
-            <Repeat className="h-4.5 w-4.5" />
-          </Button>
-        </motion.div>
+          <Check className="h-4 w-4" />
+        </Button>
 
-        <motion.div
-          whileTap={{ scale: 0.9 }}
-          animate={{
-            opacity: isHovered || meal.completed ? 1 : 0.4,
-            x: isHovered || meal.completed ? 0 : 16,
-          }}
-          transition={{ duration: 0.2, delay: 0.05 }}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9 rounded-full hover:bg-muted"
+          onClick={() => onEdit?.(meal.id)}
+          aria-label="Edit meal"
         >
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-9 w-9 rounded-full hover:bg-muted"
-            onClick={() => onSave?.(meal.id)}
-            aria-label="Save meal"
-          >
-            <Bookmark className="h-4.5 w-4.5" />
-          </Button>
-        </motion.div>
+          <Pencil className="h-4 w-4" />
+        </Button>
+
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-9 w-9 rounded-full hover:bg-destructive/10 hover:text-destructive"
+          onClick={() => onDelete?.(meal.id)}
+          aria-label="Delete meal"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
       </div>
     </motion.div>
   );

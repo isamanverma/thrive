@@ -1,203 +1,192 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
+import {
+  addDays,
+  isDateKey,
+  parseDateKey,
+  todayDateKey,
+  weekRange,
+} from "@/lib/mealDate";
+import {
+  toMealEntryView,
+  type MealEntryView,
+} from "@/lib/mealEntry";
+import { computeTargets } from "@/lib/nutritionTargets";
 import { prisma } from "@/lib/prisma";
-import { redis, getUserCacheVersion } from "@/lib/redis";
+import { getUserCacheVersion, redis } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
 
-function parseDate(dateStr: string): Date {
-  const [year, month, day] = dateStr.split("-").map(Number);
-  return new Date(year, month - 1, day);
+const SLOT_LABELS: Record<string, "Breakfast" | "Lunch" | "Dinner" | "Snack"> =
+  {
+    breakfast: "Breakfast",
+    lunch: "Lunch",
+    dinner: "Dinner",
+    snack: "Snack",
+  };
+
+type TodayMeal = MealEntryView & {
+  name: string;
+  type: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  image: string;
+  calories: number;
+};
+
+function slotType(slot: string): TodayMeal["type"] {
+  return SLOT_LABELS[slot] ?? "Snack";
 }
 
-function resolveCalories(nutrition: unknown): number {
-  if (!nutrition || typeof nutrition !== "object") return 0;
-  const rn = nutrition as { [k: string]: unknown };
-  if (typeof rn.calories === "number") return rn.calories as number;
-  if (Array.isArray(rn.nutrients)) {
-    const found = (rn.nutrients as unknown[]).find((n) => {
-      if (!n || typeof n !== "object") return false;
-      const obj = n as { name?: unknown; amount?: unknown };
-      return (
-        typeof obj.name === "string" &&
-        (obj.name as string).toLowerCase().includes("calorie") &&
-        typeof obj.amount === "number"
-      );
-    });
-    if (found) return (found as { amount: number }).amount;
+function computeStreak(completedDates: Set<string>, endKey: string): number {
+  let cursor = endKey;
+  if (!completedDates.has(cursor)) {
+    cursor = addDays(cursor, -1);
   }
-  return 0;
+  let streak = 0;
+  while (completedDates.has(cursor)) {
+    streak++;
+    cursor = addDays(cursor, -1);
+  }
+  return streak;
 }
 
 export async function GET(request: NextRequest) {
   try {
     const { userId } = await auth();
-
     if (!userId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     const url = new URL(request.url);
     const dateParam = url.searchParams.get("date");
-    const targetDate = dateParam ? parseDate(dateParam) : new Date();
-    targetDate.setHours(0, 0, 0, 0);
+    if (dateParam !== null && !isDateKey(dateParam)) {
+      return NextResponse.json(
+        { error: "date must be YYYY-MM-DD" },
+        { status: 400 },
+      );
+    }
+    const targetDateKey = dateParam ?? todayDateKey();
 
     const user = await prisma.user.findUnique({
       where: { clerkId: userId },
     });
-
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const cacheVersion = await getUserCacheVersion(user.id);
-    const cacheKey = `dashboard:overview:${user.id}:${targetDate.toISOString().split("T")[0]}:v${cacheVersion}`;
-
+    const version = await getUserCacheVersion(user.id);
+    const cacheKey = `dashboard:overview:${user.id}:${targetDateKey}:v${version}`;
     if (redis) {
       try {
         const cached = await redis.get(cacheKey);
-        if (cached) {
-          return NextResponse.json(cached);
-        }
+        if (cached) return NextResponse.json(cached);
       } catch (err) {
-        console.error("Redis get error:", err);
+        console.error("Dashboard redis get error:", err);
       }
     }
 
-    const dayOfWeek = targetDate.getDay();
-    const dayIndex = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    const { from: weekFrom, to: weekTo } = weekRange(targetDateKey, 1, 7);
+    const todayKey = todayDateKey();
+    const queryFrom =
+      addDays(targetDateKey, -60) < addDays(todayKey, -60)
+        ? addDays(targetDateKey, -60)
+        : addDays(todayKey, -60);
+    const queryTo = weekTo > todayKey ? weekTo : todayKey;
 
-    const startOfWeek = new Date(targetDate);
-    const offset = (targetDate.getDay() - 1 + 7) % 7;
-    startOfWeek.setDate(targetDate.getDate() - offset);
-    startOfWeek.setHours(0, 0, 0, 0);
-
-    const endOfWeek = new Date(startOfWeek);
-    endOfWeek.setDate(startOfWeek.getDate() + 6);
-    endOfWeek.setHours(23, 59, 59, 999);
-
-    const mealPlan = await prisma.mealPlan.findFirst({
+    const rows = await prisma.mealEntry.findMany({
       where: {
         userId: user.id,
-        startDate: { lte: endOfWeek },
-        endDate: { gte: startOfWeek },
+        date: { gte: queryFrom, lte: queryTo },
       },
-      include: {
-        mealPlanItems: {
-          include: {
-            cachedRecipe: true,
-            dishes: { include: { recipe: true }, orderBy: { order: "asc" } },
-          },
+      orderBy: [{ date: "asc" }, { timestamp: "asc" }],
+    });
+    const entries = rows.map(toMealEntryView);
+
+    const weekEntries = entries.filter(
+      (entry) => entry.date >= weekFrom && entry.date <= weekTo,
+    );
+    const todayEntries = entries.filter(
+      (entry) => entry.date === targetDateKey,
+    );
+
+    const todayMeals: TodayMeal[] = todayEntries
+      .map((entry) => ({
+        ...entry,
+        name: entry.title,
+        type: slotType(entry.slot),
+        image: entry.visualUrl ?? "",
+        calories: entry.macros.calories,
+      }))
+      .sort((a, b) => {
+        const order = { Breakfast: 0, Lunch: 1, Dinner: 2, Snack: 3 };
+        return order[a.type] - order[b.type];
+      });
+
+    let weightByDate = new Map<string, number>();
+    try {
+      const start = parseDateKey(weekFrom);
+      const end = new Date(parseDateKey(weekTo).getTime() + 24 * 60 * 60 * 1000 - 1);
+      const progressRows = await prisma.progress.findMany({
+        where: {
+          userId: user.id,
+          date: { gte: start, lte: end },
         },
-      },
-    });
-
-    const todayMeals: Array<{
-      id: string;
-      name: string;
-      type: "Breakfast" | "Lunch" | "Dinner" | "Snack";
-      image: string;
-      completed: boolean;
-      spoonacularId?: number;
-      calories: number;
-    }> = [];
-
-    if (mealPlan) {
-      const todayItems = mealPlan.mealPlanItems.filter(
-        (item) => item.dayOfWeek - 1 === dayIndex,
+        orderBy: { date: "asc" },
+      });
+      weightByDate = new Map(
+        progressRows
+          .filter((row) => typeof row.weight === "number")
+          .map((row) => [
+            row.date.toISOString().slice(0, 10),
+            row.weight as number,
+          ]),
       );
-
-      for (const item of todayItems) {
-        const dishes = item.dishes.map((dish) => {
-          const calories = resolveCalories(dish.recipe.nutrition);
-          return {
-            name: dish.recipe.title,
-            calories: Math.round(calories * dish.quantity) || 0,
-            image: dish.recipe.imageUrl || dish.recipe.fallbackImageUrl || "",
-            sourceId: dish.recipe.sourceId,
-          };
-        });
-
-        if (dishes.length === 0 && item.cachedRecipe) {
-          const calories = resolveCalories(item.cachedRecipe.nutrition);
-          dishes.push({
-            name: item.cachedRecipe.title,
-            calories: Math.round(calories) || 0,
-            image:
-              item.cachedRecipe.imageUrl ||
-              item.cachedRecipe.fallbackImageUrl ||
-              "",
-            sourceId: item.cachedRecipe.sourceId,
-          });
-        }
-
-        if (dishes.length > 0) {
-          dishes.forEach((dish, index) => {
-            todayMeals.push({
-              id: `${item.id}-${index}`,
-              name: dish.name,
-              type: (item.mealType.charAt(0).toUpperCase() +
-                item.mealType.slice(1)) as
-                | "Breakfast"
-                | "Lunch"
-                | "Dinner"
-                | "Snack",
-              image: dish.image,
-              completed: false,
-              spoonacularId: dish.sourceId
-                ? parseInt(dish.sourceId)
-                : undefined,
-              calories: dish.calories,
-            });
-          });
-        }
-      }
+    } catch (progressError) {
+      console.error("Dashboard progress query error:", progressError);
     }
 
-    todayMeals.sort((a, b) => {
-      const order = { Breakfast: 0, Lunch: 1, Dinner: 2, Snack: 3 };
-      return order[a.type] - order[b.type];
-    });
-
-    const progressEntries = await prisma.progress.findMany({
-      where: {
-        userId: user.id,
-        date: { gte: startOfWeek, lte: endOfWeek },
-      },
-      orderBy: { date: "asc" },
-    });
-
-    const weeklyData = Array.from({ length: 7 }, (_, i) => {
-      const dayDate = new Date(startOfWeek);
-      dayDate.setDate(startOfWeek.getDate() + i);
-      const entry = progressEntries.find(
-        (p) => p.date.toDateString() === dayDate.toDateString(),
+    const weeklyData = Array.from({ length: 7 }, (_, index) => {
+      const dateKey = addDays(weekFrom, index);
+      const dayEntries = weekEntries.filter(
+        (entry) => entry.date === dateKey,
       );
+      const caloriesConsumed = dayEntries
+        .filter((entry) => entry.completed)
+        .reduce((sum, entry) => sum + entry.macros.calories, 0);
       return {
-        day: dayDate.toLocaleDateString("en-US", { weekday: "short" }),
-        date: dayDate.toISOString().split("T")[0],
-        caloriesConsumed: entry?.caloriesConsumed ?? null,
-        weight: entry?.weight ?? null,
+        day: parseDateKey(dateKey).toLocaleDateString("en-US", {
+          weekday: "short",
+          timeZone: "UTC",
+        }),
+        date: dateKey,
+        caloriesConsumed,
+        weight: weightByDate.get(dateKey) ?? null,
       };
     });
 
-    const totalSlots = mealPlan?.mealPlanItems.length ?? 0;
-    const completedSlots = progressEntries.filter(
-      (p) => p.caloriesConsumed !== null,
-    ).length;
-    const mealCompletionRate =
-      totalSlots > 0 ? Math.round((completedSlots / totalSlots) * 100) : 0;
+    const targets = computeTargets({
+      age: user.age,
+      weight: user.weight,
+      height: user.height,
+      sex: user.sex,
+      activityLevel: user.activityLevel,
+      goals: user.goals,
+    });
 
-    const todayProgress = progressEntries.find(
-      (p) => p.date.toDateString() === targetDate.toDateString(),
-    );
-
-    const totalCaloriesToday = todayMeals.reduce(
-      (sum, m) => sum + m.calories,
+    const completedToday = todayEntries.filter((entry) => entry.completed);
+    const totalCaloriesToday = todayEntries.reduce(
+      (sum, entry) => sum + entry.macros.calories,
       0,
     );
-    const caloriesConsumedToday = todayProgress?.caloriesConsumed ?? 0;
+    const caloriesConsumedToday = completedToday.reduce(
+      (sum, entry) => sum + entry.macros.calories,
+      0,
+    );
+    const completedDates = new Set(
+      entries
+        .filter((entry) => entry.completed)
+        .map((entry) => entry.date),
+    );
 
     const responseData = {
       user: {
@@ -209,14 +198,18 @@ export async function GET(request: NextRequest) {
       todayMeals,
       weeklyData,
       stats: {
-        mealCompletionRate,
+        mealCompletionRate:
+          todayEntries.length > 0
+            ? Math.round((completedToday.length / todayEntries.length) * 100)
+            : 0,
         totalCaloriesToday,
         caloriesConsumedToday,
         caloriesRemaining: Math.max(
           0,
-          totalCaloriesToday - caloriesConsumedToday,
+          targets.calories - caloriesConsumedToday,
         ),
-        streakDays: calculateStreak(progressEntries),
+        targets,
+        streakDays: computeStreak(completedDates, todayKey),
       },
     };
 
@@ -224,7 +217,7 @@ export async function GET(request: NextRequest) {
       try {
         await redis.set(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
       } catch (err) {
-        console.error("Redis set error:", err);
+        console.error("Dashboard redis set error:", err);
       }
     }
 
@@ -236,38 +229,4 @@ export async function GET(request: NextRequest) {
       { status: 500 },
     );
   }
-}
-
-function calculateStreak(entries: Array<{ date: Date }>): number {
-  if (entries.length === 0) return 0;
-
-  const sorted = [...entries].sort(
-    (a, b) => b.date.getTime() - a.date.getTime(),
-  );
-
-  let streak = 0;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  for (let i = 0; i < sorted.length; i++) {
-    const expectedDate = new Date(today);
-    expectedDate.setDate(today.getDate() - i);
-
-    const entryDate = new Date(sorted[i].date);
-    entryDate.setHours(0, 0, 0, 0);
-
-    if (entryDate.toDateString() === expectedDate.toDateString()) {
-      streak++;
-    } else if (
-      i === 0 &&
-      entryDate.toDateString() ===
-        new Date(today.getTime() - 86400000).toDateString()
-    ) {
-      continue;
-    } else {
-      break;
-    }
-  }
-
-  return streak;
 }
