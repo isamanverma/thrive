@@ -483,3 +483,40 @@ describe("parseMealMessage", () => {
     expect(mockCreate).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("buildMessages user context", () => {
+  it("includes goals, diet, activity, and targets without personal identifiers", () => {
+    const messages = buildMessages(
+      baseInput({
+        userContext: {
+          goals: "Build Muscle",
+          dietPreferences: "Vegetarian",
+          activityLevel: "Very Active",
+          targets: { calories: 2600, protein: 195, carbs: 260, fat: 87 },
+        },
+      }),
+    );
+    const context = messages[1].content;
+    expect(context).toContain("goals: Build Muscle");
+    expect(context).toContain("diet preferences: Vegetarian");
+    expect(context).toContain("activity level: Very Active");
+    expect(context).toContain(
+      "daily targets: 2600 kcal, protein 195g, carbs 260g, fat 87g",
+    );
+    expect(context).not.toContain("@");
+  });
+
+  it("omits the placeholder None diet and empty context", () => {
+    const messages = buildMessages(
+      baseInput({
+        userContext: {
+          goals: null,
+          dietPreferences: "None",
+          activityLevel: null,
+          targets: null,
+        },
+      }),
+    );
+    expect(messages[1].content).not.toContain("User context");
+  });
+});

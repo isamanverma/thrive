@@ -3,7 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@/generated/prisma";
-import { isDateKey, lastNDaysRange, todayDateKey } from "@/lib/mealDate";
+import {
+  isDateKey,
+  lastNDaysRange,
+  slotAnchorTimestampUtc,
+  todayDateKey,
+} from "@/lib/mealDate";
 import {
   buildDailyTotals,
   parseMealDraft,
@@ -11,7 +16,10 @@ import {
   ValidationError,
 } from "@/lib/mealEntry";
 import type { GetMealsResponse } from "@/lib/mealsClient";
-import { computeTargets } from "@/lib/nutritionTargets";
+import {
+  computeTargets,
+  resolveEffectiveWeight,
+} from "@/lib/nutritionTargets";
 import { prisma } from "@/lib/prisma";
 import {
   cacheGet,
@@ -65,18 +73,38 @@ export async function GET(request: NextRequest) {
     const cached = await cacheGet<GetMealsResponse>(cacheKey);
     if (cached) return NextResponse.json(cached);
 
-    const rows = await prisma.mealEntry.findMany({
-      where: {
-        userId: user.id,
-        date: { gte: from, lte: to },
-      },
-      orderBy: [{ date: "asc" }, { timestamp: "asc" }],
-    });
+    const [rows, latestWeightLog] = await Promise.all([
+      prisma.mealEntry.findMany({
+        where: {
+          userId: user.id,
+          date: { gte: from, lte: to },
+        },
+        orderBy: [{ date: "asc" }, { timestamp: "asc" }],
+      }),
+      prisma.progress
+        .findFirst({
+          where: { userId: user.id, weight: { not: null } },
+          orderBy: { date: "desc" },
+          select: { weight: true },
+        })
+        .catch(() => null as { weight: number | null } | null),
+    ]);
 
     const entries = rows.map(toMealEntryView);
+    const effectiveWeight = resolveEffectiveWeight(
+      user.weight,
+      latestWeightLog?.weight ?? null,
+    );
     const responseData: GetMealsResponse = {
       entries,
-      targets: computeTargets(user),
+      targets: computeTargets({
+        age: user.age,
+        weight: effectiveWeight,
+        height: user.height,
+        sex: user.sex,
+        activityLevel: user.activityLevel,
+        goals: user.goals,
+      }),
       dailyTotals: buildDailyTotals(entries),
     };
 
@@ -117,7 +145,11 @@ export async function POST(request: NextRequest) {
     const createData = {
       userId: user.id,
       date: draft.date,
-      timestamp: draft.timestamp ? new Date(draft.timestamp) : new Date(),
+      timestamp: draft.timestamp
+        ? new Date(draft.timestamp)
+        : draft.completed === false
+          ? slotAnchorTimestampUtc(draft.date, draft.slot)
+          : new Date(),
       slot: draft.slot,
       title: draft.title,
       ingredients: draft.ingredients as unknown as Prisma.InputJsonValue,
@@ -131,7 +163,7 @@ export async function POST(request: NextRequest) {
           }
         : {}),
       sourceEntryId: draft.sourceEntryId ?? null,
-      completed: true,
+      completed: draft.completed ?? true,
     } satisfies Prisma.MealEntryUncheckedCreateInput;
 
     const created = await prisma.mealEntry.create({ data: createData });

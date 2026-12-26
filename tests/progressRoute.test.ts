@@ -94,8 +94,9 @@ const planRow = (overrides: Record<string, unknown> = {}) => ({
       durationMinutes: 30,
       calories: 300,
       notes: null,
-      completed: true,
-      completedAt: new Date("2026-12-26T09:00:00.000Z"),
+      completions: [
+        { date: "2026-12-26", completedAt: new Date("2026-12-26T09:00:00.000Z") },
+      ],
       createdAt: new Date("2026-12-01T00:00:00.000Z"),
       updatedAt: new Date("2026-12-01T00:00:00.000Z"),
     },
@@ -112,8 +113,7 @@ const planRow = (overrides: Record<string, unknown> = {}) => ({
       durationMinutes: 10,
       calories: null,
       notes: null,
-      completed: false,
-      completedAt: null,
+      completions: [],
       createdAt: new Date("2026-12-01T00:00:00.000Z"),
       updatedAt: new Date("2026-12-01T00:00:00.000Z"),
     },
@@ -163,6 +163,7 @@ describe("/api/progress GET", () => {
       },
     ]);
     mockPrisma.exercisePlan.findFirst.mockResolvedValue(planRow());
+    mockPrisma.progress.findFirst.mockResolvedValue({ weight: 70.4 });
     mockRedis.get.mockResolvedValue(null);
     mockRedis.set.mockResolvedValue("OK");
     mockGetUserCacheVersion.mockResolvedValue(0);
@@ -251,9 +252,9 @@ describe("/api/progress GET", () => {
       planId: "plan-1",
       planName: "Full Body Strength",
       completed: 1,
-      total: 2,
-      remaining: 1,
-      progress: 50,
+      total: 16,
+      remaining: 15,
+      progress: 6,
       todayDayOfWeek: 5,
       todayCompleted: 1,
       todayTotal: 2,
@@ -283,9 +284,22 @@ describe("/api/progress GET", () => {
       include: {
         items: {
           orderBy: [{ dayOfWeek: "asc" }, { order: "asc" }],
+          include: {
+            completions: {
+              where: {
+                date: { gte: "2026-11-01", lte: "2026-12-26" },
+              },
+              select: { date: true, completedAt: true },
+            },
+          },
         },
       },
       orderBy: { createdAt: "asc" },
+    });
+    expect(mockPrisma.progress.findFirst).toHaveBeenCalledWith({
+      where: { userId: "user-1", weight: { not: null } },
+      orderBy: { date: "desc" },
+      select: { weight: true },
     });
     expect(mockGetUserCacheVersion).toHaveBeenCalledWith("user-1");
     expect(mockRedis.get).toHaveBeenCalledWith(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Check,
   CheckCheck,
@@ -21,9 +21,11 @@ import {
 } from "@/components/ui/sheet";
 import {
   DAY_LABELS,
+  scheduledDateForItemInWeek,
   type ExercisePlanItemView,
   type ExercisePlanView,
 } from "@/lib/exercisePlans";
+import { toLocalDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 
 export interface ExercisePlanDetailSheetProps {
@@ -32,7 +34,12 @@ export interface ExercisePlanDetailSheetProps {
   onOpenChange: (open: boolean) => void;
   busyPlanId: string | null;
   busyItemId: string | null;
-  onToggleItem: (planId: string, itemId: string, completed: boolean) => void;
+  onToggleItem: (
+    planId: string,
+    itemId: string,
+    completed: boolean,
+    dateKey: string,
+  ) => void;
   onSetActive: (planId: string) => void;
   onToggleCompleted: (planId: string, completed: boolean) => void;
   onEdit: (plan: ExercisePlanView) => void;
@@ -91,6 +98,8 @@ export function ExercisePlanDetailSheet({
         .sort((a, b) => a.order - b.order),
     })).filter((group) => group.items.length > 0);
   }, [plan]);
+
+  const [todayKey] = useState(() => toLocalDateKey(new Date()));
 
   const isOpen = open && Boolean(plan);
 
@@ -204,6 +213,13 @@ export function ExercisePlanDetailSheet({
                       const isItemBusy = busyItemId === item.id;
                       const isItemDisabled = isItemBusy || isPlanBusy;
                       const meta = getItemMeta(item);
+                      const itemDateKey = scheduledDateForItemInWeek(
+                        todayKey,
+                        item.dayOfWeek,
+                      );
+                      const itemCompleted =
+                        item.completedDates?.includes(itemDateKey) ??
+                        item.completed;
 
                       return (
                         <div
@@ -213,16 +229,21 @@ export function ExercisePlanDetailSheet({
                           <button
                             type="button"
                             onClick={() =>
-                              onToggleItem(plan.id, item.id, !item.completed)
+                              onToggleItem(
+                                plan.id,
+                                item.id,
+                                !itemCompleted,
+                                itemDateKey,
+                              )
                             }
                             disabled={isItemDisabled}
-                            aria-pressed={item.completed}
+                            aria-pressed={itemCompleted}
                             aria-label={`Mark ${item.name} ${
-                              item.completed ? "incomplete" : "complete"
+                              itemCompleted ? "incomplete" : "complete"
                             }`}
                             className={cn(
                               "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-popover disabled:cursor-wait disabled:opacity-60",
-                              item.completed
+                              itemCompleted
                                 ? "border-primary bg-primary text-primary-foreground"
                                 : "border-border hover:border-primary/60",
                             )}
@@ -232,7 +253,7 @@ export function ExercisePlanDetailSheet({
                                 className="size-3 animate-spin"
                                 aria-hidden="true"
                               />
-                            ) : item.completed ? (
+                            ) : itemCompleted ? (
                               <Check
                                 className="size-3"
                                 strokeWidth={3}
@@ -245,7 +266,7 @@ export function ExercisePlanDetailSheet({
                             <p
                               className={cn(
                                 "text-sm font-medium leading-snug",
-                                item.completed
+                                itemCompleted
                                   ? "text-muted-foreground line-through decoration-muted-foreground/50"
                                   : "text-foreground",
                               )}

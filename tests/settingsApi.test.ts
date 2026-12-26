@@ -325,8 +325,12 @@ describe("GET /api/user/export", () => {
             durationMinutes: 35,
             calories: 320,
             notes: "Easy pace",
-            completed: true,
-            completedAt: new Date("2026-12-26T09:00:00.000Z"),
+            completions: [
+              {
+                date: "2026-12-26",
+                completedAt: new Date("2026-12-26T09:00:00.000Z"),
+              },
+            ],
           },
         ],
       },
@@ -343,7 +347,9 @@ describe("GET /api/user/export", () => {
     expect(data.exercisePlans[0].items[0]).toMatchObject({
       dayOfWeek: 5,
       name: "Long Run",
-      completed: true,
+      completions: [
+        { date: "2026-12-26", completedAt: "2026-12-26T09:00:00.000Z" },
+      ],
     });
   });
 });

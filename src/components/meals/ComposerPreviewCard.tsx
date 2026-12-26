@@ -2,12 +2,14 @@
 
 import { CalendarDays, Flame, UtensilsCrossed } from "lucide-react";
 
+import { useMealVisual } from "@/hooks/useMealVisual";
 import { NumberTicker } from "@/components/magicui/number-ticker";
 import { MacroBreakdown } from "./MacroBreakdown";
 import type { ComposerDraft } from "./types";
 
 interface ComposerPreviewCardProps {
   draft: ComposerDraft;
+  entryId?: string | null;
 }
 
 function formatDateLine(draft: ComposerDraft): string {
@@ -28,19 +30,26 @@ function formatDateLine(draft: ComposerDraft): string {
   return `${datePart} · ${timePart}`;
 }
 
-export function ComposerPreviewCard({ draft }: ComposerPreviewCardProps) {
+export function ComposerPreviewCard({
+  draft,
+  entryId,
+}: ComposerPreviewCardProps) {
   const hasContent =
     draft.title.trim().length > 0 || draft.ingredients.length > 0;
   const title = draft.title.trim();
+  const visualUrl = useMealVisual({
+    entryId: entryId ?? null,
+    visualUrl: draft.visualUrl ?? null,
+  });
 
   return (
     <div className="overflow-hidden rounded-xl border border-border/60 bg-card">
-      {/* Visual slot (sketch/photo deferred to v2) */}
+      {/* Visual slot */}
       <div className="relative flex h-24 items-center justify-center bg-muted/30">
-        {draft.visualUrl ? (
+        {visualUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={draft.visualUrl}
+            src={visualUrl}
             alt={title || "Meal visual"}
             className="h-full w-full object-cover"
           />

@@ -216,6 +216,34 @@ describe("POST /api/meals/parse", () => {
     expect(parseArg.recentEntries).toHaveLength(1);
     expect(parseArg.recentEntries[0].title).toBe("Oat bowl");
     expect(parseArg.recentEntries[0]).not.toHaveProperty("userId");
+    expect(parseArg.userContext).toMatchObject({
+      goals: null,
+      dietPreferences: null,
+      activityLevel: null,
+      targets: { calories: 2000 },
+    });
+  });
+
+  it("passes diet, goals, activity, and computed targets to the parser", async () => {
+    mockPrisma.user.findUnique.mockResolvedValueOnce({
+      ...profile,
+      age: 30,
+      weight: 80,
+      height: 180,
+      sex: "Male",
+      activityLevel: "Moderately Active",
+      goals: "Lose Weight",
+      diet_preference: "Vegetarian",
+    });
+    const res = await parseMeal(makeRequest({ message: "2 eggs and toast" }) as any);
+    expect(res.status).toBe(200);
+    const parseArg = mockParseMealMessage.mock.calls[0][0];
+    expect(parseArg.userContext).toMatchObject({
+      goals: "Lose Weight",
+      dietPreferences: "Vegetarian",
+      activityLevel: "Moderately Active",
+    });
+    expect(parseArg.userContext.targets.calories).toBe(2345);
   });
 
   it("tolerates empty placeholder fields in currentDraft", async () => {

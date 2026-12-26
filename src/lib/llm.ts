@@ -6,6 +6,7 @@ import {
   type ChatTurn,
   type Ingredient,
   type MacroSnapshot,
+  type MacroTargets,
   type MealDraft,
   type MealEntryView,
   type Slot,
@@ -30,6 +31,13 @@ export interface ClarifyQuestion {
   options: ClarifyOption[];
 }
 
+export interface LlmUserContext {
+  goals?: string | null;
+  dietPreferences?: string | null;
+  activityLevel?: string | null;
+  targets?: MacroTargets | null;
+}
+
 export interface ParseLlmInput {
   message: string;
   date: string;
@@ -37,6 +45,7 @@ export interface ParseLlmInput {
   history: ChatTurn[];
   currentDraft?: Partial<MealDraft> | null;
   recentEntries: MealEntryView[];
+  userContext?: LlmUserContext | null;
 }
 
 export interface ParseLlmResult {
@@ -128,6 +137,7 @@ ${OUTPUT_SCHEMA}
 - readyToCommit MUST be false when clarifyingQuestions is non-empty, and true when clarifyingQuestions is empty.
 - If the user says "same as ..." or references a previous meal, copy the matching meal from Recent meals and apply the stated changes.
 - Apply the user's latest message on top of Current draft when one is provided.
+- Use User context (goals, diet preferences, activity level, daily targets) only to guide estimates and question options. Respect diet preferences strictly: never suggest or assume foods that conflict with them (for example meat/fish for vegetarian/vegan/pescatarian, gluten for gluten-free, high carbs for keto). Do not restate the context in the draft.
 - Keep assumptions for anything you had to estimate, with confidence "low" | "medium" | "high".
 - If asked for a final answer (after 2 clarifying turns), set clarifyingQuestions: [] and readyToCommit: true.
 - Do not include markdown, commentary, or code fences around the JSON.
@@ -140,6 +150,27 @@ export function buildMessages(input: ParseLlmInput): ChatMessage[] {
     `Recent meals (most recent first): ${JSON.stringify(compactRecentEntries(input.recentEntries))}`,
     `Current draft: ${JSON.stringify(input.currentDraft ?? null)}`,
   ];
+
+  if (input.userContext) {
+    const context = input.userContext;
+    const parts: string[] = [];
+    if (context.goals?.trim()) parts.push(`goals: ${context.goals.trim()}`);
+    if (context.dietPreferences?.trim() && context.dietPreferences.trim().toLowerCase() !== "none") {
+      parts.push(`diet preferences: ${context.dietPreferences.trim()}`);
+    }
+    if (context.activityLevel?.trim()) {
+      parts.push(`activity level: ${context.activityLevel.trim()}`);
+    }
+    if (context.targets) {
+      const t = context.targets;
+      parts.push(
+        `daily targets: ${t.calories} kcal, protein ${t.protein}g, carbs ${t.carbs}g, fat ${t.fat}g`,
+      );
+    }
+    if (parts.length > 0) {
+      contextParts.push(`User context (no name/email): ${parts.join("; ")}`);
+    }
+  }
 
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM_PROMPT },

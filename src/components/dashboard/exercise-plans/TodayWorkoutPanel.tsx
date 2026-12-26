@@ -17,6 +17,7 @@ import {
   type ExercisePlanItemView,
   type ExercisePlanView,
 } from "@/lib/exercisePlans";
+import { toLocalDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 
 export interface TodayWorkoutPanelProps {
@@ -24,7 +25,12 @@ export interface TodayWorkoutPanelProps {
   today: Date;
   busyItemId: string | null;
   busyPlanId: string | null;
-  onToggleItem: (planId: string, itemId: string, completed: boolean) => void;
+  onToggleItem: (
+    planId: string,
+    itemId: string,
+    completed: boolean,
+    dateKey: string,
+  ) => void;
   onSetActive: (planId: string) => void;
   onOpenPlan: (plan: ExercisePlanView) => void;
 }
@@ -71,10 +77,13 @@ export function TodayWorkoutPanel({
   });
 
   const selectedDate = weekDates[selectedDay];
+  const selectedDateKey = toLocalDateKey(selectedDate);
+  const isItemCompletedOnSelectedDate = (item: ExercisePlanItemView) =>
+    item.completedDates?.includes(selectedDateKey) ?? item.completed;
   const items = plan.items
     .filter((item) => normalizeDay(item.dayOfWeek) === selectedDay)
     .sort((a, b) => a.order - b.order);
-  const completedCount = items.filter((item) => item.completed).length;
+  const completedCount = items.filter(isItemCompletedOnSelectedDate).length;
   const dayHasExercises = (index: number) =>
     plan.items.some((item) => normalizeDay(item.dayOfWeek) === index);
   const progress = Math.max(0, Math.min(100, Math.round(plan.progress)));
@@ -208,17 +217,23 @@ export function TodayWorkoutPanel({
                 {items.map((item) => {
                   const busy = busyItemId === item.id;
                   const meta = getItemMeta(item);
+                  const completed = isItemCompletedOnSelectedDate(item);
                   return (
                     <li key={item.id}>
                       <button
                         type="button"
                         onClick={() =>
-                          onToggleItem(plan.id, item.id, !item.completed)
+                          onToggleItem(
+                            plan.id,
+                            item.id,
+                            !completed,
+                            selectedDateKey,
+                          )
                         }
                         disabled={busy}
-                        aria-pressed={item.completed}
+                        aria-pressed={completed}
                         aria-label={`Mark ${item.name} ${
-                          item.completed ? "incomplete" : "complete"
+                          completed ? "incomplete" : "complete"
                         }`}
                         className="group flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-muted/45 disabled:cursor-wait disabled:opacity-60 motion-reduce:transition-none"
                       >
@@ -226,14 +241,14 @@ export function TodayWorkoutPanel({
                           aria-hidden="true"
                           className={cn(
                             "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
-                            item.completed
+                            completed
                               ? "border-primary bg-primary text-primary-foreground"
                               : "border-border bg-card group-hover:border-primary/60",
                           )}
                         >
                           {busy ? (
                             <Loader2 className="size-3 animate-spin" />
-                          ) : item.completed ? (
+                          ) : completed ? (
                             <Check className="size-3" strokeWidth={3} />
                           ) : null}
                         </span>
@@ -242,7 +257,7 @@ export function TodayWorkoutPanel({
                           <span
                             className={cn(
                               "block truncate text-sm font-medium",
-                              item.completed
+                              completed
                                 ? "text-muted-foreground line-through decoration-muted-foreground/50"
                                 : "text-foreground",
                             )}

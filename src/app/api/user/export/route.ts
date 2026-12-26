@@ -2,7 +2,7 @@ import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { computeTargets } from "@/lib/nutritionTargets";
+import { computeTargets, resolveEffectiveWeight } from "@/lib/nutritionTargets";
 
 export async function GET() {
   const { userId: clerkId } = await auth();
@@ -30,12 +30,23 @@ export async function GET() {
         prisma.exercisePlan.findMany({
           where: { userId: user.id },
           include: {
-            items: { orderBy: [{ dayOfWeek: "asc" }, { order: "asc" }] },
+            items: {
+              orderBy: [{ dayOfWeek: "asc" }, { order: "asc" }],
+              include: {
+                completions: { orderBy: { date: "asc" } },
+              },
+            },
           },
           orderBy: { createdAt: "asc" },
         }),
       ]);
 
+    const latestWeightLog =
+      progress.find(
+        (row): row is typeof row & { weight: number } =>
+          typeof row.weight === "number" && Number.isFinite(row.weight),
+      )?.weight ?? null;
+    const effectiveWeight = resolveEffectiveWeight(user.weight, latestWeightLog);
     const dateKey = new Date().toISOString().slice(0, 10);
     const payload = {
       exportedAt: new Date().toISOString(),
@@ -51,7 +62,14 @@ export async function GET() {
         diet_preference: user.diet_preference,
         createdAt: user.createdAt,
       },
-      dailyTargets: computeTargets(user),
+      dailyTargets: computeTargets({
+        age: user.age,
+        weight: effectiveWeight,
+        height: user.height,
+        sex: user.sex,
+        activityLevel: user.activityLevel,
+        goals: user.goals,
+      }),
       preferences: preferences
         ? {
             weekStartDay: preferences.weekStartDay,
@@ -86,8 +104,10 @@ export async function GET() {
           durationMinutes: item.durationMinutes,
           calories: item.calories,
           notes: item.notes,
-          completed: item.completed,
-          completedAt: item.completedAt,
+          completions: (item.completions ?? []).map((completion) => ({
+            date: completion.date,
+            completedAt: completion.completedAt,
+          })),
         })),
       })),
       mealEntries: mealEntries.map((entry) => ({
@@ -104,6 +124,7 @@ export async function GET() {
         transcript: entry.transcript,
         completed: entry.completed,
         sourceEntryId: entry.sourceEntryId,
+        reviewedAt: entry.reviewedAt,
       })),
     };
 

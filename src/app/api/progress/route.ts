@@ -4,7 +4,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@/generated/prisma";
 import { addDays, isDateKey, parseDateKey, todayDateKey } from "@/lib/mealDate";
-import { computeTargets } from "@/lib/nutritionTargets";
+import {
+  computeTargets,
+  resolveEffectiveWeight,
+} from "@/lib/nutritionTargets";
 import {
   buildProgressOverview,
   CONSISTENCY_DAYS,
@@ -73,29 +76,54 @@ export async function GET(request: NextRequest) {
     const fromDate = parseDateKey(fromKey);
     const toExclusive = parseDateKey(addDays(todayKey, 1));
     const consistencyFrom = addDays(todayKey, -(CONSISTENCY_DAYS - 1));
+    const completionsFrom =
+      fromKey < consistencyFrom ? fromKey : consistencyFrom;
 
-    const [progressRows, mealEntries, activePlan] = await Promise.all([
-      prisma.progress.findMany({
-        where: {
-          userId: user.id,
-          date: { gte: fromDate, lt: toExclusive },
-        },
-        orderBy: { date: "asc" },
-      }),
-      prisma.mealEntry.findMany({
-        where: {
-          userId: user.id,
-          date: { gte: consistencyFrom, lte: todayKey },
-        },
-        select: { date: true, completed: true, macros: true },
-        orderBy: [{ date: "asc" }, { timestamp: "asc" }],
-      }),
-      prisma.exercisePlan.findFirst({
-        where: { userId: user.id, isActive: true },
-        include: { items: { orderBy: EXERCISE_ITEMS_ORDER_BY } },
-        orderBy: { createdAt: "asc" },
-      }),
-    ]);
+    const [progressRows, mealEntries, activePlan, latestWeightLog] =
+      await Promise.all([
+        prisma.progress.findMany({
+          where: {
+            userId: user.id,
+            date: { gte: fromDate, lt: toExclusive },
+          },
+          orderBy: { date: "asc" },
+        }),
+        prisma.mealEntry.findMany({
+          where: {
+            userId: user.id,
+            date: { gte: consistencyFrom, lte: todayKey },
+          },
+          select: { date: true, completed: true, macros: true },
+          orderBy: [{ date: "asc" }, { timestamp: "asc" }],
+        }),
+        prisma.exercisePlan.findFirst({
+          where: { userId: user.id, isActive: true },
+          include: {
+            items: {
+              orderBy: EXERCISE_ITEMS_ORDER_BY,
+              include: {
+                completions: {
+                  where: {
+                    date: { gte: completionsFrom, lte: todayKey },
+                  },
+                  select: { date: true, completedAt: true },
+                },
+              },
+            },
+          },
+          orderBy: { createdAt: "asc" },
+        }),
+        prisma.progress.findFirst({
+          where: { userId: user.id, weight: { not: null } },
+          orderBy: { date: "desc" },
+          select: { weight: true },
+        }),
+      ]);
+
+    const effectiveWeight = resolveEffectiveWeight(
+      user.weight,
+      latestWeightLog?.weight ?? null,
+    );
 
     const responseData = buildProgressOverview({
       todayKey,
@@ -103,7 +131,14 @@ export async function GET(request: NextRequest) {
       progressRows,
       mealEntries,
       activePlan,
-      targets: computeTargets(user),
+      targets: computeTargets({
+        age: user.age,
+        weight: effectiveWeight,
+        height: user.height,
+        sex: user.sex,
+        activityLevel: user.activityLevel,
+        goals: user.goals,
+      }),
       profileWeight: user.weight,
       goalLabel: user.goals,
     });

@@ -18,6 +18,7 @@ import { DashboardDateNav } from "@/components/dashboard/DashboardDateNav";
 import { MealCard } from "@/components/dashboard/MealCard";
 import { ExerciseCard } from "@/components/dashboard/ExerciseCard";
 import { DailyProgressPanel } from "@/components/dashboard/DailyProgressPanel";
+import { WeeklyCalorieStrip } from "@/components/dashboard/WeeklyCalorieStrip";
 import { MealComposerModal } from "@/components/meals";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -255,6 +256,24 @@ export default function DashboardPage() {
 
   return renderShell(
     <>
+      {data?.user.profileComplete === false && (
+        <div
+          role="status"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] px-4 py-3 text-xs"
+        >
+          <p className="min-w-0 text-foreground">
+            <span className="font-semibold">Finish your profile</span> — add
+            age, weight, height and sex so daily targets match you.
+          </p>
+          <Link
+            href="/dashboard/settings"
+            className="shrink-0 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40"
+          >
+            Update in Settings
+          </Link>
+        </div>
+      )}
+
       {error && (
         <p
           role="alert"
@@ -410,6 +429,16 @@ export default function DashboardPage() {
                 exerciseDuration={exerciseDuration}
                 exerciseCompleted={exerciseCompleted}
                 exerciseTotal={exerciseTotal}
+              />
+            )}
+          </div>
+
+          <div className="order-2 min-w-0">
+            {data && (
+              <WeeklyCalorieStrip
+                days={data.weeklyData}
+                targetCalories={data.stats.targets.calories}
+                selectedDateKey={toLocalDateKey(selectedDate)}
               />
             )}
           </div>

@@ -271,5 +271,26 @@ describe("mealEntry validation hardening", () => {
         "sourceEntryId must be 100 characters or fewer",
       );
     });
+
+    it("accepts planned completed flags and receipt reviewedAt", () => {
+      expect(parseMealDraft(draftWith({ completed: false })).completed).toBe(
+        false,
+      );
+      expect(
+        parseMealPatch({ reviewedAt: "2026-12-26T10:00:00.000Z" }).reviewedAt,
+      ).toEqual(new Date("2026-12-26T10:00:00.000Z"));
+      expect(parseMealPatch({ reviewedAt: null }).reviewedAt).toBeNull();
+    });
+
+    it("rejects non-boolean completed and invalid reviewedAt", () => {
+      expectValidationError(
+        () => parseMealDraft(draftWith({ completed: "false" })),
+        "completed must be a boolean",
+      );
+      expectValidationError(
+        () => parseMealPatch({ reviewedAt: "yesterday" }),
+        "timestamp must be a valid ISO date string",
+      );
+    });
   });
 });

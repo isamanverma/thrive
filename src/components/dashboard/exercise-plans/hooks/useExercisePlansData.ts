@@ -72,7 +72,7 @@ function upsertPlan(
   return sortPlans(next);
 }
 
-export function useExercisePlansData() {
+export function useExercisePlansData(referenceDateKey?: string) {
   const [plans, setPlans] = useState<ExercisePlanView[]>([]);
   const [activeFilter, setActiveFilterState] =
     useState<ExercisePlanFilter>("active");
@@ -101,9 +101,10 @@ export function useExercisePlansData() {
     }
 
     try {
-      const data = await fetchExercisePlans(
-        preserveUI ? { force: true } : undefined,
-      );
+      const data = await fetchExercisePlans({
+        ...(preserveUI ? { force: true } : {}),
+        ...(referenceDateKey ? { date: referenceDateKey } : {}),
+      });
       if (requestId !== requestIdRef.current || !mountedRef.current) return;
 
       if (!data) {
@@ -125,7 +126,7 @@ export function useExercisePlansData() {
         setIsRefreshing(false);
       }
     }
-  }, []);
+  }, [referenceDateKey]);
 
   useEffect(() => {
     void loadPlans();
@@ -208,7 +209,11 @@ export function useExercisePlansData() {
     ): Promise<ExercisePlanView | null> => {
       if (mountedRef.current) setBusyPlanId(id);
       try {
-        const updated = await updateExercisePlan(id, patch);
+        const updated = await updateExercisePlan(
+          id,
+          patch,
+          referenceDateKey ? { date: referenceDateKey } : undefined,
+        );
         if (mountedRef.current) {
           setPlans((prev) => upsertPlan(prev, updated));
           setError(null);
@@ -226,7 +231,7 @@ export function useExercisePlansData() {
         }
       }
     },
-    [],
+    [referenceDateKey],
   );
 
   const deletePlan = useCallback(
@@ -260,6 +265,7 @@ export function useExercisePlansData() {
       planId: string,
       itemId: string,
       completed: boolean,
+      date?: string,
     ): Promise<boolean> => {
       if (mountedRef.current) setBusyItemId(itemId);
       try {
@@ -267,6 +273,7 @@ export function useExercisePlansData() {
           planId,
           itemId,
           completed,
+          date ?? referenceDateKey,
         );
         if (mountedRef.current) {
           setPlans((prev) => upsertPlan(prev, updated));
@@ -285,14 +292,18 @@ export function useExercisePlansData() {
         }
       }
     },
-    [],
+    [referenceDateKey],
   );
 
   const setActivePlan = useCallback(
     async (id: string): Promise<boolean> => {
       if (mountedRef.current) setBusyPlanId(id);
       try {
-        const updated = await updateExercisePlan(id, { isActive: true });
+        const updated = await updateExercisePlan(
+          id,
+          { isActive: true },
+          referenceDateKey ? { date: referenceDateKey } : undefined,
+        );
         if (mountedRef.current) {
           setPlans((prev) => upsertPlan(prev, updated));
           setError(null);
@@ -311,14 +322,18 @@ export function useExercisePlansData() {
         }
       }
     },
-    [loadPlans],
+    [loadPlans, referenceDateKey],
   );
 
   const markCompleted = useCallback(
     async (id: string, completed: boolean): Promise<boolean> => {
       if (mountedRef.current) setBusyPlanId(id);
       try {
-        const updated = await updateExercisePlan(id, { completed });
+        const updated = await updateExercisePlan(
+          id,
+          { completed },
+          referenceDateKey ? { date: referenceDateKey } : undefined,
+        );
         if (mountedRef.current) {
           setPlans((prev) => upsertPlan(prev, updated));
           setError(null);
@@ -347,7 +362,7 @@ export function useExercisePlansData() {
         }
       }
     },
-    [],
+    [referenceDateKey],
   );
 
   const setActiveFilter = useCallback((filter: ExercisePlanFilter) => {

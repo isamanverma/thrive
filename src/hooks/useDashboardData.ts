@@ -27,6 +27,7 @@ export interface DashboardStats {
   mealCompletionRate: number;
   totalCaloriesToday: number;
   caloriesConsumedToday: number;
+  plannedCaloriesToday: number;
   caloriesRemaining: number;
   targets: MacroTargets;
   streakDays: number;
@@ -45,6 +46,10 @@ export interface DashboardData {
     weight: number | null;
     goals: string | null;
     activityLevel: string | null;
+    age: number | null;
+    height: number | null;
+    sex: string | null;
+    profileComplete: boolean;
   };
   todayMeals: DashboardMeal[];
   exercise: DashboardExercise;
@@ -212,7 +217,10 @@ export function useDashboardData(date: Date) {
       });
 
       try {
-        await updateExercisePlanItem(planId, itemId, { completed });
+        await updateExercisePlanItem(planId, itemId, {
+          completed,
+          date: dateKey,
+        });
         await fetchDashboard(false, { force: true });
       } catch (err) {
         logger.warn("dashboard", "Failed to toggle exercise item", err);
@@ -238,7 +246,7 @@ export function useDashboardData(date: Date) {
         setExerciseBusy(itemId, false);
       }
     },
-    [fetchDashboard, setExerciseBusy],
+    [fetchDashboard, setExerciseBusy, dateKey],
   );
 
   return {

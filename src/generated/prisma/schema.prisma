@@ -10,23 +10,24 @@ datasource db {
 }
 
 model User {
-  id              String          @id @default(uuid())
-  clerkId         String          @unique
-  email           String          @unique
-  name            String?
-  age             Int?
-  weight          Float?
-  goals           String?
-  sex             String?
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  activityLevel   String?
-  height          Float?
-  diet_preference String?
-  progress        Progress[]
-  mealEntries     MealEntry[]
-  exercisePlans   ExercisePlan[]
-  preferences     UserPreference?
+  id                  String               @id @default(uuid())
+  clerkId             String               @unique
+  email               String               @unique
+  name                String?
+  age                 Int?
+  weight              Float?
+  goals               String?
+  sex                 String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  activityLevel       String?
+  height              Float?
+  diet_preference     String?
+  progress            Progress[]
+  mealEntries         MealEntry[]
+  exercisePlans       ExercisePlan[]
+  exerciseCompletions ExerciseCompletion[]
+  preferences         UserPreference?
 }
 
 model ExercisePlan {
@@ -52,48 +53,64 @@ model ExercisePlan {
 }
 
 model ExercisePlanItem {
-  id              String       @id @default(uuid())
+  id              String               @id @default(uuid())
   planId          String
   dayOfWeek       Int
-  order           Int          @default(0)
+  order           Int                  @default(0)
   name            String
-  category        String       @default("strength")
+  category        String               @default("strength")
   muscleGroup     String?
   sets            Int?
   reps            Int?
   durationMinutes Int?
   calories        Int?
   notes           String?
-  completed       Boolean      @default(false)
+  completed       Boolean              @default(false)
   completedAt     DateTime?
-  createdAt       DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  plan            ExercisePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  plan            ExercisePlan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  completions     ExerciseCompletion[]
 
   @@index([planId])
   @@index([planId, dayOfWeek, order])
   @@map("exercise_plan_items")
 }
 
+model ExerciseCompletion {
+  id          String           @id @default(uuid())
+  userId      String
+  planItemId  String
+  date        String
+  completedAt DateTime         @default(now())
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planItem    ExercisePlanItem @relation(fields: [planItemId], references: [id], onDelete: Cascade)
+
+  @@unique([planItemId, date])
+  @@index([userId, date])
+  @@map("exercise_completions")
+}
+
 model MealEntry {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   userId        String
   date          String
-  timestamp     DateTime @default(now())
+  timestamp     DateTime  @default(now())
   slot          String
   title         String
   ingredients   Json
   macros        Json
   assumptions   Json?
   visualUrl     String?
-  visualMode    String   @default("none")
+  visualMode    String    @default("none")
   chatNote      String?
   transcript    Json?
-  completed     Boolean  @default(true)
+  reviewedAt    DateTime?
+  completed     Boolean   @default(true)
   sourceEntryId String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, date])
   @@index([userId, timestamp])

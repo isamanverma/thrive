@@ -16,6 +16,8 @@ export interface TargetProfile {
   goals?: string | null;
 }
 
+export type NormalizedSex = "male" | "female" | "other" | null;
+
 const ACTIVITY_FACTORS: Record<string, number> = {
   sedentary: 1.2,
   "lightly active": 1.375,
@@ -24,18 +26,54 @@ const ACTIVITY_FACTORS: Record<string, number> = {
   athlete: 1.9,
 };
 
+function isPositiveNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
 function getActivityFactor(activityLevel?: string | null): number {
   if (!activityLevel) return 1.2;
   const key = activityLevel.trim().toLowerCase();
   return ACTIVITY_FACTORS[key] ?? 1.2;
 }
 
+export function normalizeSex(sex?: string | null): NormalizedSex {
+  if (!sex) return null;
+  const value = sex.trim().toLowerCase();
+  if (value === "male" || value === "m") return "male";
+  if (value === "female" || value === "f") return "female";
+  if (value === "other" || value === "non-binary" || value === "nonbinary") {
+    return "other";
+  }
+  return null;
+}
+
 function getSexConstant(sex?: string | null): number {
-  const value = sex?.trim().toLowerCase() ?? "";
-  if (value.startsWith("m")) return 5;
-  if (value.startsWith("f")) return -161;
-  // Average of the male (+5) and female (-161) constants when unspecified.
+  const normalized = normalizeSex(sex);
+  if (normalized === "male") return 5;
+  if (normalized === "female") return -161;
+  // "Other"/unspecified uses the average of the male and female constants so
+  // targets stay usable until the user picks a sex in Settings.
   return -78;
+}
+
+/** True when age, weight, height and sex are all present and valid. */
+export function isProfileComplete(profile: TargetProfile): boolean {
+  return (
+    isPositiveNumber(profile.age) &&
+    isPositiveNumber(profile.weight) &&
+    isPositiveNumber(profile.height) &&
+    normalizeSex(profile.sex) !== null
+  );
+}
+
+/** Latest logged weight wins; profile weight is the fallback. */
+export function resolveEffectiveWeight(
+  profileWeight?: number | null,
+  latestWeightLog?: number | null,
+): number | null {
+  if (isPositiveNumber(latestWeightLog)) return latestWeightLog;
+  if (isPositiveNumber(profileWeight)) return profileWeight;
+  return null;
 }
 
 /**

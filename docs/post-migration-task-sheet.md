@@ -48,38 +48,40 @@
 
 ## Phase 2 — Data correctness
 
+> **Status:** code done + verified (tsc/lint/325 tests/build). Additive SQL in `prisma/sql/2026-12-27-*.sql` still needs live DB backup + application before deploy.
+
 ### 2A Profile & targets
-- [ ] **2.1** Add sex step to onboarding (skippable) before goals; submit `sex`.
-- [ ] **2.2** Dashboard setup banner when `age/weight/height/sex` missing → link Settings. Show on `/dashboard`.
-- [ ] **2.3** `lib/nutritionTargets.ts`: handle `Male/Female/Other|null` explicitly; expose `isProfileComplete(profile)` + `resolveEffectiveWeight(profile, latestWeightLog)`; unit-test.
-- [ ] **2.4** Use effective weight (latest `Progress.weight`, fallback `User.weight`) in `/api/dashboard/overview`, `/api/progress`, Settings preview hint.
-- [ ] **2.5** Pass user context to LLM: diet preferences, goals, targets, activity to `/api/meals/parse` → `lib/llm.ts` system prompt (respect diet when estimating/asking; no PII). Add `diet_preference` awareness to targets notes if relevant.
-- [ ] **2.6** Settings ↔ Progress sync: saving weight in Settings does not create a log; show "starting weight" label. Logging weight in Progress is used for targets automatically.
+- [x] **2.1** Add sex step to onboarding (skippable) before goals; submit `sex`.
+- [x] **2.2** Dashboard setup banner when `age/weight/height/sex` missing → link Settings. Show on `/dashboard`.
+- [x] **2.3** `lib/nutritionTargets.ts`: handle `Male/Female/Other|null` explicitly; expose `isProfileComplete(profile)` + `resolveEffectiveWeight(profile, latestWeightLog)`; unit-test.
+- [x] **2.4** Use effective weight (latest `Progress.weight`, fallback `User.weight`) in `/api/dashboard/overview`, `/api/progress`, Settings preview hint.
+- [x] **2.5** Pass user context to LLM: diet preferences, goals, targets, activity to `/api/meals/parse` → `lib/llm.ts` system prompt (respect diet when estimating/asking; no PII). Add `diet_preference` awareness to targets notes if relevant.
+- [x] **2.6** Settings ↔ Progress sync: saving weight in Settings does not create a log; show "starting weight" label. Logging weight in Progress is used for targets automatically.
 
 ### 2B Exercise occurrences (additive schema)
-- [ ] **2.7** Add `ExerciseCompletion` model (`id`, `userId`, `planItemId`, `date` YYYY-MM-DD, `completedAt`, `@@unique([planItemId, date])`, `@@index([userId, date])`, cascades). Additive SQL under `prisma/sql/`; `npx prisma generate`.
-- [ ] **2.8** Backfill: one completion row per existing `ExercisePlanItem.completed=true` (date from `completedAt` else today); stop reading/writing legacy `ExercisePlanItem.completed/completedAt` in app code (keep columns).
-- [ ] **2.9** API: `GET /api/exercise-plans?date=` + `GET /api/exercise-plans/[id]?date=` returns `completed` for that date + weekly `progress`; `PATCH .../items/[itemId]` accepts `{ completed, date }` and upserts/deletes completion row in transaction; keep `plan.completed` archive behavior.
-- [ ] **2.10** UI: Dashboard passes selected `date`; Today's Workout Panel passes selected day date; plan list/detail show current-week progress; toggles update by date (next week starts fresh).
-- [ ] **2.11** Progress: adherence counts completions in range; active-day dots include exercise completion dates; milestones still work.
+- [x] **2.7** Add `ExerciseCompletion` model (`id`, `userId`, `planItemId`, `date` YYYY-MM-DD, `completedAt`, `@@unique([planItemId, date])`, `@@index([userId, date])`, cascades). Additive SQL under `prisma/sql/`; `npx prisma generate`.
+- [x] **2.8** Backfill: one completion row per existing `ExercisePlanItem.completed=true` (date from `completedAt` else today); stop reading/writing legacy `ExercisePlanItem.completed/completedAt` in app code (keep columns).
+- [x] **2.9** API: `GET /api/exercise-plans?date=` + `GET /api/exercise-plans/[id]?date=` returns `completed` for that date + weekly `progress`; `PATCH .../items/[itemId]` accepts `{ completed, date }` and upserts/deletes completion row in transaction; keep `plan.completed` archive behavior.
+- [x] **2.10** UI: Dashboard passes selected `date`; Today's Workout Panel passes selected day date; plan list/detail show current-week progress; toggles update by date (next week starts fresh).
+- [x] **2.11** Progress: adherence counts completions in range; active-day dots include exercise completion dates; milestones still work.
 
 ### 2C Streaks, dashboard data, visuals
-- [ ] **2.12** Create `lib/streak.ts` (`computeMealStreak(completedDates, todayKey)`); use in dashboard overview + progress; remove duplicate streak code.
-- [ ] **2.13** Dashboard: render compact 7-day kcal strip from `weeklyData` (remove field only if UI rejected). No dead payload.
-- [ ] **2.14** Shared meal visual hook (`useMealVisual(entryId, visualUrl)` → `/api/meals/[id]/visual`, cached): use in Dashboard `MealCard` + Meal Plans `MealCardArt`; composer preview shows resolved visual after save.
-- [ ] **2.15** Remove disabled photo button + "coming soon" copy from composer header.
+- [x] **2.12** Create `lib/streak.ts` (`computeMealStreak(completedDates, todayKey)`); use in dashboard overview + progress; remove duplicate streak code.
+- [x] **2.13** Dashboard: render compact 7-day kcal strip from `weeklyData` (remove field only if UI rejected). No dead payload.
+- [x] **2.14** Shared meal visual hook (`useMealVisual(entryId, visualUrl)` → `/api/meals/[id]/visual`, cached): use in Dashboard `MealCard` + Meal Plans `MealCardArt`; composer preview shows resolved visual after save.
+- [x] **2.15** Remove disabled photo button + "coming soon" copy from composer header.
 
 ### 2D Calorie Receipt (data + API)
-- [ ] **2.16** Add additive `MealEntry.reviewedAt DateTime?` (SQL + generate); expose `reviewedAt` in `toMealEntryView`/`mealsClient` types; PATCH accepts `reviewedAt: ISO | null`; export includes it.
-- [ ] **2.17** `lib/mealReceipt.ts`: pure helpers — edit ingredient amount/kcal, edit assumption (`label/value/confidence`), `recalcReceipt(ingredients, macros)` (sum ingredient kcal; scale P/C/F proportionally if per-ingredient macros absent, flag `scaled`). Unit-test.
-- [ ] **2.18** Confirm flow: `PATCH /api/meals/[id]` with `{ ingredients, macros, assumptions, reviewedAt }` validates, owner-scopes, invalidates cache; tests.
-- [ ] **2.19** Receipt parts snapshot in composer edit mode stay local until Save (`create`/`update` unchanged shape + `reviewedAt`).
+- [x] **2.16** Add additive `MealEntry.reviewedAt DateTime?` (SQL + generate); expose `reviewedAt` in `toMealEntryView`/`mealsClient` types; PATCH accepts `reviewedAt: ISO | null`; export includes it.
+- [x] **2.17** `lib/mealReceipt.ts`: pure helpers — edit ingredient amount/kcal, edit assumption (`label/value/confidence`), `recalcReceipt(ingredients, macros)` (sum ingredient kcal; scale P/C/F proportionally if per-ingredient macros absent, flag `scaled`). Unit-test.
+- [x] **2.18** Confirm flow: `PATCH /api/meals/[id]` with `{ ingredients, macros, assumptions, reviewedAt }` validates, owner-scopes, invalidates cache; tests.
+- [x] **2.19** Receipt parts snapshot in composer edit mode stay local until Save (`create`/`update` unchanged shape + `reviewedAt`).
 
 ### 2E Planned vs eaten (data semantics)
-- [ ] **2.20** Audit every aggregation to count eaten only (`completed=true`): `/api/dashboard/overview` (`caloriesConsumedToday`, weekly strip, streak), `lib/progress.ts` nutrition/consistency, meal-plans stats/charts/hooks; add `plannedCaloriesToday` (or per-day planned kcal) to dashboard response. Tests for eaten vs planned.
-- [ ] **2.21** `parseMealDraft` accepts optional `completed` (default `true`); POST `/api/meals` honors it; composer planned timestamp = local slot anchor on target date (breakfast 08:00, lunch 12:30, snack 16:00, dinner 19:30); marking eaten today sets `timestamp=now`, past/future keeps anchor. Use `mealDate` helpers; tests.
-- [ ] **2.22** Duplicate route supports `{ asPlanned?: boolean }` (forces `completed:false`, keeps source link); PATCH completed transition updates timestamp per 2.21. Tests.
-- [ ] **2.23** Timeline displays of future/planned days must not mark planned entries past; slot anchors sort correctly before any eaten entries.
+- [x] **2.20** Audit every aggregation to count eaten only (`completed=true`): `/api/dashboard/overview` (`caloriesConsumedToday`, weekly strip, streak), `lib/progress.ts` nutrition/consistency, meal-plans stats/charts/hooks; add `plannedCaloriesToday` (or per-day planned kcal) to dashboard response. Tests for eaten vs planned.
+- [x] **2.21** `parseMealDraft` accepts optional `completed` (default `true`); POST `/api/meals` honors it; composer planned timestamp = local slot anchor on target date (breakfast 08:00, lunch 12:30, snack 16:00, dinner 19:30); marking eaten today sets `timestamp=now`, past/future keeps anchor. Use `mealDate` helpers; tests.
+- [x] **2.22** Duplicate route supports `{ asPlanned?: boolean }` (forces `completed:false`, keeps source link); PATCH completed transition updates timestamp per 2.21. Tests.
+- [x] **2.23** Timeline displays of future/planned days must not mark planned entries past; slot anchors sort correctly before any eaten entries.
 
 **Done:** tests added for targets/streak/exercise occurrences/visual hook/receipt recalculation/planned-vs-eaten totals; onboarding sex saved; diet reaches LLM; no stale "coming soon" or fake state.
 

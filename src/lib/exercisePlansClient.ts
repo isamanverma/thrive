@@ -90,15 +90,6 @@ function setSessionCache(key: string, entry: CacheEntry): void {
   }
 }
 
-function removeSessionCache(key: string): void {
-  if (!isBrowser()) return;
-  try {
-    sessionStorage.removeItem(SESSION_PREFIX + key);
-  } catch {
-    // ignore
-  }
-}
-
 function clearSessionCache(): void {
   if (!isBrowser()) return;
   try {
@@ -115,8 +106,7 @@ function clearSessionCache(): void {
 
 export function invalidateExercisePlansClientCache(): void {
   memoryCache.clear();
-  latestRequestIdByKey.delete(CACHE_KEY);
-  removeSessionCache(CACHE_KEY);
+  latestRequestIdByKey.clear();
   clearSessionCache();
 }
 
@@ -143,8 +133,9 @@ export function errorMessage(payload: unknown, fallback: string): string {
 
 export async function fetchExercisePlans(options?: {
   force?: boolean;
+  date?: string;
 }): Promise<GetExercisePlansResponse | null> {
-  const key = CACHE_KEY;
+  const key = options?.date ? `${CACHE_KEY}:${options.date}` : CACHE_KEY;
   const force = Boolean(options?.force);
 
   if (!force) {
@@ -171,7 +162,10 @@ export async function fetchExercisePlans(options?: {
   let request: Promise<GetExercisePlansResponse | null> | null = null;
   request = (async () => {
     try {
-      const res = await fetch("/api/exercise-plans");
+      const params = options?.date
+        ? `?date=${encodeURIComponent(options.date)}`
+        : "";
+      const res = await fetch(`/api/exercise-plans${params}`);
       const payload = await safeJson(res);
       if (!res.ok) {
         logger.warn("exercise-plans-client", "fetchExercisePlans failed");
@@ -255,12 +249,19 @@ export async function createExercisePlanFromTemplate(
 export async function updateExercisePlan(
   id: string,
   patch: ExercisePlanPatch,
+  options?: { date?: string },
 ): Promise<ExercisePlanView> {
-  const res = await fetch(`/api/exercise-plans/${encodeURIComponent(id)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(patch),
-  });
+  const params = options?.date
+    ? `?date=${encodeURIComponent(options.date)}`
+    : "";
+  const res = await fetch(
+    `/api/exercise-plans/${encodeURIComponent(id)}${params}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    },
+  );
   const payload = await safeJson(res);
   if (!res.ok) {
     throw new Error(errorMessage(payload, "Failed to update exercise plan"));
@@ -305,8 +306,12 @@ export function toggleExercisePlanItem(
   planId: string,
   itemId: string,
   completed: boolean,
+  date?: string,
 ): Promise<ExercisePlanView> {
-  return updateExercisePlanItem(planId, itemId, { completed });
+  return updateExercisePlanItem(planId, itemId, {
+    completed,
+    ...(date ? { date } : {}),
+  });
 }
 
 export async function seedStarterExercisePlans(): Promise<SeedExercisePlansResponse> {

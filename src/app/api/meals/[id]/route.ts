@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@/generated/prisma";
+import { todayDateKey } from "@/lib/mealDate";
 import {
   parseMealPatch,
   toMealEntryView,
@@ -113,9 +114,24 @@ export async function PATCH(
           ? Prisma.DbNull
           : (patch.transcript as unknown as Prisma.InputJsonValue);
     }
-    if (patch.completed !== undefined) data.completed = patch.completed;
+    if (patch.completed !== undefined) {
+      data.completed = patch.completed;
+      // Completing a planned meal "now": today gets the current time; past and
+      // future dates keep their planned slot anchor timestamp.
+      if (
+        patch.completed &&
+        !existing.completed &&
+        patch.timestamp === undefined &&
+        (patch.date ?? existing.date) === todayDateKey()
+      ) {
+        data.timestamp = new Date();
+      }
+    }
     if (patch.sourceEntryId !== undefined) {
       data.sourceEntryId = patch.sourceEntryId;
+    }
+    if (patch.reviewedAt !== undefined) {
+      data.reviewedAt = patch.reviewedAt;
     }
 
     const updated = await prisma.mealEntry.update({

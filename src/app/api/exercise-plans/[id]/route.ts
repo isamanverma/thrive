@@ -4,11 +4,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@/generated/prisma";
 import {
+  exerciseWeekKeys,
   parseExercisePlanPatch,
   toExercisePlanView,
   ValidationError,
   type ExercisePlanItemDraft,
 } from "@/lib/exercisePlans";
+import { isDateKey, todayDateKey } from "@/lib/mealDate";
 import { prisma } from "@/lib/prisma";
 import { invalidateUserCache } from "@/lib/redis";
 
@@ -72,10 +74,7 @@ function itemsMatch(
   });
 }
 
-function mapDraftItems(
-  items: ExercisePlanItemDraft[],
-  completedAt?: Date | null,
-) {
+function mapDraftItems(items: ExercisePlanItemDraft[]) {
   return items.map((item, index) => ({
     dayOfWeek: item.dayOfWeek,
     order: item.order ?? index,
@@ -87,10 +86,16 @@ function mapDraftItems(
     durationMinutes: item.durationMinutes ?? null,
     calories: item.calories ?? null,
     notes: item.notes ?? null,
-    ...(completedAt !== undefined
-      ? { completed: completedAt !== null, completedAt }
-      : {}),
   }));
+}
+
+function parseDateQuery(request: NextRequest): { dateKey: string } | NextResponse {
+  const url = new URL(request.url);
+  const dateParam = url.searchParams.get("date");
+  if (dateParam !== null && !isDateKey(dateParam)) {
+    return jsonError("date must be YYYY-MM-DD", 400);
+  }
+  return { dateKey: dateParam ?? todayDateKey() };
 }
 
 async function resolveUserAndId(params: Promise<{ id: string }>) {
@@ -109,7 +114,7 @@ async function resolveUserAndId(params: Promise<{ id: string }>) {
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
@@ -117,13 +122,30 @@ export async function GET(
     if ("error" in resolved) return resolved.error;
     const { user, id } = resolved;
 
+    const parsedDate = parseDateQuery(request);
+    if (parsedDate instanceof NextResponse) return parsedDate;
+    const { dateKey } = parsedDate;
+    const week = exerciseWeekKeys(dateKey);
+
     const plan = await prisma.exercisePlan.findFirst({
       where: { id, userId: user.id },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      include: {
+        items: {
+          orderBy: ITEMS_ORDER_BY,
+          include: {
+            completions: {
+              where: {
+                date: { gte: week.weekStartKey, lte: week.weekEndKey },
+              },
+              select: { date: true, completedAt: true },
+            },
+          },
+        },
+      },
     });
     if (!plan) return jsonError("Exercise plan not found", 404);
 
-    return NextResponse.json(toExercisePlanView(plan));
+    return NextResponse.json(toExercisePlanView(plan, { dateKey }));
   } catch (error) {
     logger.error("api/exercise-plans/[id]", "GET failed", error);
     return jsonError("Failed to load exercise plan", 500);
@@ -138,6 +160,11 @@ export async function PATCH(
     const resolved = await resolveUserAndId(params);
     if ("error" in resolved) return resolved.error;
     const { user, id } = resolved;
+
+    const parsedDate = parseDateQuery(request);
+    if (parsedDate instanceof NextResponse) return parsedDate;
+    const { dateKey } = parsedDate;
+    const week = exerciseWeekKeys(dateKey);
 
     const body: unknown = await request.json().catch(() => {
       throw new ValidationError("Invalid JSON body");
@@ -175,57 +202,50 @@ export async function PATCH(
       if (patch.description !== undefined) data.description = patch.description;
       if (patch.isActive !== undefined) data.isActive = patch.isActive;
 
-      let completionTimestamp: Date | null | undefined;
       if (patch.completed !== undefined) {
-        completionTimestamp = patch.completed ? new Date() : null;
         data.completed = patch.completed;
-        data.completedAt = completionTimestamp;
+        data.completedAt = patch.completed ? new Date() : null;
       }
-
-      const syncAllItemsCompletion = async () => {
-        if (completionTimestamp === undefined) return;
-        await tx.exercisePlanItem.updateMany({
-          where: {
-            planId: existing.id,
-            plan: { userId: user.id },
-          },
-          data: { completed: patch.completed, completedAt: completionTimestamp },
-        });
-      };
 
       if (patch.items !== undefined) {
         const incomingItems = mapDraftItems(patch.items);
-        // Metadata-only edits from the form resend the same items without
-        // `completed`; keep existing item rows and completion progress in that case.
+        // Metadata-only edits from the form resend the same items; keep the
+        // existing rows so per-date completion history survives.
         if (!itemsMatch(existing.items, incomingItems)) {
           data.items = {
             deleteMany: {},
-            create: mapDraftItems(patch.items, completionTimestamp),
+            create: mapDraftItems(patch.items),
           };
           if (patch.completed === undefined) {
             data.completed = false;
             data.completedAt = null;
           }
-        } else {
-          // Identical items: still honour an explicit plan-level Mark Complete/Reopen.
-          await syncAllItemsCompletion();
         }
-      } else {
-        // Keep item completion in sync with a plan-level Mark Complete / Reopen.
-        await syncAllItemsCompletion();
       }
 
       return tx.exercisePlan.update({
         where: { id: existing.id, userId: user.id },
         data,
-        include: { items: { orderBy: ITEMS_ORDER_BY } },
+        include: {
+          items: {
+            orderBy: ITEMS_ORDER_BY,
+            include: {
+              completions: {
+                where: {
+                  date: { gte: week.weekStartKey, lte: week.weekEndKey },
+                },
+                select: { date: true, completedAt: true },
+              },
+            },
+          },
+        },
       });
     });
 
     if (!updated) return jsonError("Exercise plan not found", 404);
 
     await invalidateUserCache(user.id);
-    return NextResponse.json(toExercisePlanView(updated));
+    return NextResponse.json(toExercisePlanView(updated, { dateKey }));
   } catch (error) {
     if (error instanceof ValidationError) {
       return jsonError(error.message, 400);

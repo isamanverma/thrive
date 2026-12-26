@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 
 import { BlurFade } from "@/components/magicui/blur-fade";
@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ExercisePlanDraft } from "@/lib/exercisePlans";
+import { toLocalDateKey } from "@/lib/mealDate";
 import {
   STARTER_PLAN_TEMPLATES,
   type ExercisePlanTemplate,
@@ -93,6 +94,8 @@ function ExercisePlansPageSkeleton() {
 }
 
 export default function ExercisePlansPage() {
+  const [today] = useState(() => new Date());
+  const todayKey = useMemo(() => toLocalDateKey(today), [today]);
   const {
     plans,
     isLoading,
@@ -110,9 +113,8 @@ export default function ExercisePlansPage() {
     busyPlanId,
     busyItemId,
     clearError,
-  } = useExercisePlansData();
+  } = useExercisePlansData(todayKey);
 
-  const [today] = useState(() => new Date());
   const [detailOpen, setDetailOpen] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -193,10 +195,13 @@ export default function ExercisePlansPage() {
     planId: string,
     itemId: string,
     completed: boolean,
+    dateKey?: string,
   ) => {
-    void toggleItem(planId, itemId, completed).catch((error) => {
-      logger.warn("exercise-plans", "Failed to toggle exercise item", error);
-    });
+    void toggleItem(planId, itemId, completed, dateKey ?? todayKey).catch(
+      (error) => {
+        logger.warn("exercise-plans", "Failed to toggle exercise item", error);
+      },
+    );
   };
 
   const handleSeedStarterPlans = async () => {

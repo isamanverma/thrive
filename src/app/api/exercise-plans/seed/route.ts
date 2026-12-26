@@ -3,8 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@/generated/prisma";
-import { toExercisePlanView } from "@/lib/exercisePlans";
+import {
+  exerciseWeekKeys,
+  toExercisePlanView,
+} from "@/lib/exercisePlans";
 import { STARTER_PLAN_TEMPLATES } from "@/lib/exercisePlanTemplates";
+import { todayDateKey } from "@/lib/mealDate";
 import { prisma } from "@/lib/prisma";
 import { invalidateUserCache } from "@/lib/redis";
 
@@ -32,10 +36,22 @@ export async function POST(_request: NextRequest) {
     const user = await prisma.user.findUnique({ where: { clerkId: userId } });
     if (!user) return jsonError("User not found", 404);
 
+    const dateKey = todayDateKey();
+    const week = exerciseWeekKeys(dateKey);
+    const itemsInclude = {
+      orderBy: ITEMS_ORDER_BY,
+      include: {
+        completions: {
+          where: { date: { gte: week.weekStartKey, lte: week.weekEndKey } },
+          select: { date: true, completedAt: true },
+        },
+      },
+    } as const;
+
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.exercisePlan.findMany({
         where: { userId: user.id },
-        include: { items: { orderBy: ITEMS_ORDER_BY } },
+        include: { items: itemsInclude },
         orderBy: PLANS_ORDER_BY,
       });
 
@@ -82,7 +98,7 @@ export async function POST(_request: NextRequest) {
 
       const plans = await tx.exercisePlan.findMany({
         where: { userId: user.id },
-        include: { items: { orderBy: ITEMS_ORDER_BY } },
+        include: { items: itemsInclude },
         orderBy: PLANS_ORDER_BY,
       });
 
@@ -94,7 +110,9 @@ export async function POST(_request: NextRequest) {
     }
 
     return NextResponse.json({
-      plans: result.plans.map(toExercisePlanView),
+      plans: result.plans.map((plan) =>
+        toExercisePlanView(plan, { dateKey }),
+      ),
       created: result.created,
     });
   } catch (error) {

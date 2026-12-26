@@ -4,11 +4,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@/generated/prisma";
 import {
-  computePlanProgress,
+  exerciseWeekKeys,
   parseExercisePlanItemPatch,
   toExercisePlanView,
   ValidationError,
 } from "@/lib/exercisePlans";
+import { todayDateKey } from "@/lib/mealDate";
 import { prisma } from "@/lib/prisma";
 import { invalidateUserCache } from "@/lib/redis";
 
@@ -82,11 +83,11 @@ export async function PATCH(
     });
     const patch = parseExercisePlanItemPatch(body);
 
+    const dateKey = patch.date ?? todayDateKey();
+    const week = exerciseWeekKeys(dateKey);
+
+    // Metadata updates only; completion is stored per date in ExerciseCompletion.
     const itemData: Prisma.ExercisePlanItemUpdateManyMutationInput = {};
-    if (patch.completed !== undefined) {
-      itemData.completed = patch.completed;
-      itemData.completedAt = patch.completed ? new Date() : null;
-    }
     if (patch.name !== undefined) itemData.name = patch.name;
     if (patch.sets !== undefined) itemData.sets = patch.sets;
     if (patch.reps !== undefined) itemData.reps = patch.reps;
@@ -98,42 +99,74 @@ export async function PATCH(
     const result = await runSerializable(async (tx) => {
       const plan = await tx.exercisePlan.findFirst({
         where: { id, userId: user.id },
-        include: { items: { orderBy: ITEMS_ORDER_BY } },
+        select: { id: true },
       });
       if (!plan) return { kind: "plan-missing" } as const;
 
-      const item = plan.items.find((entry) => entry.id === itemId);
-      if (!item) return { kind: "item-missing" } as const;
-
-      const updateResult = await tx.exercisePlanItem.updateMany({
+      const item = await tx.exercisePlanItem.findFirst({
         where: {
-          id: item.id,
+          id: itemId,
           planId: plan.id,
           plan: { userId: user.id },
         },
-        data: itemData,
+        select: { id: true },
       });
-      if (updateResult.count === 0) return { kind: "item-missing" } as const;
+      if (!item) return { kind: "item-missing" } as const;
 
-      const itemsAfter = plan.items.map((entry) =>
-        entry.id === item.id
-          ? { ...entry, completed: patch.completed ?? entry.completed }
-          : entry,
-      );
-      const progress = computePlanProgress(itemsAfter);
-      const completedAt = progress.completed
-        ? (plan.completedAt ?? new Date())
-        : null;
+      if (Object.keys(itemData).length > 0) {
+        const updateResult = await tx.exercisePlanItem.updateMany({
+          where: {
+            id: item.id,
+            planId: plan.id,
+            plan: { userId: user.id },
+          },
+          data: itemData,
+        });
+        if (updateResult.count === 0) return { kind: "item-missing" } as const;
+      }
 
-      const updated = await tx.exercisePlan.update({
+      if (patch.completed !== undefined) {
+        if (patch.completed) {
+          await tx.exerciseCompletion.upsert({
+            where: {
+              planItemId_date: { planItemId: item.id, date: dateKey },
+            },
+            create: {
+              userId: user.id,
+              planItemId: item.id,
+              date: dateKey,
+              completedAt: new Date(),
+            },
+            update: { completedAt: new Date() },
+          });
+        } else {
+          await tx.exerciseCompletion.deleteMany({
+            where: {
+              userId: user.id,
+              planItemId: item.id,
+              date: dateKey,
+            },
+          });
+        }
+      }
+
+      const updated = await tx.exercisePlan.findFirst({
         where: { id: plan.id, userId: user.id },
-        data: {
-          completed: progress.completed,
-          completedAt,
+        include: {
+          items: {
+            orderBy: ITEMS_ORDER_BY,
+            include: {
+              completions: {
+                where: {
+                  date: { gte: week.weekStartKey, lte: week.weekEndKey },
+                },
+                select: { date: true, completedAt: true },
+              },
+            },
+          },
         },
-        include: { items: { orderBy: ITEMS_ORDER_BY } },
       });
-
+      if (!updated) return { kind: "plan-missing" } as const;
       return { kind: "ok", plan: updated } as const;
     });
 
@@ -145,7 +178,9 @@ export async function PATCH(
     }
 
     await invalidateUserCache(user.id);
-    return NextResponse.json(toExercisePlanView(result.plan));
+    return NextResponse.json(
+      toExercisePlanView(result.plan, { dateKey }),
+    );
   } catch (error) {
     if (error instanceof ValidationError) {
       return jsonError(error.message, 400);

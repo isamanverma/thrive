@@ -2,8 +2,9 @@
 
 import type { MealTypeCapitalized } from "./types";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 
+import { useMealVisual } from "@/hooks/useMealVisual";
 import { cn } from "@/lib/utils";
 
 type ArtVariant = "dosa" | "bowl" | "sandwich" | "plate" | "snack";
@@ -40,51 +41,6 @@ function pickArtVariant(
     default:
       return "plate";
   }
-}
-
-const CLIENT_VISUAL_TTL_MS = 30 * 60 * 1000;
-const clientVisualCache = new Map<
-  string,
-  { ts: number; url: string | null }
->();
-const clientVisualInFlight = new Map<string, Promise<string | null>>();
-
-async function requestMealVisual(entryId: string): Promise<string | null> {
-  const cached = clientVisualCache.get(entryId);
-  if (cached && Date.now() - cached.ts < CLIENT_VISUAL_TTL_MS) {
-    return cached.url;
-  }
-
-  const existing = clientVisualInFlight.get(entryId);
-  if (existing) return existing;
-
-  const request = (async () => {
-    try {
-      const response = await fetch(
-        `/api/meals/${encodeURIComponent(entryId)}/visual`,
-        { method: "POST" },
-      );
-      if (!response.ok) {
-        clientVisualCache.set(entryId, { ts: Date.now(), url: null });
-        return null;
-      }
-      const payload = (await response.json()) as { visualUrl?: unknown };
-      const url =
-        typeof payload.visualUrl === "string" && payload.visualUrl
-          ? payload.visualUrl
-          : null;
-      clientVisualCache.set(entryId, { ts: Date.now(), url });
-      return url;
-    } catch {
-      clientVisualCache.set(entryId, { ts: Date.now(), url: null });
-      return null;
-    } finally {
-      clientVisualInFlight.delete(entryId);
-    }
-  })();
-
-  clientVisualInFlight.set(entryId, request);
-  return request;
 }
 
 function DosaArt({ uid }: { uid: string }) {
@@ -703,22 +659,11 @@ export function MealCardArt({
 }: MealCardArtProps) {
   const uid = React.useId().replace(/:/g, "");
   const variant = pickArtVariant(title, mealType);
-  const [resolvedUrl, setResolvedUrl] = useState<string | null>(null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (visualUrl || resolvedUrl || !entryId) return;
-
-    let cancelled = false;
-    void requestMealVisual(entryId).then((url) => {
-      if (!cancelled && url) setResolvedUrl(url);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [entryId, resolvedUrl, visualUrl]);
-
-  const candidateUrl = visualUrl || resolvedUrl;
+  const candidateUrl = useMealVisual({
+    entryId: entryId ?? null,
+    visualUrl: visualUrl ?? null,
+  });
   const showPhoto = Boolean(candidateUrl) && failedUrl !== candidateUrl;
 
   if (candidateUrl && showPhoto) {

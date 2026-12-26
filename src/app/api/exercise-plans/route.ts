@@ -4,11 +4,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@/generated/prisma";
 import {
+  exerciseWeekKeys,
   parseExercisePlanDraft,
   toExercisePlanView,
   ValidationError,
   type ExercisePlanItemDraft,
+  type ExercisePlanView,
 } from "@/lib/exercisePlans";
+import { isDateKey, todayDateKey } from "@/lib/mealDate";
 import { prisma } from "@/lib/prisma";
 import {
   cacheGet,
@@ -50,7 +53,7 @@ function mapDraftItems(items: ExercisePlanItemDraft[]) {
   }));
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const { userId } = await auth();
     if (!userId) return jsonError("Unauthorized", 401);
@@ -58,20 +61,40 @@ export async function GET() {
     const user = await prisma.user.findUnique({ where: { clerkId: userId } });
     if (!user) return jsonError("User not found", 404);
 
+    const url = new URL(request.url);
+    const dateParam = url.searchParams.get("date");
+    if (dateParam !== null && !isDateKey(dateParam)) {
+      return jsonError("date must be YYYY-MM-DD", 400);
+    }
+    const dateKey = dateParam ?? todayDateKey();
+    const week = exerciseWeekKeys(dateKey);
+
     const version = await getUserCacheVersion(user.id);
-    const cacheKey = `exercise-plans:${user.id}:v${version}`;
-    const cached = await cacheGet<{ plans: ReturnType<typeof toExercisePlanView>[] }>(
-      cacheKey,
-    );
+    const cacheKey = `exercise-plans:${user.id}:${dateKey}:v${version}`;
+    const cached = await cacheGet<{ plans: ExercisePlanView[] }>(cacheKey);
     if (cached) return NextResponse.json(cached);
 
     const rows = await prisma.exercisePlan.findMany({
       where: { userId: user.id },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      include: {
+        items: {
+          orderBy: ITEMS_ORDER_BY,
+          include: {
+            completions: {
+              where: {
+                date: { gte: week.weekStartKey, lte: week.weekEndKey },
+              },
+              select: { date: true, completedAt: true },
+            },
+          },
+        },
+      },
       orderBy: PLANS_ORDER_BY,
     });
 
-    const responseData = { plans: rows.map(toExercisePlanView) };
+    const responseData = {
+      plans: rows.map((plan) => toExercisePlanView(plan, { dateKey })),
+    };
     await cacheSet(cacheKey, responseData, { ex: CACHE_TTL_SECONDS });
 
     return NextResponse.json(responseData);
@@ -125,7 +148,10 @@ export async function POST(request: NextRequest) {
 
     await invalidateUserCache(user.id);
 
-    return NextResponse.json(toExercisePlanView(created), { status: 201 });
+    return NextResponse.json(
+      toExercisePlanView(created, { dateKey: todayDateKey() }),
+      { status: 201 },
+    );
   } catch (error) {
     if (error instanceof ValidationError) {
       return jsonError(error.message, 400);

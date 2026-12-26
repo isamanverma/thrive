@@ -4,7 +4,6 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import {
   AlertCircle,
   ArrowLeft,
-  Camera,
   Check,
   CheckCircle2,
   Loader2,
@@ -148,17 +147,7 @@ function MealComposerContent({
             {editingId ? "Edit meal" : "Log meal"}
           </DialogTitle>
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          disabled
-          title="Photo logging coming soon"
-          aria-label="Add photo (coming soon)"
-          className="rounded-full text-muted-foreground"
-        >
-          <Camera className="h-4 w-4" />
-        </Button>
+        <span className="size-8" aria-hidden="true" />
       </div>
       <DialogDescription className="sr-only">
         Describe what you ate to build a meal entry with ingredients and
@@ -230,7 +219,7 @@ function MealComposerContent({
             </BlurFade>
           )}
 
-        <ComposerPreviewCard draft={composer.draft} />
+        <ComposerPreviewCard draft={composer.draft} entryId={editingId} />
 
         {/* Conversational refine thread */}
         {composer.messages.length > 0 && (

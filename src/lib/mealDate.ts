@@ -57,6 +57,39 @@ export function lastNDaysRange(endDateKey: string, days = 7): DateRange {
   return { from: addDays(endDateKey, -(count - 1)), to: endDateKey };
 }
 
+const SLOT_ANCHOR_TIMES: Record<string, { hours: number; minutes: number }> = {
+  breakfast: { hours: 8, minutes: 0 },
+  lunch: { hours: 12, minutes: 30 },
+  snack: { hours: 16, minutes: 0 },
+  dinner: { hours: 19, minutes: 30 },
+};
+
+export function slotAnchorTime(slot: string): { hours: number; minutes: number } {
+  return SLOT_ANCHOR_TIMES[slot] ?? SLOT_ANCHOR_TIMES.snack;
+}
+
+/**
+ * Deterministic UTC anchor for planned entries when the client did not send a
+ * local timestamp (server fallback / tests). Clients should prefer
+ * toLocalSlotTimestamp so the anchor matches the user's timezone.
+ */
+export function slotAnchorTimestampUtc(
+  dateKey: string,
+  slot: string,
+): Date {
+  const { hours, minutes } = slotAnchorTime(slot);
+  return new Date(
+    `${dateKey}T${pad(hours)}:${pad(minutes)}:00.000Z`,
+  );
+}
+
+/** Local-timezone ISO timestamp anchored to the slot on the target date. */
+export function toLocalSlotTimestamp(dateKey: string, slot: string): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const { hours, minutes } = slotAnchorTime(slot);
+  return new Date(year, month - 1, day, hours, minutes).toISOString();
+}
+
 /**
  * Inclusive week range containing dateKey.
  * weekStartDay: 0 = Sunday ... 6 = Saturday (default 1 = Monday).

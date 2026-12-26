@@ -1,4 +1,62 @@
 import type { ExercisePlan, ExercisePlanItem } from "../generated/prisma";
+import { addDays, dayOfWeek, isDateKey, todayDateKey } from "./mealDate";
+
+export interface ExerciseCompletionLike {
+  date: string;
+  completedAt?: Date | string | null;
+}
+
+export type ExercisePlanItemWithCompletions = ExercisePlanItem & {
+  completions?: ExerciseCompletionLike[];
+};
+
+export type ExercisePlanWithCompletions = ExercisePlan & {
+  items: ExercisePlanItemWithCompletions[];
+};
+
+export interface PlanProgress {
+  progress: number;
+  itemCount: number;
+  completedItemCount: number;
+  completed: boolean;
+}
+
+/** Monday-based week (dayOfWeek 0 = Monday) containing the reference date. */
+export function exerciseWeekKeys(referenceDateKey: string): {
+  weekStartKey: string;
+  weekEndKey: string;
+  dateKeys: string[];
+} {
+  const mondayOffset = (dayOfWeek(referenceDateKey) + 6) % 7;
+  const weekStartKey = addDays(referenceDateKey, -mondayOffset);
+  const dateKeys = Array.from({ length: 7 }, (_, index) =>
+    addDays(weekStartKey, index),
+  );
+  return { weekStartKey, weekEndKey: dateKeys[6], dateKeys };
+}
+
+export function normalizeExerciseDay(dayOfWeek: number): number {
+  if (!Number.isInteger(dayOfWeek) || dayOfWeek < 0 || dayOfWeek > 6) return 0;
+  return dayOfWeek;
+}
+
+/** Scheduled date (YYYY-MM-DD) for a plan item in the week of referenceDateKey. */
+export function scheduledDateForItemInWeek(
+  referenceDateKey: string,
+  dayOfWeek: number,
+): string {
+  return addDays(
+    exerciseWeekKeys(referenceDateKey).weekStartKey,
+    normalizeExerciseDay(dayOfWeek),
+  );
+}
+
+export function isExerciseItemCompletedOnDate(
+  item: Pick<ExercisePlanItemView, "completedDates">,
+  dateKey: string,
+): boolean {
+  return item.completedDates?.includes(dateKey) ?? false;
+}
 
 export const EXERCISE_CATEGORIES = [
   "strength",
@@ -57,6 +115,8 @@ export interface ExercisePlanItemView {
   notes: string | null;
   completed: boolean;
   completedAt: string | null;
+  /** Completion dates inside the Monday-based week of the reference date. */
+  completedDates: string[];
 }
 
 export interface ExercisePlanView {
@@ -128,6 +188,7 @@ export type ExercisePlanPatch = Partial<{
 
 export interface ExercisePlanItemPatchData {
   completed?: boolean;
+  date?: string;
   name?: string;
   sets?: number | null;
   reps?: number | null;
@@ -137,6 +198,7 @@ export interface ExercisePlanItemPatchData {
 
 export type ExercisePlanItemPatch = Partial<{
   completed: boolean;
+  date: string;
   name: string;
   sets: number | null;
   reps: number | null;
@@ -436,6 +498,12 @@ export function parseExercisePlanItemPatch(
     }
     data.completed = body.completed;
   }
+  if (hasOwn(body, "date")) {
+    if (!isDateKey(body.date)) {
+      throw new ValidationError("date must be YYYY-MM-DD");
+    }
+    data.date = body.date;
+  }
   if (hasOwn(body, "name")) data.name = parseName(body.name);
   if (hasOwn(body, "sets")) {
     data.sets = parseOptionalInt(body.sets, "sets", 1, 100);
@@ -466,18 +534,40 @@ function numberOrNull(value: unknown): number | null {
 }
 
 export function toExercisePlanItemView(
-  item: ExercisePlanItem,
+  item: ExercisePlanItemWithCompletions,
+  options?: { dateKey?: string },
 ): ExercisePlanItemView {
   const category = isExerciseCategory(item.category)
     ? item.category
     : "strength";
+  const dateKey = options?.dateKey ?? todayDateKey();
+  const week = exerciseWeekKeys(dateKey);
+  const completionsInWeek = (item.completions ?? [])
+    .filter(
+      (completion) =>
+        typeof completion.date === "string" &&
+        completion.date >= week.weekStartKey &&
+        completion.date <= week.weekEndKey,
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const completedDates = Array.from(
+    new Set(completionsInWeek.map((completion) => completion.date)),
+  );
+  const completionOnDate = completionsInWeek.find(
+    (completion) => completion.date === dateKey,
+  );
+  const completedAtValue = completionOnDate?.completedAt;
+  const completedAt =
+    completedAtValue instanceof Date
+      ? completedAtValue.toISOString()
+      : typeof completedAtValue === "string" && completedAtValue
+        ? completedAtValue
+        : null;
+
   return {
     id: item.id,
     planId: item.planId,
-    dayOfWeek:
-      Number.isInteger(item.dayOfWeek) && item.dayOfWeek >= 0 && item.dayOfWeek <= 6
-        ? item.dayOfWeek
-        : 0,
+    dayOfWeek: normalizeExerciseDay(item.dayOfWeek),
     order: Number.isInteger(item.order) ? item.order : 0,
     name: item.name,
     category,
@@ -487,17 +577,15 @@ export function toExercisePlanItemView(
     durationMinutes: numberOrNull(item.durationMinutes),
     calories: numberOrNull(item.calories),
     notes: item.notes ?? null,
-    completed: Boolean(item.completed),
-    completedAt: item.completedAt ? item.completedAt.toISOString() : null,
+    completed: Boolean(completionOnDate),
+    completedAt,
+    completedDates,
   };
 }
 
-export function computePlanProgress(items: Array<{ completed: boolean }>): {
-  progress: number;
-  itemCount: number;
-  completedItemCount: number;
-  completed: boolean;
-} {
+export function computePlanProgress(
+  items: Array<{ completed: boolean }>,
+): PlanProgress {
   const itemCount = items.length;
   const completedItemCount = items.filter((item) => item.completed).length;
   const progress =
@@ -510,15 +598,53 @@ export function computePlanProgress(items: Array<{ completed: boolean }>): {
   };
 }
 
+/**
+ * Weekly plan progress: an item counts as done this week when it has a
+ * completion on its scheduled weekday within the Monday-based week.
+ */
+export function computeExerciseWeekProgress(
+  items: ExercisePlanItemWithCompletions[],
+  weekStartKey: string,
+): PlanProgress {
+  const itemCount = items.length;
+  let completedItemCount = 0;
+  for (const item of items) {
+    const scheduledDate = addDays(
+      weekStartKey,
+      normalizeExerciseDay(item.dayOfWeek),
+    );
+    if (
+      (item.completions ?? []).some(
+        (completion) => completion.date === scheduledDate,
+      )
+    ) {
+      completedItemCount += 1;
+    }
+  }
+  const progress =
+    itemCount > 0 ? Math.round((completedItemCount / itemCount) * 100) : 0;
+  return {
+    progress,
+    itemCount,
+    completedItemCount,
+    completed: itemCount > 0 && completedItemCount === itemCount,
+  };
+}
+
 export function toExercisePlanView(
-  plan: ExercisePlan & { items: ExercisePlanItem[] },
+  plan: ExercisePlanWithCompletions,
+  options?: { dateKey?: string },
 ): ExercisePlanView {
+  const dateKey = options?.dateKey ?? todayDateKey();
   const sortedItems = [...plan.items].sort((a, b) => {
     if (a.dayOfWeek !== b.dayOfWeek) return a.dayOfWeek - b.dayOfWeek;
     return a.order - b.order;
   });
-  const items = sortedItems.map(toExercisePlanItemView);
-  const totals = computePlanProgress(items);
+  const items = sortedItems.map((item) =>
+    toExercisePlanItemView(item, { dateKey }),
+  );
+  const week = exerciseWeekKeys(dateKey);
+  const totals = computeExerciseWeekProgress(plan.items, week.weekStartKey);
 
   return {
     id: plan.id,
@@ -529,7 +655,7 @@ export function toExercisePlanView(
     frequencyPerWeek: plan.frequencyPerWeek,
     description: plan.description ?? null,
     isActive: Boolean(plan.isActive),
-    completed: Boolean(plan.completed) || (totals.itemCount > 0 && totals.completed),
+    completed: Boolean(plan.completed),
     progress: totals.progress,
     itemCount: totals.itemCount,
     completedItemCount: totals.completedItemCount,

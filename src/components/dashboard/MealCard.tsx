@@ -5,6 +5,7 @@ import Image from "next/image";
 
 import { Button } from "@/components/ui/button";
 import { NumberTicker } from "@/components/magicui/number-ticker";
+import { useMealVisual } from "@/hooks/useMealVisual";
 import { cn } from "@/lib/utils";
 
 export interface Meal {
@@ -45,6 +46,10 @@ export function MealCard({
   onDelete,
 }: MealCardProps) {
   const accent = mealTypeAccents[meal.type];
+  const image = useMealVisual({
+    entryId: meal.id,
+    visualUrl: meal.image || null,
+  });
 
   return (
     <div
@@ -54,9 +59,9 @@ export function MealCard({
       )}
     >
       <div className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
-        {meal.image ? (
+        {image ? (
           <Image
-            src={meal.image}
+            src={image}
             alt={meal.name}
             fill
             sizes="44px"

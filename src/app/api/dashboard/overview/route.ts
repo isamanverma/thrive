@@ -11,16 +11,22 @@ import {
   weekRange,
 } from "@/lib/mealDate";
 import {
-  computePlanProgress,
+  computeExerciseWeekProgress,
+  exerciseWeekKeys,
   toExercisePlanItemView,
 } from "@/lib/exercisePlans";
 import {
   toMealEntryView,
   type MealEntryView,
 } from "@/lib/mealEntry";
-import { computeTargets } from "@/lib/nutritionTargets";
+import {
+  computeTargets,
+  isProfileComplete,
+  resolveEffectiveWeight,
+} from "@/lib/nutritionTargets";
 import { prisma } from "@/lib/prisma";
 import { cacheGet, cacheSet, getUserCacheVersion } from "@/lib/redis";
+import { computeMealStreak } from "@/lib/streak";
 
 export const dynamic = "force-dynamic";
 
@@ -41,19 +47,6 @@ type TodayMeal = MealEntryView & {
 
 function slotType(slot: string): TodayMeal["type"] {
   return SLOT_LABELS[slot] ?? "Snack";
-}
-
-function computeStreak(completedDates: Set<string>, endKey: string): number {
-  let cursor = endKey;
-  if (!completedDates.has(cursor)) {
-    cursor = addDays(cursor, -1);
-  }
-  let streak = 0;
-  while (completedDates.has(cursor)) {
-    streak++;
-    cursor = addDays(cursor, -1);
-  }
-  return streak;
 }
 
 export async function GET(request: NextRequest) {
@@ -95,13 +88,19 @@ export async function GET(request: NextRequest) {
       parseDateKey(weekTo).getTime() + 24 * 60 * 60 * 1000 - 1,
     );
     const targetDayOfWeek = (dayOfWeek(targetDateKey) + 6) % 7;
+    const exerciseWeek = exerciseWeekKeys(targetDateKey);
     const exerciseItemsOrderBy = [
       { dayOfWeek: "asc" as const },
       { order: "asc" as const },
     ];
 
-    const [rows, progressRows, completedRows, exercisePlan] =
-      await Promise.all([
+    const [
+      rows,
+      progressRows,
+      completedRows,
+      exercisePlan,
+      latestWeightLog,
+    ] = await Promise.all([
       prisma.mealEntry.findMany({
         where: {
           userId: user.id,
@@ -136,9 +135,34 @@ export async function GET(request: NextRequest) {
         }),
       prisma.exercisePlan.findFirst({
         where: { userId: user.id, isActive: true },
-        include: { items: { orderBy: exerciseItemsOrderBy } },
+        include: {
+          items: {
+            orderBy: exerciseItemsOrderBy,
+            include: {
+              completions: {
+                where: {
+                  date: {
+                    gte: exerciseWeek.weekStartKey,
+                    lte: exerciseWeek.weekEndKey,
+                  },
+                },
+                select: { date: true, completedAt: true },
+              },
+            },
+          },
+        },
         orderBy: { createdAt: "asc" },
       }),
+      prisma.progress
+        .findFirst({
+          where: { userId: user.id, weight: { not: null } },
+          orderBy: { date: "desc" },
+          select: { weight: true },
+        })
+        .catch((weightError) => {
+          logger.warn("api/dashboard", "Latest weight query failed", weightError);
+          return null as { weight: number | null } | null;
+        }),
     ]);
     const entries = rows.map(toMealEntryView);
 
@@ -190,9 +214,14 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const effectiveWeight = resolveEffectiveWeight(
+      user.weight,
+      latestWeightLog?.weight ?? null,
+    );
+
     const targets = computeTargets({
       age: user.age,
-      weight: user.weight,
+      weight: effectiveWeight,
       height: user.height,
       sex: user.sex,
       activityLevel: user.activityLevel,
@@ -200,20 +229,22 @@ export async function GET(request: NextRequest) {
     });
 
     const completedToday = todayEntries.filter((entry) => entry.completed);
-    const totalCaloriesToday = todayEntries.reduce(
-      (sum, entry) => sum + entry.macros.calories,
-      0,
-    );
     const caloriesConsumedToday = completedToday.reduce(
       (sum, entry) => sum + entry.macros.calories,
       0,
     );
+    const plannedCaloriesToday = todayEntries
+      .filter((entry) => !entry.completed)
+      .reduce((sum, entry) => sum + entry.macros.calories, 0);
+    const totalCaloriesToday = caloriesConsumedToday;
     const completedDates = new Set(completedRows.map((row) => row.date));
 
     const dayExerciseItems = exercisePlan
       ? exercisePlan.items
           .filter((item) => item.dayOfWeek === targetDayOfWeek)
-          .map(toExercisePlanItemView)
+          .map((item) =>
+            toExercisePlanItemView(item, { dateKey: targetDateKey }),
+          )
       : [];
 
     const responseData = {
@@ -222,13 +253,25 @@ export async function GET(request: NextRequest) {
         weight: user.weight,
         goals: user.goals,
         activityLevel: user.activityLevel,
+        age: user.age,
+        height: user.height,
+        sex: user.sex,
+        profileComplete: isProfileComplete({
+          age: user.age,
+          weight: user.weight,
+          height: user.height,
+          sex: user.sex,
+        }),
       },
       todayMeals,
       exercise: {
         planId: exercisePlan?.id ?? null,
         planName: exercisePlan?.name ?? null,
         planProgress: exercisePlan
-          ? computePlanProgress(exercisePlan.items).progress
+          ? computeExerciseWeekProgress(
+              exercisePlan.items,
+              exerciseWeek.weekStartKey,
+            ).progress
           : 0,
         items: dayExerciseItems,
       },
@@ -240,12 +283,13 @@ export async function GET(request: NextRequest) {
             : 0,
         totalCaloriesToday,
         caloriesConsumedToday,
+        plannedCaloriesToday,
         caloriesRemaining: Math.max(
           0,
           targets.calories - caloriesConsumedToday,
         ),
         targets,
-        streakDays: computeStreak(completedDates, todayKey),
+        streakDays: computeMealStreak(completedDates, todayKey),
       },
     };
 

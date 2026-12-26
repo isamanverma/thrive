@@ -19,6 +19,7 @@ import {
   type MealDraft,
   type Slot,
 } from "@/lib/mealEntry";
+import { computeTargets } from "@/lib/nutritionTargets";
 import { checkParseRateLimit } from "@/lib/parseRateLimit";
 import { prisma } from "@/lib/prisma";
 import { logTelemetry } from "@/lib/telemetry";
@@ -234,6 +235,12 @@ export async function POST(request: NextRequest) {
         history,
         currentDraft: currentDraft ?? null,
         recentEntries,
+        userContext: {
+          goals: user.goals ?? null,
+          dietPreferences: user.diet_preference ?? null,
+          activityLevel: user.activityLevel ?? null,
+          targets: computeTargets(user),
+        },
       });
     } catch (llmError) {
       logTelemetry("meal_parse_failure", {

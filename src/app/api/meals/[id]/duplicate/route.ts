@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@/generated/prisma";
+import { slotAnchorTimestampUtc } from "@/lib/mealDate";
 import { toMealEntryView } from "@/lib/mealEntry";
 import { prisma } from "@/lib/prisma";
 import { invalidateUserCache } from "@/lib/redis";
@@ -13,18 +14,43 @@ function jsonError(message: string, status: number): NextResponse {
   return NextResponse.json({ error: message }, { status });
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function parseAsPlanned(request: NextRequest): Promise<boolean | NextResponse> {
+  const raw = await request.text().catch(() => "");
+  if (!raw.trim()) return false;
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return jsonError("Invalid JSON body", 400);
+  }
+  if (!isRecord(body)) return jsonError("Request body must be an object", 400);
+  if (body.asPlanned === undefined) return false;
+  if (typeof body.asPlanned !== "boolean") {
+    return jsonError("asPlanned must be a boolean", 400);
+  }
+  return body.asPlanned;
+}
+
 /**
  * Create a full copy of a meal entry in the same day/slot.
- * The copy is appended to the slot via a fresh timestamp and counts toward
- * calories/macros exactly like any other entry.
+ * - Default: append copy after the latest entry, preserving `completed`.
+ * - `{ asPlanned: true }`: copy as a planned (incomplete) entry anchored to the
+ *   slot time on the same date.
  */
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
     const { userId } = await auth();
     if (!userId) return jsonError("Unauthorized", 401);
+
+    const asPlanned = await parseAsPlanned(request);
+    if (asPlanned instanceof NextResponse) return asPlanned;
 
     const user = await prisma.user.findUnique({ where: { clerkId: userId } });
     if (!user) return jsonError("User not found", 404);
@@ -38,10 +64,18 @@ export async function POST(
     if (!existing) return jsonError("Meal not found", 404);
 
     const now = new Date();
-    const timestamp =
-      existing.timestamp.getTime() >= now.getTime()
-        ? new Date(existing.timestamp.getTime() + 1)
-        : now;
+    const completed = asPlanned ? false : existing.completed;
+    let timestamp: Date;
+    if (asPlanned) {
+      timestamp = slotAnchorTimestampUtc(existing.date, existing.slot);
+    } else if (existing.completed) {
+      timestamp =
+        existing.timestamp.getTime() >= now.getTime()
+          ? new Date(existing.timestamp.getTime() + 1)
+          : now;
+    } else {
+      timestamp = existing.timestamp;
+    }
 
     const data: Prisma.MealEntryUncheckedCreateInput = {
       userId: user.id,
@@ -54,8 +88,9 @@ export async function POST(
       visualUrl: existing.visualUrl,
       visualMode: existing.visualMode,
       chatNote: existing.chatNote,
-      completed: existing.completed,
+      completed,
       sourceEntryId: existing.id,
+      reviewedAt: asPlanned ? null : existing.reviewedAt,
     };
 
     if (existing.assumptions !== null) {

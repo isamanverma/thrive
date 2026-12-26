@@ -1,10 +1,12 @@
 import type {
   ExercisePlan,
-  ExercisePlanItem,
   MealEntry,
   Progress as ProgressRecord,
 } from "../generated/prisma";
-import { computePlanProgress } from "./exercisePlans";
+import {
+  normalizeExerciseDay,
+  type ExercisePlanItemWithCompletions,
+} from "./exercisePlans";
 import {
   addDays,
   dayOfWeek,
@@ -14,6 +16,7 @@ import {
   todayDateKey,
 } from "./mealDate";
 import type { MacroSnapshot } from "./mealEntry";
+import { computeMealStreak } from "./streak";
 
 export const WEIGHT_MIN_KG = 1;
 export const WEIGHT_MAX_KG = 500;
@@ -286,19 +289,6 @@ export function summarizeNutrition(
   };
 }
 
-export function computeStreak(activeDates: Set<string>, endKey: string): number {
-  let cursor = endKey;
-  if (!activeDates.has(cursor)) {
-    cursor = addDays(cursor, -1);
-  }
-  let streak = 0;
-  while (activeDates.has(cursor)) {
-    streak += 1;
-    cursor = addDays(cursor, -1);
-  }
-  return streak;
-}
-
 export function buildConsistencySummary(
   todayKey: string,
   activeDates: Set<string>,
@@ -311,29 +301,87 @@ export function buildConsistencySummary(
   return {
     activeDays: days.filter((day) => day.active).length,
     totalDays: CONSISTENCY_DAYS,
-    streakDays: computeStreak(streakDates, todayKey),
+    streakDays: computeMealStreak(streakDates, todayKey),
     days,
   };
 }
 
+export type ActiveExercisePlan = ExercisePlan & {
+  items: ExercisePlanItemWithCompletions[];
+};
+
+function scheduledItemCountForDay(
+  items: ExercisePlanItemWithCompletions[],
+  dateKey: string,
+): number {
+  const dayIndex = (dayOfWeek(dateKey) + 6) % 7;
+  return items.filter(
+    (item) => normalizeExerciseDay(item.dayOfWeek) === dayIndex,
+  ).length;
+}
+
+/** Count scheduled exercise occurrences for plan items between fromKey and toKey. */
+export function countScheduledOccurrences(
+  items: ExercisePlanItemWithCompletions[],
+  fromKey: string,
+  toKey: string,
+): number {
+  if (items.length === 0 || fromKey > toKey) return 0;
+  let total = 0;
+  let cursor = fromKey;
+  while (cursor <= toKey) {
+    total += scheduledItemCountForDay(items, cursor);
+    cursor = addDays(cursor, 1);
+  }
+  return total;
+}
+
+/** Count completions that fall on an item's scheduled weekday in the range. */
+export function countScheduledCompletions(
+  items: ExercisePlanItemWithCompletions[],
+  fromKey: string,
+  toKey: string,
+): number {
+  let completed = 0;
+  for (const item of items) {
+    const scheduledDay = normalizeExerciseDay(item.dayOfWeek);
+    for (const completion of item.completions ?? []) {
+      if (typeof completion.date !== "string") continue;
+      if (completion.date < fromKey || completion.date > toKey) continue;
+      const completionDay = (dayOfWeek(completion.date) + 6) % 7;
+      if (completionDay === scheduledDay) completed += 1;
+    }
+  }
+  return completed;
+}
+
 export function summarizeWorkouts(
-  activePlan: (ExercisePlan & { items: ExercisePlanItem[] }) | null,
+  activePlan: ActiveExercisePlan | null,
   todayKey: string,
+  fromKey: string = addDays(todayKey, -6),
 ): ProgressWorkoutSummary {
   const todayIndex = (dayOfWeek(todayKey) + 6) % 7;
   const items = activePlan?.items ?? [];
-  const totals = computePlanProgress(items);
-  const todayItems = items.filter((item) => item.dayOfWeek === todayIndex);
+  const total = countScheduledOccurrences(items, fromKey, todayKey);
+  const completed = countScheduledCompletions(items, fromKey, todayKey);
+  const remaining = Math.max(0, total - completed);
+  const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
+  const todayItems = items.filter(
+    (item) => normalizeExerciseDay(item.dayOfWeek) === todayIndex,
+  );
+  const todayCompleted = todayItems.filter((item) =>
+    (item.completions ?? []).some((completion) => completion.date === todayKey),
+  ).length;
 
   return {
     planId: activePlan?.id ?? null,
     planName: activePlan?.name ?? null,
-    completed: totals.completedItemCount,
-    total: totals.itemCount,
-    remaining: Math.max(0, totals.itemCount - totals.completedItemCount),
-    progress: totals.progress,
+    completed,
+    total,
+    remaining,
+    progress,
     todayDayOfWeek: todayIndex,
-    todayCompleted: todayItems.filter((item) => item.completed).length,
+    todayCompleted,
     todayTotal: todayItems.length,
   };
 }
@@ -381,7 +429,7 @@ export function buildProgressOverview(params: {
   days: number;
   progressRows: ProgressRecord[];
   mealEntries: Array<Pick<MealEntry, "date" | "completed" | "macros">>;
-  activePlan: (ExercisePlan & { items: ExercisePlanItem[] }) | null;
+  activePlan: ActiveExercisePlan | null;
   targets: MacroSnapshot;
   profileWeight: number | null;
   goalLabel: string | null;
@@ -414,17 +462,20 @@ export function buildProgressOverview(params: {
     activeDates.add(entry.date);
   }
   for (const item of activePlan?.items ?? []) {
-    if (!item.completed || !item.completedAt) continue;
-    activeDates.add(formatDateKey(item.completedAt));
+    for (const completion of item.completions ?? []) {
+      if (typeof completion.date === "string") {
+        activeDates.add(completion.date);
+      }
+    }
   }
+  const from = addDays(todayKey, -(days - 1));
+  const workouts = summarizeWorkouts(activePlan, todayKey, from);
   const consistency = buildConsistencySummary(
     todayKey,
     activeDates,
     streakDates,
   );
-  const workouts = summarizeWorkouts(activePlan, todayKey);
   const milestones = buildMilestones(weight, consistency);
-  const from = addDays(todayKey, -(days - 1));
 
   return {
     range: { from, to: todayKey, days },

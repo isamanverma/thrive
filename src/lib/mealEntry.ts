@@ -65,6 +65,7 @@ export interface MealEntryView {
   transcript: ChatTurn[] | null;
   completed: boolean;
   sourceEntryId: string | null;
+  reviewedAt?: string | null;
 }
 
 export interface MealDraft {
@@ -79,6 +80,8 @@ export interface MealDraft {
   chatNote?: string;
   transcript?: ChatTurn[];
   sourceEntryId?: string;
+  completed?: boolean;
+  reviewedAt?: string | null;
 }
 
 export interface MealPatchData {
@@ -95,6 +98,7 @@ export interface MealPatchData {
   transcript?: ChatTurn[] | null;
   completed?: boolean;
   sourceEntryId?: string | null;
+  reviewedAt?: Date | null;
 }
 
 export interface ClarifyOption {
@@ -407,6 +411,12 @@ export function parseMealDraft(body: unknown): MealDraft {
     const timestamp = parseTimestamp(body.timestamp);
     draft.timestamp = timestamp.toISOString();
   }
+  if (hasOwn(body, "completed") && body.completed !== undefined) {
+    if (typeof body.completed !== "boolean") {
+      throw new ValidationError("completed must be a boolean");
+    }
+    draft.completed = body.completed;
+  }
   if (hasOwn(body, "visualMode") && body.visualMode !== undefined) {
     if (!isVisualMode(body.visualMode)) {
       throw new ValidationError("visualMode must be none, sketch, or photo");
@@ -490,6 +500,10 @@ export function parseMealPatch(body: unknown): MealPatchData {
   if (hasOwn(body, "sourceEntryId")) {
     data.sourceEntryId = parseSourceEntryId(body.sourceEntryId, true);
   }
+  if (hasOwn(body, "reviewedAt")) {
+    data.reviewedAt =
+      body.reviewedAt === null ? null : parseTimestamp(body.reviewedAt);
+  }
 
   if (Object.keys(data).length === 0) {
     throw new ValidationError("No valid fields to update");
@@ -542,15 +556,17 @@ export function toMealEntryView(entry: MealEntry): MealEntryView {
     transcript: readTranscript(entry.transcript),
     completed: entry.completed,
     sourceEntryId: entry.sourceEntryId ?? null,
+    reviewedAt: entry.reviewedAt ? entry.reviewedAt.toISOString() : null,
   };
 }
 
-/** Sum macros per date key in the order entries are provided. */
+/** Sum macros per date key over eaten entries only (planned entries excluded). */
 export function buildDailyTotals(
   entries: MealEntryView[],
 ): Record<string, MacroSnapshot> {
   const totals: Record<string, MacroSnapshot> = {};
   for (const entry of entries) {
+    if (!entry.completed) continue;
     const current = totals[entry.date] ?? {
       calories: 0,
       protein: 0,

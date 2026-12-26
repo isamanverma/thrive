@@ -43,6 +43,7 @@ export type MealUpdate = Partial<{
   transcript: ChatTurn[] | null;
   completed: boolean;
   sourceEntryId: string | null;
+  reviewedAt: string | null;
 }>;
 
 const MEALS_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -218,11 +219,20 @@ export async function updateMeal(
   return payload as MealEntryView;
 }
 
-export async function duplicateMeal(id: string): Promise<MealEntryView> {
-  const res = await fetch(
-    `/api/meals/${encodeURIComponent(id)}/duplicate`,
-    { method: "POST" },
-  );
+export async function duplicateMeal(
+  id: string,
+  options?: { asPlanned?: boolean },
+): Promise<MealEntryView> {
+  const asPlanned = options?.asPlanned === true;
+  const res = await fetch(`/api/meals/${encodeURIComponent(id)}/duplicate`, {
+    method: "POST",
+    ...(asPlanned
+      ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ asPlanned: true }),
+        }
+      : {}),
+  });
   const payload = await safeJson(res);
   if (!res.ok) throw new Error(errorMessage(payload, "Failed to duplicate meal"));
   invalidateMealsClientCache();

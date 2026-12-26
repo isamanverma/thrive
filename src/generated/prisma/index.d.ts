@@ -29,6 +29,11 @@ export type ExercisePlan = $Result.DefaultSelection<Prisma.$ExercisePlanPayload>
  */
 export type ExercisePlanItem = $Result.DefaultSelection<Prisma.$ExercisePlanItemPayload>
 /**
+ * Model ExerciseCompletion
+ * 
+ */
+export type ExerciseCompletion = $Result.DefaultSelection<Prisma.$ExerciseCompletionPayload>
+/**
  * Model MealEntry
  * 
  */
@@ -191,6 +196,16 @@ export class PrismaClient<
     * ```
     */
   get exercisePlanItem(): Prisma.ExercisePlanItemDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.exerciseCompletion`: Exposes CRUD operations for the **ExerciseCompletion** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ExerciseCompletions
+    * const exerciseCompletions = await prisma.exerciseCompletion.findMany()
+    * ```
+    */
+  get exerciseCompletion(): Prisma.ExerciseCompletionDelegate<ExtArgs, ClientOptions>;
 
   /**
    * `prisma.mealEntry`: Exposes CRUD operations for the **MealEntry** model.
@@ -664,6 +679,7 @@ export namespace Prisma {
     User: 'User',
     ExercisePlan: 'ExercisePlan',
     ExercisePlanItem: 'ExercisePlanItem',
+    ExerciseCompletion: 'ExerciseCompletion',
     MealEntry: 'MealEntry',
     UserPreference: 'UserPreference',
     Progress: 'Progress'
@@ -685,7 +701,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "user" | "exercisePlan" | "exercisePlanItem" | "mealEntry" | "userPreference" | "progress"
+      modelProps: "user" | "exercisePlan" | "exercisePlanItem" | "exerciseCompletion" | "mealEntry" | "userPreference" | "progress"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -908,6 +924,80 @@ export namespace Prisma {
           count: {
             args: Prisma.ExercisePlanItemCountArgs<ExtArgs>
             result: $Utils.Optional<ExercisePlanItemCountAggregateOutputType> | number
+          }
+        }
+      }
+      ExerciseCompletion: {
+        payload: Prisma.$ExerciseCompletionPayload<ExtArgs>
+        fields: Prisma.ExerciseCompletionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ExerciseCompletionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ExerciseCompletionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload>
+          }
+          findFirst: {
+            args: Prisma.ExerciseCompletionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ExerciseCompletionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload>
+          }
+          findMany: {
+            args: Prisma.ExerciseCompletionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload>[]
+          }
+          create: {
+            args: Prisma.ExerciseCompletionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload>
+          }
+          createMany: {
+            args: Prisma.ExerciseCompletionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ExerciseCompletionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload>[]
+          }
+          delete: {
+            args: Prisma.ExerciseCompletionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload>
+          }
+          update: {
+            args: Prisma.ExerciseCompletionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload>
+          }
+          deleteMany: {
+            args: Prisma.ExerciseCompletionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ExerciseCompletionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.ExerciseCompletionUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload>[]
+          }
+          upsert: {
+            args: Prisma.ExerciseCompletionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ExerciseCompletionPayload>
+          }
+          aggregate: {
+            args: Prisma.ExerciseCompletionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateExerciseCompletion>
+          }
+          groupBy: {
+            args: Prisma.ExerciseCompletionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ExerciseCompletionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ExerciseCompletionCountArgs<ExtArgs>
+            result: $Utils.Optional<ExerciseCompletionCountAggregateOutputType> | number
           }
         }
       }
@@ -1228,6 +1318,7 @@ export namespace Prisma {
     user?: UserOmit
     exercisePlan?: ExercisePlanOmit
     exercisePlanItem?: ExercisePlanItemOmit
+    exerciseCompletion?: ExerciseCompletionOmit
     mealEntry?: MealEntryOmit
     userPreference?: UserPreferenceOmit
     progress?: ProgressOmit
@@ -1314,12 +1405,14 @@ export namespace Prisma {
     progress: number
     mealEntries: number
     exercisePlans: number
+    exerciseCompletions: number
   }
 
   export type UserCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     progress?: boolean | UserCountOutputTypeCountProgressArgs
     mealEntries?: boolean | UserCountOutputTypeCountMealEntriesArgs
     exercisePlans?: boolean | UserCountOutputTypeCountExercisePlansArgs
+    exerciseCompletions?: boolean | UserCountOutputTypeCountExerciseCompletionsArgs
   }
 
   // Custom InputTypes
@@ -1354,6 +1447,13 @@ export namespace Prisma {
     where?: ExercisePlanWhereInput
   }
 
+  /**
+   * UserCountOutputType without action
+   */
+  export type UserCountOutputTypeCountExerciseCompletionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ExerciseCompletionWhereInput
+  }
+
 
   /**
    * Count Type ExercisePlanCountOutputType
@@ -1383,6 +1483,37 @@ export namespace Prisma {
    */
   export type ExercisePlanCountOutputTypeCountItemsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: ExercisePlanItemWhereInput
+  }
+
+
+  /**
+   * Count Type ExercisePlanItemCountOutputType
+   */
+
+  export type ExercisePlanItemCountOutputType = {
+    completions: number
+  }
+
+  export type ExercisePlanItemCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    completions?: boolean | ExercisePlanItemCountOutputTypeCountCompletionsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * ExercisePlanItemCountOutputType without action
+   */
+  export type ExercisePlanItemCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExercisePlanItemCountOutputType
+     */
+    select?: ExercisePlanItemCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * ExercisePlanItemCountOutputType without action
+   */
+  export type ExercisePlanItemCountOutputTypeCountCompletionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ExerciseCompletionWhereInput
   }
 
 
@@ -1663,6 +1794,7 @@ export namespace Prisma {
     progress?: boolean | User$progressArgs<ExtArgs>
     mealEntries?: boolean | User$mealEntriesArgs<ExtArgs>
     exercisePlans?: boolean | User$exercisePlansArgs<ExtArgs>
+    exerciseCompletions?: boolean | User$exerciseCompletionsArgs<ExtArgs>
     preferences?: boolean | User$preferencesArgs<ExtArgs>
     _count?: boolean | UserCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["user"]>
@@ -1720,6 +1852,7 @@ export namespace Prisma {
     progress?: boolean | User$progressArgs<ExtArgs>
     mealEntries?: boolean | User$mealEntriesArgs<ExtArgs>
     exercisePlans?: boolean | User$exercisePlansArgs<ExtArgs>
+    exerciseCompletions?: boolean | User$exerciseCompletionsArgs<ExtArgs>
     preferences?: boolean | User$preferencesArgs<ExtArgs>
     _count?: boolean | UserCountOutputTypeDefaultArgs<ExtArgs>
   }
@@ -1732,6 +1865,7 @@ export namespace Prisma {
       progress: Prisma.$ProgressPayload<ExtArgs>[]
       mealEntries: Prisma.$MealEntryPayload<ExtArgs>[]
       exercisePlans: Prisma.$ExercisePlanPayload<ExtArgs>[]
+      exerciseCompletions: Prisma.$ExerciseCompletionPayload<ExtArgs>[]
       preferences: Prisma.$UserPreferencePayload<ExtArgs> | null
     }
     scalars: $Extensions.GetPayloadResult<{
@@ -2145,6 +2279,7 @@ export namespace Prisma {
     progress<T extends User$progressArgs<ExtArgs> = {}>(args?: Subset<T, User$progressArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ProgressPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     mealEntries<T extends User$mealEntriesArgs<ExtArgs> = {}>(args?: Subset<T, User$mealEntriesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MealEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     exercisePlans<T extends User$exercisePlansArgs<ExtArgs> = {}>(args?: Subset<T, User$exercisePlansArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ExercisePlanPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    exerciseCompletions<T extends User$exerciseCompletionsArgs<ExtArgs> = {}>(args?: Subset<T, User$exerciseCompletionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     preferences<T extends User$preferencesArgs<ExtArgs> = {}>(args?: Subset<T, User$preferencesArgs<ExtArgs>>): Prisma__UserPreferenceClient<$Result.GetResult<Prisma.$UserPreferencePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -2645,6 +2780,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: ExercisePlanScalarFieldEnum | ExercisePlanScalarFieldEnum[]
+  }
+
+  /**
+   * User.exerciseCompletions
+   */
+  export type User$exerciseCompletionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    where?: ExerciseCompletionWhereInput
+    orderBy?: ExerciseCompletionOrderByWithRelationInput | ExerciseCompletionOrderByWithRelationInput[]
+    cursor?: ExerciseCompletionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ExerciseCompletionScalarFieldEnum | ExerciseCompletionScalarFieldEnum[]
   }
 
   /**
@@ -4222,6 +4381,8 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     plan?: boolean | ExercisePlanDefaultArgs<ExtArgs>
+    completions?: boolean | ExercisePlanItem$completionsArgs<ExtArgs>
+    _count?: boolean | ExercisePlanItemCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["exercisePlanItem"]>
 
   export type ExercisePlanItemSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -4286,6 +4447,8 @@ export namespace Prisma {
   export type ExercisePlanItemOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "planId" | "dayOfWeek" | "order" | "name" | "category" | "muscleGroup" | "sets" | "reps" | "durationMinutes" | "calories" | "notes" | "completed" | "completedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["exercisePlanItem"]>
   export type ExercisePlanItemInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     plan?: boolean | ExercisePlanDefaultArgs<ExtArgs>
+    completions?: boolean | ExercisePlanItem$completionsArgs<ExtArgs>
+    _count?: boolean | ExercisePlanItemCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type ExercisePlanItemIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     plan?: boolean | ExercisePlanDefaultArgs<ExtArgs>
@@ -4298,6 +4461,7 @@ export namespace Prisma {
     name: "ExercisePlanItem"
     objects: {
       plan: Prisma.$ExercisePlanPayload<ExtArgs>
+      completions: Prisma.$ExerciseCompletionPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -4711,6 +4875,7 @@ export namespace Prisma {
   export interface Prisma__ExercisePlanItemClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     plan<T extends ExercisePlanDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ExercisePlanDefaultArgs<ExtArgs>>): Prisma__ExercisePlanClient<$Result.GetResult<Prisma.$ExercisePlanPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    completions<T extends ExercisePlanItem$completionsArgs<ExtArgs> = {}>(args?: Subset<T, ExercisePlanItem$completionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -5152,6 +5317,30 @@ export namespace Prisma {
   }
 
   /**
+   * ExercisePlanItem.completions
+   */
+  export type ExercisePlanItem$completionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    where?: ExerciseCompletionWhereInput
+    orderBy?: ExerciseCompletionOrderByWithRelationInput | ExerciseCompletionOrderByWithRelationInput[]
+    cursor?: ExerciseCompletionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ExerciseCompletionScalarFieldEnum | ExerciseCompletionScalarFieldEnum[]
+  }
+
+  /**
    * ExercisePlanItem without action
    */
   export type ExercisePlanItemDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -5167,6 +5356,1072 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: ExercisePlanItemInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ExerciseCompletion
+   */
+
+  export type AggregateExerciseCompletion = {
+    _count: ExerciseCompletionCountAggregateOutputType | null
+    _min: ExerciseCompletionMinAggregateOutputType | null
+    _max: ExerciseCompletionMaxAggregateOutputType | null
+  }
+
+  export type ExerciseCompletionMinAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    planItemId: string | null
+    date: string | null
+    completedAt: Date | null
+  }
+
+  export type ExerciseCompletionMaxAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    planItemId: string | null
+    date: string | null
+    completedAt: Date | null
+  }
+
+  export type ExerciseCompletionCountAggregateOutputType = {
+    id: number
+    userId: number
+    planItemId: number
+    date: number
+    completedAt: number
+    _all: number
+  }
+
+
+  export type ExerciseCompletionMinAggregateInputType = {
+    id?: true
+    userId?: true
+    planItemId?: true
+    date?: true
+    completedAt?: true
+  }
+
+  export type ExerciseCompletionMaxAggregateInputType = {
+    id?: true
+    userId?: true
+    planItemId?: true
+    date?: true
+    completedAt?: true
+  }
+
+  export type ExerciseCompletionCountAggregateInputType = {
+    id?: true
+    userId?: true
+    planItemId?: true
+    date?: true
+    completedAt?: true
+    _all?: true
+  }
+
+  export type ExerciseCompletionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ExerciseCompletion to aggregate.
+     */
+    where?: ExerciseCompletionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ExerciseCompletions to fetch.
+     */
+    orderBy?: ExerciseCompletionOrderByWithRelationInput | ExerciseCompletionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ExerciseCompletionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ExerciseCompletions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ExerciseCompletions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ExerciseCompletions
+    **/
+    _count?: true | ExerciseCompletionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ExerciseCompletionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ExerciseCompletionMaxAggregateInputType
+  }
+
+  export type GetExerciseCompletionAggregateType<T extends ExerciseCompletionAggregateArgs> = {
+        [P in keyof T & keyof AggregateExerciseCompletion]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateExerciseCompletion[P]>
+      : GetScalarType<T[P], AggregateExerciseCompletion[P]>
+  }
+
+
+
+
+  export type ExerciseCompletionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ExerciseCompletionWhereInput
+    orderBy?: ExerciseCompletionOrderByWithAggregationInput | ExerciseCompletionOrderByWithAggregationInput[]
+    by: ExerciseCompletionScalarFieldEnum[] | ExerciseCompletionScalarFieldEnum
+    having?: ExerciseCompletionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ExerciseCompletionCountAggregateInputType | true
+    _min?: ExerciseCompletionMinAggregateInputType
+    _max?: ExerciseCompletionMaxAggregateInputType
+  }
+
+  export type ExerciseCompletionGroupByOutputType = {
+    id: string
+    userId: string
+    planItemId: string
+    date: string
+    completedAt: Date
+    _count: ExerciseCompletionCountAggregateOutputType | null
+    _min: ExerciseCompletionMinAggregateOutputType | null
+    _max: ExerciseCompletionMaxAggregateOutputType | null
+  }
+
+  type GetExerciseCompletionGroupByPayload<T extends ExerciseCompletionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ExerciseCompletionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ExerciseCompletionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ExerciseCompletionGroupByOutputType[P]>
+            : GetScalarType<T[P], ExerciseCompletionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ExerciseCompletionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    planItemId?: boolean
+    date?: boolean
+    completedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    planItem?: boolean | ExercisePlanItemDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["exerciseCompletion"]>
+
+  export type ExerciseCompletionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    planItemId?: boolean
+    date?: boolean
+    completedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    planItem?: boolean | ExercisePlanItemDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["exerciseCompletion"]>
+
+  export type ExerciseCompletionSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    planItemId?: boolean
+    date?: boolean
+    completedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    planItem?: boolean | ExercisePlanItemDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["exerciseCompletion"]>
+
+  export type ExerciseCompletionSelectScalar = {
+    id?: boolean
+    userId?: boolean
+    planItemId?: boolean
+    date?: boolean
+    completedAt?: boolean
+  }
+
+  export type ExerciseCompletionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "planItemId" | "date" | "completedAt", ExtArgs["result"]["exerciseCompletion"]>
+  export type ExerciseCompletionInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    planItem?: boolean | ExercisePlanItemDefaultArgs<ExtArgs>
+  }
+  export type ExerciseCompletionIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    planItem?: boolean | ExercisePlanItemDefaultArgs<ExtArgs>
+  }
+  export type ExerciseCompletionIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+    planItem?: boolean | ExercisePlanItemDefaultArgs<ExtArgs>
+  }
+
+  export type $ExerciseCompletionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ExerciseCompletion"
+    objects: {
+      user: Prisma.$UserPayload<ExtArgs>
+      planItem: Prisma.$ExercisePlanItemPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      userId: string
+      planItemId: string
+      date: string
+      completedAt: Date
+    }, ExtArgs["result"]["exerciseCompletion"]>
+    composites: {}
+  }
+
+  type ExerciseCompletionGetPayload<S extends boolean | null | undefined | ExerciseCompletionDefaultArgs> = $Result.GetResult<Prisma.$ExerciseCompletionPayload, S>
+
+  type ExerciseCompletionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<ExerciseCompletionFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: ExerciseCompletionCountAggregateInputType | true
+    }
+
+  export interface ExerciseCompletionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ExerciseCompletion'], meta: { name: 'ExerciseCompletion' } }
+    /**
+     * Find zero or one ExerciseCompletion that matches the filter.
+     * @param {ExerciseCompletionFindUniqueArgs} args - Arguments to find a ExerciseCompletion
+     * @example
+     * // Get one ExerciseCompletion
+     * const exerciseCompletion = await prisma.exerciseCompletion.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ExerciseCompletionFindUniqueArgs>(args: SelectSubset<T, ExerciseCompletionFindUniqueArgs<ExtArgs>>): Prisma__ExerciseCompletionClient<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one ExerciseCompletion that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {ExerciseCompletionFindUniqueOrThrowArgs} args - Arguments to find a ExerciseCompletion
+     * @example
+     * // Get one ExerciseCompletion
+     * const exerciseCompletion = await prisma.exerciseCompletion.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ExerciseCompletionFindUniqueOrThrowArgs>(args: SelectSubset<T, ExerciseCompletionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ExerciseCompletionClient<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ExerciseCompletion that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ExerciseCompletionFindFirstArgs} args - Arguments to find a ExerciseCompletion
+     * @example
+     * // Get one ExerciseCompletion
+     * const exerciseCompletion = await prisma.exerciseCompletion.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ExerciseCompletionFindFirstArgs>(args?: SelectSubset<T, ExerciseCompletionFindFirstArgs<ExtArgs>>): Prisma__ExerciseCompletionClient<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ExerciseCompletion that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ExerciseCompletionFindFirstOrThrowArgs} args - Arguments to find a ExerciseCompletion
+     * @example
+     * // Get one ExerciseCompletion
+     * const exerciseCompletion = await prisma.exerciseCompletion.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ExerciseCompletionFindFirstOrThrowArgs>(args?: SelectSubset<T, ExerciseCompletionFindFirstOrThrowArgs<ExtArgs>>): Prisma__ExerciseCompletionClient<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more ExerciseCompletions that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ExerciseCompletionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ExerciseCompletions
+     * const exerciseCompletions = await prisma.exerciseCompletion.findMany()
+     * 
+     * // Get first 10 ExerciseCompletions
+     * const exerciseCompletions = await prisma.exerciseCompletion.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const exerciseCompletionWithIdOnly = await prisma.exerciseCompletion.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ExerciseCompletionFindManyArgs>(args?: SelectSubset<T, ExerciseCompletionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a ExerciseCompletion.
+     * @param {ExerciseCompletionCreateArgs} args - Arguments to create a ExerciseCompletion.
+     * @example
+     * // Create one ExerciseCompletion
+     * const ExerciseCompletion = await prisma.exerciseCompletion.create({
+     *   data: {
+     *     // ... data to create a ExerciseCompletion
+     *   }
+     * })
+     * 
+     */
+    create<T extends ExerciseCompletionCreateArgs>(args: SelectSubset<T, ExerciseCompletionCreateArgs<ExtArgs>>): Prisma__ExerciseCompletionClient<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many ExerciseCompletions.
+     * @param {ExerciseCompletionCreateManyArgs} args - Arguments to create many ExerciseCompletions.
+     * @example
+     * // Create many ExerciseCompletions
+     * const exerciseCompletion = await prisma.exerciseCompletion.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ExerciseCompletionCreateManyArgs>(args?: SelectSubset<T, ExerciseCompletionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ExerciseCompletions and returns the data saved in the database.
+     * @param {ExerciseCompletionCreateManyAndReturnArgs} args - Arguments to create many ExerciseCompletions.
+     * @example
+     * // Create many ExerciseCompletions
+     * const exerciseCompletion = await prisma.exerciseCompletion.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ExerciseCompletions and only return the `id`
+     * const exerciseCompletionWithIdOnly = await prisma.exerciseCompletion.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ExerciseCompletionCreateManyAndReturnArgs>(args?: SelectSubset<T, ExerciseCompletionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a ExerciseCompletion.
+     * @param {ExerciseCompletionDeleteArgs} args - Arguments to delete one ExerciseCompletion.
+     * @example
+     * // Delete one ExerciseCompletion
+     * const ExerciseCompletion = await prisma.exerciseCompletion.delete({
+     *   where: {
+     *     // ... filter to delete one ExerciseCompletion
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ExerciseCompletionDeleteArgs>(args: SelectSubset<T, ExerciseCompletionDeleteArgs<ExtArgs>>): Prisma__ExerciseCompletionClient<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one ExerciseCompletion.
+     * @param {ExerciseCompletionUpdateArgs} args - Arguments to update one ExerciseCompletion.
+     * @example
+     * // Update one ExerciseCompletion
+     * const exerciseCompletion = await prisma.exerciseCompletion.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ExerciseCompletionUpdateArgs>(args: SelectSubset<T, ExerciseCompletionUpdateArgs<ExtArgs>>): Prisma__ExerciseCompletionClient<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more ExerciseCompletions.
+     * @param {ExerciseCompletionDeleteManyArgs} args - Arguments to filter ExerciseCompletions to delete.
+     * @example
+     * // Delete a few ExerciseCompletions
+     * const { count } = await prisma.exerciseCompletion.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ExerciseCompletionDeleteManyArgs>(args?: SelectSubset<T, ExerciseCompletionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ExerciseCompletions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ExerciseCompletionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ExerciseCompletions
+     * const exerciseCompletion = await prisma.exerciseCompletion.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ExerciseCompletionUpdateManyArgs>(args: SelectSubset<T, ExerciseCompletionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ExerciseCompletions and returns the data updated in the database.
+     * @param {ExerciseCompletionUpdateManyAndReturnArgs} args - Arguments to update many ExerciseCompletions.
+     * @example
+     * // Update many ExerciseCompletions
+     * const exerciseCompletion = await prisma.exerciseCompletion.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more ExerciseCompletions and only return the `id`
+     * const exerciseCompletionWithIdOnly = await prisma.exerciseCompletion.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends ExerciseCompletionUpdateManyAndReturnArgs>(args: SelectSubset<T, ExerciseCompletionUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one ExerciseCompletion.
+     * @param {ExerciseCompletionUpsertArgs} args - Arguments to update or create a ExerciseCompletion.
+     * @example
+     * // Update or create a ExerciseCompletion
+     * const exerciseCompletion = await prisma.exerciseCompletion.upsert({
+     *   create: {
+     *     // ... data to create a ExerciseCompletion
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ExerciseCompletion we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ExerciseCompletionUpsertArgs>(args: SelectSubset<T, ExerciseCompletionUpsertArgs<ExtArgs>>): Prisma__ExerciseCompletionClient<$Result.GetResult<Prisma.$ExerciseCompletionPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of ExerciseCompletions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ExerciseCompletionCountArgs} args - Arguments to filter ExerciseCompletions to count.
+     * @example
+     * // Count the number of ExerciseCompletions
+     * const count = await prisma.exerciseCompletion.count({
+     *   where: {
+     *     // ... the filter for the ExerciseCompletions we want to count
+     *   }
+     * })
+    **/
+    count<T extends ExerciseCompletionCountArgs>(
+      args?: Subset<T, ExerciseCompletionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ExerciseCompletionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ExerciseCompletion.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ExerciseCompletionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ExerciseCompletionAggregateArgs>(args: Subset<T, ExerciseCompletionAggregateArgs>): Prisma.PrismaPromise<GetExerciseCompletionAggregateType<T>>
+
+    /**
+     * Group by ExerciseCompletion.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ExerciseCompletionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ExerciseCompletionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ExerciseCompletionGroupByArgs['orderBy'] }
+        : { orderBy?: ExerciseCompletionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ExerciseCompletionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetExerciseCompletionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ExerciseCompletion model
+   */
+  readonly fields: ExerciseCompletionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ExerciseCompletion.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ExerciseCompletionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    planItem<T extends ExercisePlanItemDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ExercisePlanItemDefaultArgs<ExtArgs>>): Prisma__ExercisePlanItemClient<$Result.GetResult<Prisma.$ExercisePlanItemPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ExerciseCompletion model
+   */
+  interface ExerciseCompletionFieldRefs {
+    readonly id: FieldRef<"ExerciseCompletion", 'String'>
+    readonly userId: FieldRef<"ExerciseCompletion", 'String'>
+    readonly planItemId: FieldRef<"ExerciseCompletion", 'String'>
+    readonly date: FieldRef<"ExerciseCompletion", 'String'>
+    readonly completedAt: FieldRef<"ExerciseCompletion", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ExerciseCompletion findUnique
+   */
+  export type ExerciseCompletionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    /**
+     * Filter, which ExerciseCompletion to fetch.
+     */
+    where: ExerciseCompletionWhereUniqueInput
+  }
+
+  /**
+   * ExerciseCompletion findUniqueOrThrow
+   */
+  export type ExerciseCompletionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    /**
+     * Filter, which ExerciseCompletion to fetch.
+     */
+    where: ExerciseCompletionWhereUniqueInput
+  }
+
+  /**
+   * ExerciseCompletion findFirst
+   */
+  export type ExerciseCompletionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    /**
+     * Filter, which ExerciseCompletion to fetch.
+     */
+    where?: ExerciseCompletionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ExerciseCompletions to fetch.
+     */
+    orderBy?: ExerciseCompletionOrderByWithRelationInput | ExerciseCompletionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ExerciseCompletions.
+     */
+    cursor?: ExerciseCompletionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ExerciseCompletions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ExerciseCompletions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ExerciseCompletions.
+     */
+    distinct?: ExerciseCompletionScalarFieldEnum | ExerciseCompletionScalarFieldEnum[]
+  }
+
+  /**
+   * ExerciseCompletion findFirstOrThrow
+   */
+  export type ExerciseCompletionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    /**
+     * Filter, which ExerciseCompletion to fetch.
+     */
+    where?: ExerciseCompletionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ExerciseCompletions to fetch.
+     */
+    orderBy?: ExerciseCompletionOrderByWithRelationInput | ExerciseCompletionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ExerciseCompletions.
+     */
+    cursor?: ExerciseCompletionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ExerciseCompletions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ExerciseCompletions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ExerciseCompletions.
+     */
+    distinct?: ExerciseCompletionScalarFieldEnum | ExerciseCompletionScalarFieldEnum[]
+  }
+
+  /**
+   * ExerciseCompletion findMany
+   */
+  export type ExerciseCompletionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    /**
+     * Filter, which ExerciseCompletions to fetch.
+     */
+    where?: ExerciseCompletionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ExerciseCompletions to fetch.
+     */
+    orderBy?: ExerciseCompletionOrderByWithRelationInput | ExerciseCompletionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ExerciseCompletions.
+     */
+    cursor?: ExerciseCompletionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ExerciseCompletions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ExerciseCompletions.
+     */
+    skip?: number
+    distinct?: ExerciseCompletionScalarFieldEnum | ExerciseCompletionScalarFieldEnum[]
+  }
+
+  /**
+   * ExerciseCompletion create
+   */
+  export type ExerciseCompletionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    /**
+     * The data needed to create a ExerciseCompletion.
+     */
+    data: XOR<ExerciseCompletionCreateInput, ExerciseCompletionUncheckedCreateInput>
+  }
+
+  /**
+   * ExerciseCompletion createMany
+   */
+  export type ExerciseCompletionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ExerciseCompletions.
+     */
+    data: ExerciseCompletionCreateManyInput | ExerciseCompletionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ExerciseCompletion createManyAndReturn
+   */
+  export type ExerciseCompletionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * The data used to create many ExerciseCompletions.
+     */
+    data: ExerciseCompletionCreateManyInput | ExerciseCompletionCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ExerciseCompletion update
+   */
+  export type ExerciseCompletionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    /**
+     * The data needed to update a ExerciseCompletion.
+     */
+    data: XOR<ExerciseCompletionUpdateInput, ExerciseCompletionUncheckedUpdateInput>
+    /**
+     * Choose, which ExerciseCompletion to update.
+     */
+    where: ExerciseCompletionWhereUniqueInput
+  }
+
+  /**
+   * ExerciseCompletion updateMany
+   */
+  export type ExerciseCompletionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ExerciseCompletions.
+     */
+    data: XOR<ExerciseCompletionUpdateManyMutationInput, ExerciseCompletionUncheckedUpdateManyInput>
+    /**
+     * Filter which ExerciseCompletions to update
+     */
+    where?: ExerciseCompletionWhereInput
+    /**
+     * Limit how many ExerciseCompletions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * ExerciseCompletion updateManyAndReturn
+   */
+  export type ExerciseCompletionUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * The data used to update ExerciseCompletions.
+     */
+    data: XOR<ExerciseCompletionUpdateManyMutationInput, ExerciseCompletionUncheckedUpdateManyInput>
+    /**
+     * Filter which ExerciseCompletions to update
+     */
+    where?: ExerciseCompletionWhereInput
+    /**
+     * Limit how many ExerciseCompletions to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ExerciseCompletion upsert
+   */
+  export type ExerciseCompletionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    /**
+     * The filter to search for the ExerciseCompletion to update in case it exists.
+     */
+    where: ExerciseCompletionWhereUniqueInput
+    /**
+     * In case the ExerciseCompletion found by the `where` argument doesn't exist, create a new ExerciseCompletion with this data.
+     */
+    create: XOR<ExerciseCompletionCreateInput, ExerciseCompletionUncheckedCreateInput>
+    /**
+     * In case the ExerciseCompletion was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ExerciseCompletionUpdateInput, ExerciseCompletionUncheckedUpdateInput>
+  }
+
+  /**
+   * ExerciseCompletion delete
+   */
+  export type ExerciseCompletionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
+    /**
+     * Filter which ExerciseCompletion to delete.
+     */
+    where: ExerciseCompletionWhereUniqueInput
+  }
+
+  /**
+   * ExerciseCompletion deleteMany
+   */
+  export type ExerciseCompletionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ExerciseCompletions to delete
+     */
+    where?: ExerciseCompletionWhereInput
+    /**
+     * Limit how many ExerciseCompletions to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * ExerciseCompletion without action
+   */
+  export type ExerciseCompletionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ExerciseCompletion
+     */
+    select?: ExerciseCompletionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ExerciseCompletion
+     */
+    omit?: ExerciseCompletionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ExerciseCompletionInclude<ExtArgs> | null
   }
 
 
@@ -5190,6 +6445,7 @@ export namespace Prisma {
     visualUrl: string | null
     visualMode: string | null
     chatNote: string | null
+    reviewedAt: Date | null
     completed: boolean | null
     sourceEntryId: string | null
     createdAt: Date | null
@@ -5206,6 +6462,7 @@ export namespace Prisma {
     visualUrl: string | null
     visualMode: string | null
     chatNote: string | null
+    reviewedAt: Date | null
     completed: boolean | null
     sourceEntryId: string | null
     createdAt: Date | null
@@ -5226,6 +6483,7 @@ export namespace Prisma {
     visualMode: number
     chatNote: number
     transcript: number
+    reviewedAt: number
     completed: number
     sourceEntryId: number
     createdAt: number
@@ -5244,6 +6502,7 @@ export namespace Prisma {
     visualUrl?: true
     visualMode?: true
     chatNote?: true
+    reviewedAt?: true
     completed?: true
     sourceEntryId?: true
     createdAt?: true
@@ -5260,6 +6519,7 @@ export namespace Prisma {
     visualUrl?: true
     visualMode?: true
     chatNote?: true
+    reviewedAt?: true
     completed?: true
     sourceEntryId?: true
     createdAt?: true
@@ -5280,6 +6540,7 @@ export namespace Prisma {
     visualMode?: true
     chatNote?: true
     transcript?: true
+    reviewedAt?: true
     completed?: true
     sourceEntryId?: true
     createdAt?: true
@@ -5373,6 +6634,7 @@ export namespace Prisma {
     visualMode: string
     chatNote: string | null
     transcript: JsonValue | null
+    reviewedAt: Date | null
     completed: boolean
     sourceEntryId: string | null
     createdAt: Date
@@ -5410,6 +6672,7 @@ export namespace Prisma {
     visualMode?: boolean
     chatNote?: boolean
     transcript?: boolean
+    reviewedAt?: boolean
     completed?: boolean
     sourceEntryId?: boolean
     createdAt?: boolean
@@ -5431,6 +6694,7 @@ export namespace Prisma {
     visualMode?: boolean
     chatNote?: boolean
     transcript?: boolean
+    reviewedAt?: boolean
     completed?: boolean
     sourceEntryId?: boolean
     createdAt?: boolean
@@ -5452,6 +6716,7 @@ export namespace Prisma {
     visualMode?: boolean
     chatNote?: boolean
     transcript?: boolean
+    reviewedAt?: boolean
     completed?: boolean
     sourceEntryId?: boolean
     createdAt?: boolean
@@ -5473,13 +6738,14 @@ export namespace Prisma {
     visualMode?: boolean
     chatNote?: boolean
     transcript?: boolean
+    reviewedAt?: boolean
     completed?: boolean
     sourceEntryId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type MealEntryOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "date" | "timestamp" | "slot" | "title" | "ingredients" | "macros" | "assumptions" | "visualUrl" | "visualMode" | "chatNote" | "transcript" | "completed" | "sourceEntryId" | "createdAt" | "updatedAt", ExtArgs["result"]["mealEntry"]>
+  export type MealEntryOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "date" | "timestamp" | "slot" | "title" | "ingredients" | "macros" | "assumptions" | "visualUrl" | "visualMode" | "chatNote" | "transcript" | "reviewedAt" | "completed" | "sourceEntryId" | "createdAt" | "updatedAt", ExtArgs["result"]["mealEntry"]>
   export type MealEntryInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     user?: boolean | UserDefaultArgs<ExtArgs>
   }
@@ -5509,6 +6775,7 @@ export namespace Prisma {
       visualMode: string
       chatNote: string | null
       transcript: Prisma.JsonValue | null
+      reviewedAt: Date | null
       completed: boolean
       sourceEntryId: string | null
       createdAt: Date
@@ -5950,6 +7217,7 @@ export namespace Prisma {
     readonly visualMode: FieldRef<"MealEntry", 'String'>
     readonly chatNote: FieldRef<"MealEntry", 'String'>
     readonly transcript: FieldRef<"MealEntry", 'Json'>
+    readonly reviewedAt: FieldRef<"MealEntry", 'DateTime'>
     readonly completed: FieldRef<"MealEntry", 'Boolean'>
     readonly sourceEntryId: FieldRef<"MealEntry", 'String'>
     readonly createdAt: FieldRef<"MealEntry", 'DateTime'>
@@ -8686,6 +9954,17 @@ export namespace Prisma {
   export type ExercisePlanItemScalarFieldEnum = (typeof ExercisePlanItemScalarFieldEnum)[keyof typeof ExercisePlanItemScalarFieldEnum]
 
 
+  export const ExerciseCompletionScalarFieldEnum: {
+    id: 'id',
+    userId: 'userId',
+    planItemId: 'planItemId',
+    date: 'date',
+    completedAt: 'completedAt'
+  };
+
+  export type ExerciseCompletionScalarFieldEnum = (typeof ExerciseCompletionScalarFieldEnum)[keyof typeof ExerciseCompletionScalarFieldEnum]
+
+
   export const MealEntryScalarFieldEnum: {
     id: 'id',
     userId: 'userId',
@@ -8700,6 +9979,7 @@ export namespace Prisma {
     visualMode: 'visualMode',
     chatNote: 'chatNote',
     transcript: 'transcript',
+    reviewedAt: 'reviewedAt',
     completed: 'completed',
     sourceEntryId: 'sourceEntryId',
     createdAt: 'createdAt',
@@ -8888,6 +10168,7 @@ export namespace Prisma {
     progress?: ProgressListRelationFilter
     mealEntries?: MealEntryListRelationFilter
     exercisePlans?: ExercisePlanListRelationFilter
+    exerciseCompletions?: ExerciseCompletionListRelationFilter
     preferences?: XOR<UserPreferenceNullableScalarRelationFilter, UserPreferenceWhereInput> | null
   }
 
@@ -8908,6 +10189,7 @@ export namespace Prisma {
     progress?: ProgressOrderByRelationAggregateInput
     mealEntries?: MealEntryOrderByRelationAggregateInput
     exercisePlans?: ExercisePlanOrderByRelationAggregateInput
+    exerciseCompletions?: ExerciseCompletionOrderByRelationAggregateInput
     preferences?: UserPreferenceOrderByWithRelationInput
   }
 
@@ -8931,6 +10213,7 @@ export namespace Prisma {
     progress?: ProgressListRelationFilter
     mealEntries?: MealEntryListRelationFilter
     exercisePlans?: ExercisePlanListRelationFilter
+    exerciseCompletions?: ExerciseCompletionListRelationFilter
     preferences?: XOR<UserPreferenceNullableScalarRelationFilter, UserPreferenceWhereInput> | null
   }, "id" | "clerkId" | "email">
 
@@ -9095,6 +10378,7 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"ExercisePlanItem"> | Date | string
     updatedAt?: DateTimeFilter<"ExercisePlanItem"> | Date | string
     plan?: XOR<ExercisePlanScalarRelationFilter, ExercisePlanWhereInput>
+    completions?: ExerciseCompletionListRelationFilter
   }
 
   export type ExercisePlanItemOrderByWithRelationInput = {
@@ -9115,6 +10399,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     plan?: ExercisePlanOrderByWithRelationInput
+    completions?: ExerciseCompletionOrderByRelationAggregateInput
   }
 
   export type ExercisePlanItemWhereUniqueInput = Prisma.AtLeast<{
@@ -9138,6 +10423,7 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"ExercisePlanItem"> | Date | string
     updatedAt?: DateTimeFilter<"ExercisePlanItem"> | Date | string
     plan?: XOR<ExercisePlanScalarRelationFilter, ExercisePlanWhereInput>
+    completions?: ExerciseCompletionListRelationFilter
   }, "id">
 
   export type ExercisePlanItemOrderByWithAggregationInput = {
@@ -9186,6 +10472,65 @@ export namespace Prisma {
     updatedAt?: DateTimeWithAggregatesFilter<"ExercisePlanItem"> | Date | string
   }
 
+  export type ExerciseCompletionWhereInput = {
+    AND?: ExerciseCompletionWhereInput | ExerciseCompletionWhereInput[]
+    OR?: ExerciseCompletionWhereInput[]
+    NOT?: ExerciseCompletionWhereInput | ExerciseCompletionWhereInput[]
+    id?: StringFilter<"ExerciseCompletion"> | string
+    userId?: StringFilter<"ExerciseCompletion"> | string
+    planItemId?: StringFilter<"ExerciseCompletion"> | string
+    date?: StringFilter<"ExerciseCompletion"> | string
+    completedAt?: DateTimeFilter<"ExerciseCompletion"> | Date | string
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+    planItem?: XOR<ExercisePlanItemScalarRelationFilter, ExercisePlanItemWhereInput>
+  }
+
+  export type ExerciseCompletionOrderByWithRelationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    planItemId?: SortOrder
+    date?: SortOrder
+    completedAt?: SortOrder
+    user?: UserOrderByWithRelationInput
+    planItem?: ExercisePlanItemOrderByWithRelationInput
+  }
+
+  export type ExerciseCompletionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    planItemId_date?: ExerciseCompletionPlanItemIdDateCompoundUniqueInput
+    AND?: ExerciseCompletionWhereInput | ExerciseCompletionWhereInput[]
+    OR?: ExerciseCompletionWhereInput[]
+    NOT?: ExerciseCompletionWhereInput | ExerciseCompletionWhereInput[]
+    userId?: StringFilter<"ExerciseCompletion"> | string
+    planItemId?: StringFilter<"ExerciseCompletion"> | string
+    date?: StringFilter<"ExerciseCompletion"> | string
+    completedAt?: DateTimeFilter<"ExerciseCompletion"> | Date | string
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+    planItem?: XOR<ExercisePlanItemScalarRelationFilter, ExercisePlanItemWhereInput>
+  }, "id" | "planItemId_date">
+
+  export type ExerciseCompletionOrderByWithAggregationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    planItemId?: SortOrder
+    date?: SortOrder
+    completedAt?: SortOrder
+    _count?: ExerciseCompletionCountOrderByAggregateInput
+    _max?: ExerciseCompletionMaxOrderByAggregateInput
+    _min?: ExerciseCompletionMinOrderByAggregateInput
+  }
+
+  export type ExerciseCompletionScalarWhereWithAggregatesInput = {
+    AND?: ExerciseCompletionScalarWhereWithAggregatesInput | ExerciseCompletionScalarWhereWithAggregatesInput[]
+    OR?: ExerciseCompletionScalarWhereWithAggregatesInput[]
+    NOT?: ExerciseCompletionScalarWhereWithAggregatesInput | ExerciseCompletionScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ExerciseCompletion"> | string
+    userId?: StringWithAggregatesFilter<"ExerciseCompletion"> | string
+    planItemId?: StringWithAggregatesFilter<"ExerciseCompletion"> | string
+    date?: StringWithAggregatesFilter<"ExerciseCompletion"> | string
+    completedAt?: DateTimeWithAggregatesFilter<"ExerciseCompletion"> | Date | string
+  }
+
   export type MealEntryWhereInput = {
     AND?: MealEntryWhereInput | MealEntryWhereInput[]
     OR?: MealEntryWhereInput[]
@@ -9203,6 +10548,7 @@ export namespace Prisma {
     visualMode?: StringFilter<"MealEntry"> | string
     chatNote?: StringNullableFilter<"MealEntry"> | string | null
     transcript?: JsonNullableFilter<"MealEntry">
+    reviewedAt?: DateTimeNullableFilter<"MealEntry"> | Date | string | null
     completed?: BoolFilter<"MealEntry"> | boolean
     sourceEntryId?: StringNullableFilter<"MealEntry"> | string | null
     createdAt?: DateTimeFilter<"MealEntry"> | Date | string
@@ -9224,6 +10570,7 @@ export namespace Prisma {
     visualMode?: SortOrder
     chatNote?: SortOrderInput | SortOrder
     transcript?: SortOrderInput | SortOrder
+    reviewedAt?: SortOrderInput | SortOrder
     completed?: SortOrder
     sourceEntryId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
@@ -9248,6 +10595,7 @@ export namespace Prisma {
     visualMode?: StringFilter<"MealEntry"> | string
     chatNote?: StringNullableFilter<"MealEntry"> | string | null
     transcript?: JsonNullableFilter<"MealEntry">
+    reviewedAt?: DateTimeNullableFilter<"MealEntry"> | Date | string | null
     completed?: BoolFilter<"MealEntry"> | boolean
     sourceEntryId?: StringNullableFilter<"MealEntry"> | string | null
     createdAt?: DateTimeFilter<"MealEntry"> | Date | string
@@ -9269,6 +10617,7 @@ export namespace Prisma {
     visualMode?: SortOrder
     chatNote?: SortOrderInput | SortOrder
     transcript?: SortOrderInput | SortOrder
+    reviewedAt?: SortOrderInput | SortOrder
     completed?: SortOrder
     sourceEntryId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
@@ -9295,6 +10644,7 @@ export namespace Prisma {
     visualMode?: StringWithAggregatesFilter<"MealEntry"> | string
     chatNote?: StringNullableWithAggregatesFilter<"MealEntry"> | string | null
     transcript?: JsonNullableWithAggregatesFilter<"MealEntry">
+    reviewedAt?: DateTimeNullableWithAggregatesFilter<"MealEntry"> | Date | string | null
     completed?: BoolWithAggregatesFilter<"MealEntry"> | boolean
     sourceEntryId?: StringNullableWithAggregatesFilter<"MealEntry"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"MealEntry"> | Date | string
@@ -9452,6 +10802,7 @@ export namespace Prisma {
     progress?: ProgressCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
+    exerciseCompletions?: ExerciseCompletionCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceCreateNestedOneWithoutUserInput
   }
 
@@ -9472,6 +10823,7 @@ export namespace Prisma {
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
+    exerciseCompletions?: ExerciseCompletionUncheckedCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   }
 
@@ -9492,6 +10844,7 @@ export namespace Prisma {
     progress?: ProgressUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
+    exerciseCompletions?: ExerciseCompletionUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
   }
 
@@ -9512,6 +10865,7 @@ export namespace Prisma {
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
+    exerciseCompletions?: ExerciseCompletionUncheckedUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   }
 
@@ -9695,6 +11049,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     plan: ExercisePlanCreateNestedOneWithoutItemsInput
+    completions?: ExerciseCompletionCreateNestedManyWithoutPlanItemInput
   }
 
   export type ExercisePlanItemUncheckedCreateInput = {
@@ -9714,6 +11069,7 @@ export namespace Prisma {
     completedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    completions?: ExerciseCompletionUncheckedCreateNestedManyWithoutPlanItemInput
   }
 
   export type ExercisePlanItemUpdateInput = {
@@ -9733,6 +11089,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     plan?: ExercisePlanUpdateOneRequiredWithoutItemsNestedInput
+    completions?: ExerciseCompletionUpdateManyWithoutPlanItemNestedInput
   }
 
   export type ExercisePlanItemUncheckedUpdateInput = {
@@ -9752,6 +11109,7 @@ export namespace Prisma {
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    completions?: ExerciseCompletionUncheckedUpdateManyWithoutPlanItemNestedInput
   }
 
   export type ExercisePlanItemCreateManyInput = {
@@ -9810,6 +11168,60 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type ExerciseCompletionCreateInput = {
+    id?: string
+    date: string
+    completedAt?: Date | string
+    user: UserCreateNestedOneWithoutExerciseCompletionsInput
+    planItem: ExercisePlanItemCreateNestedOneWithoutCompletionsInput
+  }
+
+  export type ExerciseCompletionUncheckedCreateInput = {
+    id?: string
+    userId: string
+    planItemId: string
+    date: string
+    completedAt?: Date | string
+  }
+
+  export type ExerciseCompletionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    completedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    user?: UserUpdateOneRequiredWithoutExerciseCompletionsNestedInput
+    planItem?: ExercisePlanItemUpdateOneRequiredWithoutCompletionsNestedInput
+  }
+
+  export type ExerciseCompletionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    planItemId?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    completedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ExerciseCompletionCreateManyInput = {
+    id?: string
+    userId: string
+    planItemId: string
+    date: string
+    completedAt?: Date | string
+  }
+
+  export type ExerciseCompletionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    completedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ExerciseCompletionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    planItemId?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    completedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type MealEntryCreateInput = {
     id?: string
     date: string
@@ -9823,6 +11235,7 @@ export namespace Prisma {
     visualMode?: string
     chatNote?: string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: Date | string | null
     completed?: boolean
     sourceEntryId?: string | null
     createdAt?: Date | string
@@ -9844,6 +11257,7 @@ export namespace Prisma {
     visualMode?: string
     chatNote?: string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: Date | string | null
     completed?: boolean
     sourceEntryId?: string | null
     createdAt?: Date | string
@@ -9863,6 +11277,7 @@ export namespace Prisma {
     visualMode?: StringFieldUpdateOperationsInput | string
     chatNote?: NullableStringFieldUpdateOperationsInput | string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     completed?: BoolFieldUpdateOperationsInput | boolean
     sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -9884,6 +11299,7 @@ export namespace Prisma {
     visualMode?: StringFieldUpdateOperationsInput | string
     chatNote?: NullableStringFieldUpdateOperationsInput | string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     completed?: BoolFieldUpdateOperationsInput | boolean
     sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -9904,6 +11320,7 @@ export namespace Prisma {
     visualMode?: string
     chatNote?: string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: Date | string | null
     completed?: boolean
     sourceEntryId?: string | null
     createdAt?: Date | string
@@ -9923,6 +11340,7 @@ export namespace Prisma {
     visualMode?: StringFieldUpdateOperationsInput | string
     chatNote?: NullableStringFieldUpdateOperationsInput | string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     completed?: BoolFieldUpdateOperationsInput | boolean
     sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -9943,6 +11361,7 @@ export namespace Prisma {
     visualMode?: StringFieldUpdateOperationsInput | string
     chatNote?: NullableStringFieldUpdateOperationsInput | string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     completed?: BoolFieldUpdateOperationsInput | boolean
     sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -10168,6 +11587,12 @@ export namespace Prisma {
     none?: ExercisePlanWhereInput
   }
 
+  export type ExerciseCompletionListRelationFilter = {
+    every?: ExerciseCompletionWhereInput
+    some?: ExerciseCompletionWhereInput
+    none?: ExerciseCompletionWhereInput
+  }
+
   export type UserPreferenceNullableScalarRelationFilter = {
     is?: UserPreferenceWhereInput | null
     isNot?: UserPreferenceWhereInput | null
@@ -10187,6 +11612,10 @@ export namespace Prisma {
   }
 
   export type ExercisePlanOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type ExerciseCompletionOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -10549,6 +11978,40 @@ export namespace Prisma {
     durationMinutes?: SortOrder
     calories?: SortOrder
   }
+
+  export type ExercisePlanItemScalarRelationFilter = {
+    is?: ExercisePlanItemWhereInput
+    isNot?: ExercisePlanItemWhereInput
+  }
+
+  export type ExerciseCompletionPlanItemIdDateCompoundUniqueInput = {
+    planItemId: string
+    date: string
+  }
+
+  export type ExerciseCompletionCountOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    planItemId?: SortOrder
+    date?: SortOrder
+    completedAt?: SortOrder
+  }
+
+  export type ExerciseCompletionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    planItemId?: SortOrder
+    date?: SortOrder
+    completedAt?: SortOrder
+  }
+
+  export type ExerciseCompletionMinOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    planItemId?: SortOrder
+    date?: SortOrder
+    completedAt?: SortOrder
+  }
   export type JsonFilter<$PrismaModel = never> =
     | PatchUndefined<
         Either<Required<JsonFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonFilterBase<$PrismaModel>>, 'path'>>,
@@ -10610,6 +12073,7 @@ export namespace Prisma {
     visualMode?: SortOrder
     chatNote?: SortOrder
     transcript?: SortOrder
+    reviewedAt?: SortOrder
     completed?: SortOrder
     sourceEntryId?: SortOrder
     createdAt?: SortOrder
@@ -10626,6 +12090,7 @@ export namespace Prisma {
     visualUrl?: SortOrder
     visualMode?: SortOrder
     chatNote?: SortOrder
+    reviewedAt?: SortOrder
     completed?: SortOrder
     sourceEntryId?: SortOrder
     createdAt?: SortOrder
@@ -10642,6 +12107,7 @@ export namespace Prisma {
     visualUrl?: SortOrder
     visualMode?: SortOrder
     chatNote?: SortOrder
+    reviewedAt?: SortOrder
     completed?: SortOrder
     sourceEntryId?: SortOrder
     createdAt?: SortOrder
@@ -10801,6 +12267,13 @@ export namespace Prisma {
     connect?: ExercisePlanWhereUniqueInput | ExercisePlanWhereUniqueInput[]
   }
 
+  export type ExerciseCompletionCreateNestedManyWithoutUserInput = {
+    create?: XOR<ExerciseCompletionCreateWithoutUserInput, ExerciseCompletionUncheckedCreateWithoutUserInput> | ExerciseCompletionCreateWithoutUserInput[] | ExerciseCompletionUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: ExerciseCompletionCreateOrConnectWithoutUserInput | ExerciseCompletionCreateOrConnectWithoutUserInput[]
+    createMany?: ExerciseCompletionCreateManyUserInputEnvelope
+    connect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+  }
+
   export type UserPreferenceCreateNestedOneWithoutUserInput = {
     create?: XOR<UserPreferenceCreateWithoutUserInput, UserPreferenceUncheckedCreateWithoutUserInput>
     connectOrCreate?: UserPreferenceCreateOrConnectWithoutUserInput
@@ -10826,6 +12299,13 @@ export namespace Prisma {
     connectOrCreate?: ExercisePlanCreateOrConnectWithoutUserInput | ExercisePlanCreateOrConnectWithoutUserInput[]
     createMany?: ExercisePlanCreateManyUserInputEnvelope
     connect?: ExercisePlanWhereUniqueInput | ExercisePlanWhereUniqueInput[]
+  }
+
+  export type ExerciseCompletionUncheckedCreateNestedManyWithoutUserInput = {
+    create?: XOR<ExerciseCompletionCreateWithoutUserInput, ExerciseCompletionUncheckedCreateWithoutUserInput> | ExerciseCompletionCreateWithoutUserInput[] | ExerciseCompletionUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: ExerciseCompletionCreateOrConnectWithoutUserInput | ExerciseCompletionCreateOrConnectWithoutUserInput[]
+    createMany?: ExerciseCompletionCreateManyUserInputEnvelope
+    connect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
   }
 
   export type UserPreferenceUncheckedCreateNestedOneWithoutUserInput = {
@@ -10904,6 +12384,20 @@ export namespace Prisma {
     deleteMany?: ExercisePlanScalarWhereInput | ExercisePlanScalarWhereInput[]
   }
 
+  export type ExerciseCompletionUpdateManyWithoutUserNestedInput = {
+    create?: XOR<ExerciseCompletionCreateWithoutUserInput, ExerciseCompletionUncheckedCreateWithoutUserInput> | ExerciseCompletionCreateWithoutUserInput[] | ExerciseCompletionUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: ExerciseCompletionCreateOrConnectWithoutUserInput | ExerciseCompletionCreateOrConnectWithoutUserInput[]
+    upsert?: ExerciseCompletionUpsertWithWhereUniqueWithoutUserInput | ExerciseCompletionUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: ExerciseCompletionCreateManyUserInputEnvelope
+    set?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    disconnect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    delete?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    connect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    update?: ExerciseCompletionUpdateWithWhereUniqueWithoutUserInput | ExerciseCompletionUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: ExerciseCompletionUpdateManyWithWhereWithoutUserInput | ExerciseCompletionUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: ExerciseCompletionScalarWhereInput | ExerciseCompletionScalarWhereInput[]
+  }
+
   export type UserPreferenceUpdateOneWithoutUserNestedInput = {
     create?: XOR<UserPreferenceCreateWithoutUserInput, UserPreferenceUncheckedCreateWithoutUserInput>
     connectOrCreate?: UserPreferenceCreateOrConnectWithoutUserInput
@@ -10954,6 +12448,20 @@ export namespace Prisma {
     update?: ExercisePlanUpdateWithWhereUniqueWithoutUserInput | ExercisePlanUpdateWithWhereUniqueWithoutUserInput[]
     updateMany?: ExercisePlanUpdateManyWithWhereWithoutUserInput | ExercisePlanUpdateManyWithWhereWithoutUserInput[]
     deleteMany?: ExercisePlanScalarWhereInput | ExercisePlanScalarWhereInput[]
+  }
+
+  export type ExerciseCompletionUncheckedUpdateManyWithoutUserNestedInput = {
+    create?: XOR<ExerciseCompletionCreateWithoutUserInput, ExerciseCompletionUncheckedCreateWithoutUserInput> | ExerciseCompletionCreateWithoutUserInput[] | ExerciseCompletionUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: ExerciseCompletionCreateOrConnectWithoutUserInput | ExerciseCompletionCreateOrConnectWithoutUserInput[]
+    upsert?: ExerciseCompletionUpsertWithWhereUniqueWithoutUserInput | ExerciseCompletionUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: ExerciseCompletionCreateManyUserInputEnvelope
+    set?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    disconnect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    delete?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    connect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    update?: ExerciseCompletionUpdateWithWhereUniqueWithoutUserInput | ExerciseCompletionUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: ExerciseCompletionUpdateManyWithWhereWithoutUserInput | ExerciseCompletionUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: ExerciseCompletionScalarWhereInput | ExerciseCompletionScalarWhereInput[]
   }
 
   export type UserPreferenceUncheckedUpdateOneWithoutUserNestedInput = {
@@ -11044,12 +12552,82 @@ export namespace Prisma {
     connect?: ExercisePlanWhereUniqueInput
   }
 
+  export type ExerciseCompletionCreateNestedManyWithoutPlanItemInput = {
+    create?: XOR<ExerciseCompletionCreateWithoutPlanItemInput, ExerciseCompletionUncheckedCreateWithoutPlanItemInput> | ExerciseCompletionCreateWithoutPlanItemInput[] | ExerciseCompletionUncheckedCreateWithoutPlanItemInput[]
+    connectOrCreate?: ExerciseCompletionCreateOrConnectWithoutPlanItemInput | ExerciseCompletionCreateOrConnectWithoutPlanItemInput[]
+    createMany?: ExerciseCompletionCreateManyPlanItemInputEnvelope
+    connect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+  }
+
+  export type ExerciseCompletionUncheckedCreateNestedManyWithoutPlanItemInput = {
+    create?: XOR<ExerciseCompletionCreateWithoutPlanItemInput, ExerciseCompletionUncheckedCreateWithoutPlanItemInput> | ExerciseCompletionCreateWithoutPlanItemInput[] | ExerciseCompletionUncheckedCreateWithoutPlanItemInput[]
+    connectOrCreate?: ExerciseCompletionCreateOrConnectWithoutPlanItemInput | ExerciseCompletionCreateOrConnectWithoutPlanItemInput[]
+    createMany?: ExerciseCompletionCreateManyPlanItemInputEnvelope
+    connect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+  }
+
   export type ExercisePlanUpdateOneRequiredWithoutItemsNestedInput = {
     create?: XOR<ExercisePlanCreateWithoutItemsInput, ExercisePlanUncheckedCreateWithoutItemsInput>
     connectOrCreate?: ExercisePlanCreateOrConnectWithoutItemsInput
     upsert?: ExercisePlanUpsertWithoutItemsInput
     connect?: ExercisePlanWhereUniqueInput
     update?: XOR<XOR<ExercisePlanUpdateToOneWithWhereWithoutItemsInput, ExercisePlanUpdateWithoutItemsInput>, ExercisePlanUncheckedUpdateWithoutItemsInput>
+  }
+
+  export type ExerciseCompletionUpdateManyWithoutPlanItemNestedInput = {
+    create?: XOR<ExerciseCompletionCreateWithoutPlanItemInput, ExerciseCompletionUncheckedCreateWithoutPlanItemInput> | ExerciseCompletionCreateWithoutPlanItemInput[] | ExerciseCompletionUncheckedCreateWithoutPlanItemInput[]
+    connectOrCreate?: ExerciseCompletionCreateOrConnectWithoutPlanItemInput | ExerciseCompletionCreateOrConnectWithoutPlanItemInput[]
+    upsert?: ExerciseCompletionUpsertWithWhereUniqueWithoutPlanItemInput | ExerciseCompletionUpsertWithWhereUniqueWithoutPlanItemInput[]
+    createMany?: ExerciseCompletionCreateManyPlanItemInputEnvelope
+    set?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    disconnect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    delete?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    connect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    update?: ExerciseCompletionUpdateWithWhereUniqueWithoutPlanItemInput | ExerciseCompletionUpdateWithWhereUniqueWithoutPlanItemInput[]
+    updateMany?: ExerciseCompletionUpdateManyWithWhereWithoutPlanItemInput | ExerciseCompletionUpdateManyWithWhereWithoutPlanItemInput[]
+    deleteMany?: ExerciseCompletionScalarWhereInput | ExerciseCompletionScalarWhereInput[]
+  }
+
+  export type ExerciseCompletionUncheckedUpdateManyWithoutPlanItemNestedInput = {
+    create?: XOR<ExerciseCompletionCreateWithoutPlanItemInput, ExerciseCompletionUncheckedCreateWithoutPlanItemInput> | ExerciseCompletionCreateWithoutPlanItemInput[] | ExerciseCompletionUncheckedCreateWithoutPlanItemInput[]
+    connectOrCreate?: ExerciseCompletionCreateOrConnectWithoutPlanItemInput | ExerciseCompletionCreateOrConnectWithoutPlanItemInput[]
+    upsert?: ExerciseCompletionUpsertWithWhereUniqueWithoutPlanItemInput | ExerciseCompletionUpsertWithWhereUniqueWithoutPlanItemInput[]
+    createMany?: ExerciseCompletionCreateManyPlanItemInputEnvelope
+    set?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    disconnect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    delete?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    connect?: ExerciseCompletionWhereUniqueInput | ExerciseCompletionWhereUniqueInput[]
+    update?: ExerciseCompletionUpdateWithWhereUniqueWithoutPlanItemInput | ExerciseCompletionUpdateWithWhereUniqueWithoutPlanItemInput[]
+    updateMany?: ExerciseCompletionUpdateManyWithWhereWithoutPlanItemInput | ExerciseCompletionUpdateManyWithWhereWithoutPlanItemInput[]
+    deleteMany?: ExerciseCompletionScalarWhereInput | ExerciseCompletionScalarWhereInput[]
+  }
+
+  export type UserCreateNestedOneWithoutExerciseCompletionsInput = {
+    create?: XOR<UserCreateWithoutExerciseCompletionsInput, UserUncheckedCreateWithoutExerciseCompletionsInput>
+    connectOrCreate?: UserCreateOrConnectWithoutExerciseCompletionsInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type ExercisePlanItemCreateNestedOneWithoutCompletionsInput = {
+    create?: XOR<ExercisePlanItemCreateWithoutCompletionsInput, ExercisePlanItemUncheckedCreateWithoutCompletionsInput>
+    connectOrCreate?: ExercisePlanItemCreateOrConnectWithoutCompletionsInput
+    connect?: ExercisePlanItemWhereUniqueInput
+  }
+
+  export type UserUpdateOneRequiredWithoutExerciseCompletionsNestedInput = {
+    create?: XOR<UserCreateWithoutExerciseCompletionsInput, UserUncheckedCreateWithoutExerciseCompletionsInput>
+    connectOrCreate?: UserCreateOrConnectWithoutExerciseCompletionsInput
+    upsert?: UserUpsertWithoutExerciseCompletionsInput
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutExerciseCompletionsInput, UserUpdateWithoutExerciseCompletionsInput>, UserUncheckedUpdateWithoutExerciseCompletionsInput>
+  }
+
+  export type ExercisePlanItemUpdateOneRequiredWithoutCompletionsNestedInput = {
+    create?: XOR<ExercisePlanItemCreateWithoutCompletionsInput, ExercisePlanItemUncheckedCreateWithoutCompletionsInput>
+    connectOrCreate?: ExercisePlanItemCreateOrConnectWithoutCompletionsInput
+    upsert?: ExercisePlanItemUpsertWithoutCompletionsInput
+    connect?: ExercisePlanItemWhereUniqueInput
+    update?: XOR<XOR<ExercisePlanItemUpdateToOneWithWhereWithoutCompletionsInput, ExercisePlanItemUpdateWithoutCompletionsInput>, ExercisePlanItemUncheckedUpdateWithoutCompletionsInput>
   }
 
   export type UserCreateNestedOneWithoutMealEntriesInput = {
@@ -11398,6 +12976,7 @@ export namespace Prisma {
     visualMode?: string
     chatNote?: string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: Date | string | null
     completed?: boolean
     sourceEntryId?: string | null
     createdAt?: Date | string
@@ -11417,6 +12996,7 @@ export namespace Prisma {
     visualMode?: string
     chatNote?: string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: Date | string | null
     completed?: boolean
     sourceEntryId?: string | null
     createdAt?: Date | string
@@ -11472,6 +13052,30 @@ export namespace Prisma {
 
   export type ExercisePlanCreateManyUserInputEnvelope = {
     data: ExercisePlanCreateManyUserInput | ExercisePlanCreateManyUserInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ExerciseCompletionCreateWithoutUserInput = {
+    id?: string
+    date: string
+    completedAt?: Date | string
+    planItem: ExercisePlanItemCreateNestedOneWithoutCompletionsInput
+  }
+
+  export type ExerciseCompletionUncheckedCreateWithoutUserInput = {
+    id?: string
+    planItemId: string
+    date: string
+    completedAt?: Date | string
+  }
+
+  export type ExerciseCompletionCreateOrConnectWithoutUserInput = {
+    where: ExerciseCompletionWhereUniqueInput
+    create: XOR<ExerciseCompletionCreateWithoutUserInput, ExerciseCompletionUncheckedCreateWithoutUserInput>
+  }
+
+  export type ExerciseCompletionCreateManyUserInputEnvelope = {
+    data: ExerciseCompletionCreateManyUserInput | ExerciseCompletionCreateManyUserInput[]
     skipDuplicates?: boolean
   }
 
@@ -11560,6 +13164,7 @@ export namespace Prisma {
     visualMode?: StringFilter<"MealEntry"> | string
     chatNote?: StringNullableFilter<"MealEntry"> | string | null
     transcript?: JsonNullableFilter<"MealEntry">
+    reviewedAt?: DateTimeNullableFilter<"MealEntry"> | Date | string | null
     completed?: BoolFilter<"MealEntry"> | boolean
     sourceEntryId?: StringNullableFilter<"MealEntry"> | string | null
     createdAt?: DateTimeFilter<"MealEntry"> | Date | string
@@ -11599,6 +13204,33 @@ export namespace Prisma {
     completedAt?: DateTimeNullableFilter<"ExercisePlan"> | Date | string | null
     createdAt?: DateTimeFilter<"ExercisePlan"> | Date | string
     updatedAt?: DateTimeFilter<"ExercisePlan"> | Date | string
+  }
+
+  export type ExerciseCompletionUpsertWithWhereUniqueWithoutUserInput = {
+    where: ExerciseCompletionWhereUniqueInput
+    update: XOR<ExerciseCompletionUpdateWithoutUserInput, ExerciseCompletionUncheckedUpdateWithoutUserInput>
+    create: XOR<ExerciseCompletionCreateWithoutUserInput, ExerciseCompletionUncheckedCreateWithoutUserInput>
+  }
+
+  export type ExerciseCompletionUpdateWithWhereUniqueWithoutUserInput = {
+    where: ExerciseCompletionWhereUniqueInput
+    data: XOR<ExerciseCompletionUpdateWithoutUserInput, ExerciseCompletionUncheckedUpdateWithoutUserInput>
+  }
+
+  export type ExerciseCompletionUpdateManyWithWhereWithoutUserInput = {
+    where: ExerciseCompletionScalarWhereInput
+    data: XOR<ExerciseCompletionUpdateManyMutationInput, ExerciseCompletionUncheckedUpdateManyWithoutUserInput>
+  }
+
+  export type ExerciseCompletionScalarWhereInput = {
+    AND?: ExerciseCompletionScalarWhereInput | ExerciseCompletionScalarWhereInput[]
+    OR?: ExerciseCompletionScalarWhereInput[]
+    NOT?: ExerciseCompletionScalarWhereInput | ExerciseCompletionScalarWhereInput[]
+    id?: StringFilter<"ExerciseCompletion"> | string
+    userId?: StringFilter<"ExerciseCompletion"> | string
+    planItemId?: StringFilter<"ExerciseCompletion"> | string
+    date?: StringFilter<"ExerciseCompletion"> | string
+    completedAt?: DateTimeFilter<"ExerciseCompletion"> | Date | string
   }
 
   export type UserPreferenceUpsertWithoutUserInput = {
@@ -11646,6 +13278,7 @@ export namespace Prisma {
     diet_preference?: string | null
     progress?: ProgressCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
+    exerciseCompletions?: ExerciseCompletionCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceCreateNestedOneWithoutUserInput
   }
 
@@ -11665,6 +13298,7 @@ export namespace Prisma {
     diet_preference?: string | null
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
+    exerciseCompletions?: ExerciseCompletionUncheckedCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   }
 
@@ -11689,6 +13323,7 @@ export namespace Prisma {
     completedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    completions?: ExerciseCompletionCreateNestedManyWithoutPlanItemInput
   }
 
   export type ExercisePlanItemUncheckedCreateWithoutPlanInput = {
@@ -11707,6 +13342,7 @@ export namespace Prisma {
     completedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    completions?: ExerciseCompletionUncheckedCreateNestedManyWithoutPlanItemInput
   }
 
   export type ExercisePlanItemCreateOrConnectWithoutPlanInput = {
@@ -11746,6 +13382,7 @@ export namespace Prisma {
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
     progress?: ProgressUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
+    exerciseCompletions?: ExerciseCompletionUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
   }
 
@@ -11765,6 +13402,7 @@ export namespace Prisma {
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
+    exerciseCompletions?: ExerciseCompletionUncheckedUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   }
 
@@ -11843,6 +13481,30 @@ export namespace Prisma {
     create: XOR<ExercisePlanCreateWithoutItemsInput, ExercisePlanUncheckedCreateWithoutItemsInput>
   }
 
+  export type ExerciseCompletionCreateWithoutPlanItemInput = {
+    id?: string
+    date: string
+    completedAt?: Date | string
+    user: UserCreateNestedOneWithoutExerciseCompletionsInput
+  }
+
+  export type ExerciseCompletionUncheckedCreateWithoutPlanItemInput = {
+    id?: string
+    userId: string
+    date: string
+    completedAt?: Date | string
+  }
+
+  export type ExerciseCompletionCreateOrConnectWithoutPlanItemInput = {
+    where: ExerciseCompletionWhereUniqueInput
+    create: XOR<ExerciseCompletionCreateWithoutPlanItemInput, ExerciseCompletionUncheckedCreateWithoutPlanItemInput>
+  }
+
+  export type ExerciseCompletionCreateManyPlanItemInputEnvelope = {
+    data: ExerciseCompletionCreateManyPlanItemInput | ExerciseCompletionCreateManyPlanItemInput[]
+    skipDuplicates?: boolean
+  }
+
   export type ExercisePlanUpsertWithoutItemsInput = {
     update: XOR<ExercisePlanUpdateWithoutItemsInput, ExercisePlanUncheckedUpdateWithoutItemsInput>
     create: XOR<ExercisePlanCreateWithoutItemsInput, ExercisePlanUncheckedCreateWithoutItemsInput>
@@ -11886,6 +13548,210 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type ExerciseCompletionUpsertWithWhereUniqueWithoutPlanItemInput = {
+    where: ExerciseCompletionWhereUniqueInput
+    update: XOR<ExerciseCompletionUpdateWithoutPlanItemInput, ExerciseCompletionUncheckedUpdateWithoutPlanItemInput>
+    create: XOR<ExerciseCompletionCreateWithoutPlanItemInput, ExerciseCompletionUncheckedCreateWithoutPlanItemInput>
+  }
+
+  export type ExerciseCompletionUpdateWithWhereUniqueWithoutPlanItemInput = {
+    where: ExerciseCompletionWhereUniqueInput
+    data: XOR<ExerciseCompletionUpdateWithoutPlanItemInput, ExerciseCompletionUncheckedUpdateWithoutPlanItemInput>
+  }
+
+  export type ExerciseCompletionUpdateManyWithWhereWithoutPlanItemInput = {
+    where: ExerciseCompletionScalarWhereInput
+    data: XOR<ExerciseCompletionUpdateManyMutationInput, ExerciseCompletionUncheckedUpdateManyWithoutPlanItemInput>
+  }
+
+  export type UserCreateWithoutExerciseCompletionsInput = {
+    id?: string
+    clerkId: string
+    email: string
+    name?: string | null
+    age?: number | null
+    weight?: number | null
+    goals?: string | null
+    sex?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    activityLevel?: string | null
+    height?: number | null
+    diet_preference?: string | null
+    progress?: ProgressCreateNestedManyWithoutUserInput
+    mealEntries?: MealEntryCreateNestedManyWithoutUserInput
+    exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
+    preferences?: UserPreferenceCreateNestedOneWithoutUserInput
+  }
+
+  export type UserUncheckedCreateWithoutExerciseCompletionsInput = {
+    id?: string
+    clerkId: string
+    email: string
+    name?: string | null
+    age?: number | null
+    weight?: number | null
+    goals?: string | null
+    sex?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    activityLevel?: string | null
+    height?: number | null
+    diet_preference?: string | null
+    progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
+    mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
+    exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
+    preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
+  }
+
+  export type UserCreateOrConnectWithoutExerciseCompletionsInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutExerciseCompletionsInput, UserUncheckedCreateWithoutExerciseCompletionsInput>
+  }
+
+  export type ExercisePlanItemCreateWithoutCompletionsInput = {
+    id?: string
+    dayOfWeek: number
+    order?: number
+    name: string
+    category?: string
+    muscleGroup?: string | null
+    sets?: number | null
+    reps?: number | null
+    durationMinutes?: number | null
+    calories?: number | null
+    notes?: string | null
+    completed?: boolean
+    completedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    plan: ExercisePlanCreateNestedOneWithoutItemsInput
+  }
+
+  export type ExercisePlanItemUncheckedCreateWithoutCompletionsInput = {
+    id?: string
+    planId: string
+    dayOfWeek: number
+    order?: number
+    name: string
+    category?: string
+    muscleGroup?: string | null
+    sets?: number | null
+    reps?: number | null
+    durationMinutes?: number | null
+    calories?: number | null
+    notes?: string | null
+    completed?: boolean
+    completedAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type ExercisePlanItemCreateOrConnectWithoutCompletionsInput = {
+    where: ExercisePlanItemWhereUniqueInput
+    create: XOR<ExercisePlanItemCreateWithoutCompletionsInput, ExercisePlanItemUncheckedCreateWithoutCompletionsInput>
+  }
+
+  export type UserUpsertWithoutExerciseCompletionsInput = {
+    update: XOR<UserUpdateWithoutExerciseCompletionsInput, UserUncheckedUpdateWithoutExerciseCompletionsInput>
+    create: XOR<UserCreateWithoutExerciseCompletionsInput, UserUncheckedCreateWithoutExerciseCompletionsInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutExerciseCompletionsInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutExerciseCompletionsInput, UserUncheckedUpdateWithoutExerciseCompletionsInput>
+  }
+
+  export type UserUpdateWithoutExerciseCompletionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    clerkId?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    name?: NullableStringFieldUpdateOperationsInput | string | null
+    age?: NullableIntFieldUpdateOperationsInput | number | null
+    weight?: NullableFloatFieldUpdateOperationsInput | number | null
+    goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
+    height?: NullableFloatFieldUpdateOperationsInput | number | null
+    diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    progress?: ProgressUpdateManyWithoutUserNestedInput
+    mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
+    exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
+    preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutExerciseCompletionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    clerkId?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    name?: NullableStringFieldUpdateOperationsInput | string | null
+    age?: NullableIntFieldUpdateOperationsInput | number | null
+    weight?: NullableFloatFieldUpdateOperationsInput | number | null
+    goals?: NullableStringFieldUpdateOperationsInput | string | null
+    sex?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
+    height?: NullableFloatFieldUpdateOperationsInput | number | null
+    diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
+    mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
+    exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
+    preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
+  }
+
+  export type ExercisePlanItemUpsertWithoutCompletionsInput = {
+    update: XOR<ExercisePlanItemUpdateWithoutCompletionsInput, ExercisePlanItemUncheckedUpdateWithoutCompletionsInput>
+    create: XOR<ExercisePlanItemCreateWithoutCompletionsInput, ExercisePlanItemUncheckedCreateWithoutCompletionsInput>
+    where?: ExercisePlanItemWhereInput
+  }
+
+  export type ExercisePlanItemUpdateToOneWithWhereWithoutCompletionsInput = {
+    where?: ExercisePlanItemWhereInput
+    data: XOR<ExercisePlanItemUpdateWithoutCompletionsInput, ExercisePlanItemUncheckedUpdateWithoutCompletionsInput>
+  }
+
+  export type ExercisePlanItemUpdateWithoutCompletionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    dayOfWeek?: IntFieldUpdateOperationsInput | number
+    order?: IntFieldUpdateOperationsInput | number
+    name?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
+    sets?: NullableIntFieldUpdateOperationsInput | number | null
+    reps?: NullableIntFieldUpdateOperationsInput | number | null
+    durationMinutes?: NullableIntFieldUpdateOperationsInput | number | null
+    calories?: NullableIntFieldUpdateOperationsInput | number | null
+    notes?: NullableStringFieldUpdateOperationsInput | string | null
+    completed?: BoolFieldUpdateOperationsInput | boolean
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    plan?: ExercisePlanUpdateOneRequiredWithoutItemsNestedInput
+  }
+
+  export type ExercisePlanItemUncheckedUpdateWithoutCompletionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    planId?: StringFieldUpdateOperationsInput | string
+    dayOfWeek?: IntFieldUpdateOperationsInput | number
+    order?: IntFieldUpdateOperationsInput | number
+    name?: StringFieldUpdateOperationsInput | string
+    category?: StringFieldUpdateOperationsInput | string
+    muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
+    sets?: NullableIntFieldUpdateOperationsInput | number | null
+    reps?: NullableIntFieldUpdateOperationsInput | number | null
+    durationMinutes?: NullableIntFieldUpdateOperationsInput | number | null
+    calories?: NullableIntFieldUpdateOperationsInput | number | null
+    notes?: NullableStringFieldUpdateOperationsInput | string | null
+    completed?: BoolFieldUpdateOperationsInput | boolean
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type UserCreateWithoutMealEntriesInput = {
     id?: string
     clerkId: string
@@ -11902,6 +13768,7 @@ export namespace Prisma {
     diet_preference?: string | null
     progress?: ProgressCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
+    exerciseCompletions?: ExerciseCompletionCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceCreateNestedOneWithoutUserInput
   }
 
@@ -11921,6 +13788,7 @@ export namespace Prisma {
     diet_preference?: string | null
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
+    exerciseCompletions?: ExerciseCompletionUncheckedCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   }
 
@@ -11956,6 +13824,7 @@ export namespace Prisma {
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
     progress?: ProgressUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
+    exerciseCompletions?: ExerciseCompletionUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
   }
 
@@ -11975,6 +13844,7 @@ export namespace Prisma {
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
+    exerciseCompletions?: ExerciseCompletionUncheckedUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   }
 
@@ -11995,6 +13865,7 @@ export namespace Prisma {
     progress?: ProgressCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
+    exerciseCompletions?: ExerciseCompletionCreateNestedManyWithoutUserInput
   }
 
   export type UserUncheckedCreateWithoutPreferencesInput = {
@@ -12014,6 +13885,7 @@ export namespace Prisma {
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
+    exerciseCompletions?: ExerciseCompletionUncheckedCreateNestedManyWithoutUserInput
   }
 
   export type UserCreateOrConnectWithoutPreferencesInput = {
@@ -12049,6 +13921,7 @@ export namespace Prisma {
     progress?: ProgressUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
+    exerciseCompletions?: ExerciseCompletionUpdateManyWithoutUserNestedInput
   }
 
   export type UserUncheckedUpdateWithoutPreferencesInput = {
@@ -12068,6 +13941,7 @@ export namespace Prisma {
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
+    exerciseCompletions?: ExerciseCompletionUncheckedUpdateManyWithoutUserNestedInput
   }
 
   export type UserCreateWithoutProgressInput = {
@@ -12086,6 +13960,7 @@ export namespace Prisma {
     diet_preference?: string | null
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
+    exerciseCompletions?: ExerciseCompletionCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceCreateNestedOneWithoutUserInput
   }
 
@@ -12105,6 +13980,7 @@ export namespace Prisma {
     diet_preference?: string | null
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
+    exerciseCompletions?: ExerciseCompletionUncheckedCreateNestedManyWithoutUserInput
     preferences?: UserPreferenceUncheckedCreateNestedOneWithoutUserInput
   }
 
@@ -12140,6 +14016,7 @@ export namespace Prisma {
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
+    exerciseCompletions?: ExerciseCompletionUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUpdateOneWithoutUserNestedInput
   }
 
@@ -12159,6 +14036,7 @@ export namespace Prisma {
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
+    exerciseCompletions?: ExerciseCompletionUncheckedUpdateManyWithoutUserNestedInput
     preferences?: UserPreferenceUncheckedUpdateOneWithoutUserNestedInput
   }
 
@@ -12184,6 +14062,7 @@ export namespace Prisma {
     visualMode?: string
     chatNote?: string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: Date | string | null
     completed?: boolean
     sourceEntryId?: string | null
     createdAt?: Date | string
@@ -12203,6 +14082,13 @@ export namespace Prisma {
     completedAt?: Date | string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+  }
+
+  export type ExerciseCompletionCreateManyUserInput = {
+    id?: string
+    planItemId: string
+    date: string
+    completedAt?: Date | string
   }
 
   export type ProgressUpdateWithoutUserInput = {
@@ -12245,6 +14131,7 @@ export namespace Prisma {
     visualMode?: StringFieldUpdateOperationsInput | string
     chatNote?: NullableStringFieldUpdateOperationsInput | string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     completed?: BoolFieldUpdateOperationsInput | boolean
     sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -12264,6 +14151,7 @@ export namespace Prisma {
     visualMode?: StringFieldUpdateOperationsInput | string
     chatNote?: NullableStringFieldUpdateOperationsInput | string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     completed?: BoolFieldUpdateOperationsInput | boolean
     sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -12283,6 +14171,7 @@ export namespace Prisma {
     visualMode?: StringFieldUpdateOperationsInput | string
     chatNote?: NullableStringFieldUpdateOperationsInput | string | null
     transcript?: NullableJsonNullValueInput | InputJsonValue
+    reviewedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     completed?: BoolFieldUpdateOperationsInput | boolean
     sourceEntryId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -12336,6 +14225,27 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type ExerciseCompletionUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    completedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    planItem?: ExercisePlanItemUpdateOneRequiredWithoutCompletionsNestedInput
+  }
+
+  export type ExerciseCompletionUncheckedUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    planItemId?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    completedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ExerciseCompletionUncheckedUpdateManyWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    planItemId?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    completedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type ExercisePlanItemCreateManyPlanInput = {
     id?: string
     dayOfWeek: number
@@ -12370,6 +14280,7 @@ export namespace Prisma {
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    completions?: ExerciseCompletionUpdateManyWithoutPlanItemNestedInput
   }
 
   export type ExercisePlanItemUncheckedUpdateWithoutPlanInput = {
@@ -12388,6 +14299,7 @@ export namespace Prisma {
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    completions?: ExerciseCompletionUncheckedUpdateManyWithoutPlanItemNestedInput
   }
 
   export type ExercisePlanItemUncheckedUpdateManyWithoutPlanInput = {
@@ -12406,6 +14318,34 @@ export namespace Prisma {
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ExerciseCompletionCreateManyPlanItemInput = {
+    id?: string
+    userId: string
+    date: string
+    completedAt?: Date | string
+  }
+
+  export type ExerciseCompletionUpdateWithoutPlanItemInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    completedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    user?: UserUpdateOneRequiredWithoutExerciseCompletionsNestedInput
+  }
+
+  export type ExerciseCompletionUncheckedUpdateWithoutPlanItemInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    completedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ExerciseCompletionUncheckedUpdateManyWithoutPlanItemInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    date?: StringFieldUpdateOperationsInput | string
+    completedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
 

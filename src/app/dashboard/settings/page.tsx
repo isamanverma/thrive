@@ -372,7 +372,7 @@ function ProfileIdCard({
           </div>
 
           <div className="grid grid-cols-2 gap-2">
-            <CardField label="Weight (kg)" htmlFor="settings-weight">
+            <CardField label="Starting weight (kg)" htmlFor="settings-weight">
               <Input
                 id="settings-weight"
                 type="number"
@@ -986,6 +986,11 @@ export default function SettingsPage() {
                     ) : (
                       "—"
                     )}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-muted-foreground">
+                    Your latest weigh-in overrides starting weight for daily
+                    targets. This profile weight is used until you log one in
+                    Progress.
                   </p>
                 </div>
               </section>

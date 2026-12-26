@@ -1,5 +1,7 @@
 import {
+  computeExerciseWeekProgress,
   computePlanProgress,
+  exerciseWeekKeys,
   parseExercisePlanDraft,
   parseExercisePlanItemPatch,
   parseExercisePlanPatch,
@@ -8,6 +10,7 @@ import {
   ValidationError,
 } from "../src/lib/exercisePlans";
 import { STARTER_PLAN_TEMPLATES } from "../src/lib/exercisePlanTemplates";
+import { todayDateKey } from "../src/lib/mealDate";
 
 const mockPrisma: Record<string, any> = {
   user: { findUnique: jest.fn() },
@@ -24,6 +27,10 @@ const mockPrisma: Record<string, any> = {
     findFirst: jest.fn(),
     update: jest.fn(),
     updateMany: jest.fn(),
+  },
+  exerciseCompletion: {
+    upsert: jest.fn(),
+    deleteMany: jest.fn(),
   },
   $transaction: jest.fn(async (arg: unknown) =>
     typeof arg === "function"
@@ -89,6 +96,7 @@ const itemRow = (overrides: Record<string, unknown> = {}) => ({
   durationMinutes: 12,
   calories: 110,
   notes: null,
+  completions: [],
   completed: false,
   completedAt: null,
   createdAt: new Date("2026-12-20T08:00:00.000Z"),
@@ -146,6 +154,22 @@ const applyPlanUpdate = (data: Record<string, any>) => {
 const ITEMS_ORDER_BY = [{ dayOfWeek: "asc" }, { order: "asc" }];
 const PLANS_ORDER_BY = [{ isActive: "desc" }, { createdAt: "asc" }];
 
+const todayKey = todayDateKey();
+const currentWeek = exerciseWeekKeys(todayKey);
+const weekRangeWhere = {
+  date: { gte: currentWeek.weekStartKey, lte: currentWeek.weekEndKey },
+};
+const completionsInclude = {
+  where: weekRangeWhere,
+  select: { date: true, completedAt: true },
+};
+const planItemsInclude = {
+  orderBy: ITEMS_ORDER_BY,
+  include: { completions: completionsInclude },
+};
+const scheduledDateForCurrentWeek = (dayOfWeek: number) =>
+  currentWeek.dateKeys[((dayOfWeek % 7) + 7) % 7];
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockAuth.mockResolvedValue({ userId: "test-user" });
@@ -178,6 +202,8 @@ beforeEach(() => {
     itemRow({ ...data }),
   );
   mockPrisma.exercisePlanItem.updateMany.mockResolvedValue({ count: 1 });
+  mockPrisma.exerciseCompletion.upsert.mockResolvedValue({});
+  mockPrisma.exerciseCompletion.deleteMany.mockResolvedValue({ count: 1 });
   mockRedis.get.mockResolvedValue(null);
   mockRedis.set.mockResolvedValue("OK");
   mockGetUserCacheVersion.mockResolvedValue(0);
@@ -529,32 +555,37 @@ describe("computePlanProgress", () => {
 });
 
 describe("toExercisePlanView", () => {
-  it("sorts items by day/order and computes progress and completion", () => {
+  it("sorts items by day/order and computes weekly progress from completions", () => {
+    const monday = scheduledDateForCurrentWeek(0);
     const row = planRow({
       description: null,
       completed: false,
       completedAt: null,
       items: [
-        itemRow({ id: "b", dayOfWeek: 2, order: 0, completed: true }),
         itemRow({
-          id: "a",
-          dayOfWeek: 0,
-          order: 1,
-          completed: false,
+          id: "b",
+          dayOfWeek: 2,
+          order: 0,
+          completions: [{ date: scheduledDateForCurrentWeek(2) }],
         }),
+        itemRow({ id: "a", dayOfWeek: 0, order: 1 }),
         itemRow({
           id: "c",
           dayOfWeek: 0,
           order: 0,
-          completed: true,
-          completedAt: new Date("2026-12-21T09:30:00.000Z"),
           sets: null,
           notes: "hold",
+          completions: [
+            {
+              date: monday,
+              completedAt: new Date("2026-12-21T09:30:00.000Z"),
+            },
+          ],
         }),
       ],
     });
 
-    const view = toExercisePlanView(row as any);
+    const view = toExercisePlanView(row as any, { dateKey: monday });
     expect(view.items.map((item) => item.id)).toEqual(["c", "a", "b"]);
     expect(view).toMatchObject({
       id: "plan-1",
@@ -581,22 +612,47 @@ describe("toExercisePlanView", () => {
       notes: "hold",
       completed: true,
       completedAt: "2026-12-21T09:30:00.000Z",
+      completedDates: [monday],
     });
+    expect(view.items[1].completed).toBe(false);
     expect(view.items[1].completedAt).toBeNull();
   });
 
-  it("reports completed when every item is completed even if plan flag is false", () => {
+  it("derives progress and completedDates from per-date completions, not legacy flags", () => {
+    const monday = scheduledDateForCurrentWeek(0);
     const row = planRow({
       completed: false,
       items: [
-        itemRow({ id: "a", completed: true }),
-        itemRow({ id: "b", dayOfWeek: 1, completed: true }),
+        itemRow({
+          id: "a",
+          dayOfWeek: 0,
+          completed: true,
+          completions: [{ date: monday }],
+        }),
+        itemRow({ id: "b", dayOfWeek: 1, completed: true, completions: [] }),
       ],
     });
-    const view = toExercisePlanView(row as any);
+    const view = toExercisePlanView(row as any, { dateKey: monday });
+    expect(view.progress).toBe(50);
+    expect(view.completed).toBe(false);
+    expect(view.completedItemCount).toBe(1);
+    expect(view.items[0].completed).toBe(true);
+    expect(view.items[0].completedDates).toEqual([monday]);
+    expect(view.items[1].completed).toBe(false);
+  });
+
+  it("keeps the plan-level completed flag independent of weekly progress", () => {
+    const monday = scheduledDateForCurrentWeek(0);
+    const row = planRow({
+      completed: true,
+      items: [
+        itemRow({ id: "a", dayOfWeek: 0, completions: [{ date: monday }] }),
+      ],
+    });
+    const view = toExercisePlanView(row as any, { dateKey: monday });
     expect(view.progress).toBe(100);
     expect(view.completed).toBe(true);
-    expect(view.completedItemCount).toBe(2);
+    expect(computeExerciseWeekProgress(row.items, currentWeek.weekStartKey).progress).toBe(100);
   });
 
   it("falls back to the plan completed flag when there are no items", () => {
@@ -638,8 +694,9 @@ describe("toExercisePlanView", () => {
       durationMinutes: 12,
       calories: 110,
       notes: null,
-      completed: true,
+      completed: false,
       completedAt: null,
+      completedDates: [],
     });
   });
 });
@@ -679,13 +736,20 @@ describe("GET /api/exercise-plans", () => {
     });
     expect(mockPrisma.exercisePlan.findMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      include: {
+        items: {
+          orderBy: ITEMS_ORDER_BY,
+          include: { completions: completionsInclude },
+        },
+      },
       orderBy: PLANS_ORDER_BY,
     });
     expect(mockGetUserCacheVersion).toHaveBeenCalledWith("user-1");
-    expect(mockRedis.get).toHaveBeenCalledWith("exercise-plans:user-1:v0");
+    expect(mockRedis.get).toHaveBeenCalledWith(
+      `exercise-plans:user-1:${todayKey}:v0`,
+    );
     expect(mockRedis.set).toHaveBeenCalledWith(
-      "exercise-plans:user-1:v0",
+      `exercise-plans:user-1:${todayKey}:v0`,
       { plans: json.plans },
       { ex: 60 * 60 },
     );
@@ -703,7 +767,9 @@ describe("GET /api/exercise-plans", () => {
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(cached);
-    expect(mockRedis.get).toHaveBeenCalledWith("exercise-plans:user-1:v4");
+    expect(mockRedis.get).toHaveBeenCalledWith(
+      `exercise-plans:user-1:${todayKey}:v4`,
+    );
     expect(mockPrisma.exercisePlan.findMany).not.toHaveBeenCalled();
     expect(mockRedis.set).not.toHaveBeenCalled();
   });
@@ -885,7 +951,7 @@ describe("/api/exercise-plans/[id]", () => {
     expect((await found.json()).id).toBe("plan-1");
     expect(mockPrisma.exercisePlan.findFirst).toHaveBeenLastCalledWith({
       where: { id: "plan-1", userId: "user-1" },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      include: { items: planItemsInclude },
     });
   });
 
@@ -951,12 +1017,9 @@ describe("/api/exercise-plans/[id]", () => {
     expect(mockPrisma.exercisePlan.update).toHaveBeenCalledWith({
       where: { id: "plan-1", userId: "user-1" },
       data: { completed: true, completedAt: expect.any(Date) },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      include: { items: planItemsInclude },
     });
-    expect(mockPrisma.exercisePlanItem.updateMany).toHaveBeenCalledWith({
-      where: { planId: "plan-1", plan: { userId: "user-1" } },
-      data: { completed: true, completedAt: expect.any(Date) },
-    });
+    expect(mockPrisma.exercisePlanItem.updateMany).not.toHaveBeenCalled();
     expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
   });
 
@@ -984,12 +1047,9 @@ describe("/api/exercise-plans/[id]", () => {
     expect(mockPrisma.exercisePlan.update).toHaveBeenCalledWith({
       where: { id: "plan-1", userId: "user-1" },
       data: { completed: false, completedAt: null },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      include: { items: planItemsInclude },
     });
-    expect(mockPrisma.exercisePlanItem.updateMany).toHaveBeenCalledWith({
-      where: { planId: "plan-1", plan: { userId: "user-1" } },
-      data: { completed: false, completedAt: null },
-    });
+    expect(mockPrisma.exercisePlanItem.updateMany).not.toHaveBeenCalled();
   });
 
   it("PATCH isActive true deactivates other plans for the user", async () => {
@@ -1014,7 +1074,7 @@ describe("/api/exercise-plans/[id]", () => {
     expect(mockPrisma.exercisePlan.update).toHaveBeenCalledWith({
       where: { id: "plan-1", userId: "user-1" },
       data: { isActive: true },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      include: { items: planItemsInclude },
     });
     expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
   });
@@ -1032,7 +1092,7 @@ describe("/api/exercise-plans/[id]", () => {
     expect(mockPrisma.exercisePlan.update).toHaveBeenCalledWith({
       where: { id: "plan-1", userId: "user-1" },
       data: { isActive: false },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      include: { items: planItemsInclude },
     });
   });
 
@@ -1071,12 +1131,16 @@ describe("/api/exercise-plans/[id]", () => {
         frequencyPerWeek: 5,
         description: null,
       },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      include: { items: planItemsInclude },
     });
   });
 
   it("PATCH metadata-only edit with unchanged items preserves item completion", async () => {
-    const completedItem = itemRow({ completed: true });
+    const todayIndex = currentWeek.dateKeys.indexOf(todayKey);
+    const completedItem = itemRow({
+      dayOfWeek: todayIndex,
+      completions: [{ date: todayKey, completedAt: new Date() }],
+    });
     mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce(
       planRow({
         name: "Full Body Strength",
@@ -1097,7 +1161,7 @@ describe("/api/exercise-plans/[id]", () => {
           name: "Renamed Strength",
           items: [
             {
-              dayOfWeek: 0,
+              dayOfWeek: todayIndex,
               order: 0,
               name: "Back Squat",
               category: "strength",
@@ -1129,7 +1193,7 @@ describe("/api/exercise-plans/[id]", () => {
       dayOfWeek: 0,
       order: 0,
       name: "Squat",
-      completed: true,
+      completions: [{ date: scheduledDateForCurrentWeek(0) }],
     });
     const dayOneB = itemRow({
       id: "i-2",
@@ -1209,9 +1273,9 @@ describe("/api/exercise-plans/[id]", () => {
     const updateData = mockPrisma.exercisePlan.update.mock.calls.at(-1)[0].data;
     expect(updateData).toEqual({ name: "New Name" });
     const json = await res.json();
-    expect(json.items.find((item: any) => item.id === "i-1").completed).toBe(
-      true,
-    );
+    expect(
+      json.items.find((item: any) => item.id === "i-1").completedDates,
+    ).toContain(scheduledDateForCurrentWeek(0));
     expect(json.completedItemCount).toBe(1);
     expect(json.progress).toBe(33);
   });
@@ -1280,11 +1344,11 @@ describe("/api/exercise-plans/[id]", () => {
           ],
         },
       },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      include: { items: planItemsInclude },
     });
   });
 
-  it("PATCH items with explicit completed keeps that completion state", async () => {
+  it("PATCH items with explicit plan completed keeps only the archive flag", async () => {
     const res = await patchPlan(
       new Request("http://localhost/api/exercise-plans/plan-1", {
         method: "PATCH",
@@ -1314,8 +1378,6 @@ describe("/api/exercise-plans/[id]", () => {
             durationMinutes: null,
             calories: null,
             notes: null,
-            completed: true,
-            completedAt: expect.any(Date),
           },
         ],
       },
@@ -1427,13 +1489,14 @@ describe("PATCH /api/exercise-plans/[id]/items/[itemId]", () => {
     mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce(null);
     const res = await patchItem({ completed: true });
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Exercise plan not found" });
     expect(mockPrisma.exercisePlanItem.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.exerciseCompletion.upsert).not.toHaveBeenCalled();
   });
 
   it("returns 404 when the item does not belong to the plan", async () => {
-    mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce(
-      planRow({ items: [itemRow({ id: "other-item" })] }),
-    );
+    mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce({ id: "plan-1" });
+    mockPrisma.exercisePlanItem.findFirst.mockResolvedValueOnce(null);
     const res = await patchItem({ completed: true });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({
@@ -1442,7 +1505,7 @@ describe("PATCH /api/exercise-plans/[id]/items/[itemId]", () => {
     expect(mockPrisma.exercisePlanItem.updateMany).not.toHaveBeenCalled();
   });
 
-  it("rejects malformed JSON and empty/invalid patches", async () => {
+  it("rejects malformed JSON and empty or invalid patches", async () => {
     const malformed = await patchPlanItem(
       new Request("http://localhost/api/exercise-plans/plan-1/items/item-1", {
         method: "PATCH",
@@ -1458,66 +1521,63 @@ describe("PATCH /api/exercise-plans/[id]/items/[itemId]", () => {
 
     const invalid = await patchItem({ completed: "true" });
     expect(invalid.status).toBe(400);
-    expect(mockPrisma.exercisePlanItem.updateMany).not.toHaveBeenCalled();
+
+    const invalidDate = await patchItem({ completed: true, date: "26-12-2026" });
+    expect(invalidDate.status).toBe(400);
+    expect(mockPrisma.exerciseCompletion.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.exerciseCompletion.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("toggling an item complete recomputes and completes the parent plan", async () => {
-    const itemA = itemRow({
+  it("toggling an item complete upserts a completion for the requested date", async () => {
+    const date = scheduledDateForCurrentWeek(5);
+    const itemDone = itemRow({
       id: "item-1",
-      planId: "plan-1",
-      completed: true,
-      completedAt: new Date("2026-12-26T10:00:00.000Z"),
+      dayOfWeek: 5,
+      completions: [
+        { date, completedAt: new Date("2026-12-26T09:00:00.000Z") },
+      ],
     });
-    const itemB = itemRow({
+    const itemOther = itemRow({
       id: "item-2",
       planId: "plan-1",
       dayOfWeek: 2,
-      completed: true,
-      completedAt: new Date("2026-12-26T10:05:00.000Z"),
+      completions: [],
     });
-    mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce(
-      planRow({
-        id: "plan-1",
-        completed: false,
-        completedAt: null,
-        items: [itemA, itemB],
-      }),
-    );
-    mockPrisma.exercisePlan.update.mockImplementationOnce(
-      async ({ data }: any) =>
-        planRow({ id: "plan-1", ...data, items: [itemA, itemB] }),
-    );
+    mockPrisma.exercisePlan.findFirst
+      .mockResolvedValueOnce({ id: "plan-1" })
+      .mockResolvedValueOnce(
+        planRow({ completed: false, completedAt: null, items: [itemDone, itemOther] }),
+      );
+    mockPrisma.exercisePlanItem.findFirst.mockResolvedValueOnce({ id: "item-1" });
 
-    const res = await patchItem({ completed: true });
+    const res = await patchItem({ completed: true, date });
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json).toMatchObject({
       id: "plan-1",
-      completed: true,
-      progress: 100,
+      completed: false,
+      progress: 50,
       itemCount: 2,
-      completedItemCount: 2,
+      completedItemCount: 1,
     });
-    expect(json.completedAt).not.toBeNull();
-    expect(json.items.map((item: any) => item.id)).toEqual(["item-1", "item-2"]);
+    expect(json.items.find((item: any) => item.id === "item-1")).toMatchObject({
+      completed: true,
+      completedDates: [date],
+    });
 
-    expect(mockPrisma.exercisePlanItem.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: "item-1",
-        planId: "plan-1",
-        plan: { userId: "user-1" },
+    expect(mockPrisma.exerciseCompletion.upsert).toHaveBeenCalledWith({
+      where: { planItemId_date: { planItemId: "item-1", date } },
+      create: {
+        userId: "user-1",
+        planItemId: "item-1",
+        date,
+        completedAt: expect.any(Date),
       },
-      data: { completed: true, completedAt: expect.any(Date) },
+      update: { completedAt: expect.any(Date) },
     });
-    expect(mockPrisma.exercisePlan.findFirst).toHaveBeenLastCalledWith({
-      where: { id: "plan-1", userId: "user-1" },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
-    });
-    expect(mockPrisma.exercisePlan.update).toHaveBeenCalledWith({
-      where: { id: "plan-1", userId: "user-1" },
-      data: { completed: true, completedAt: expect.any(Date) },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
-    });
+    expect(mockPrisma.exerciseCompletion.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.exercisePlanItem.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.exercisePlan.update).not.toHaveBeenCalled();
     expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
     expect(mockPrisma.$transaction).toHaveBeenLastCalledWith(
       expect.any(Function),
@@ -1525,115 +1585,74 @@ describe("PATCH /api/exercise-plans/[id]/items/[itemId]", () => {
     );
   });
 
-  it("preserves an existing parent completedAt when already complete", async () => {
-    const existingCompletedAt = new Date("2026-12-24T09:00:00.000Z");
-    const itemA = itemRow({ id: "item-1", completed: true });
-    const itemB = itemRow({
-      id: "item-2",
-      planId: "plan-1",
-      dayOfWeek: 1,
-      completed: true,
+  it("uses today's date when the request omits date", async () => {
+    const itemDone = itemRow({
+      id: "item-1",
+      completions: [{ date: todayKey, completedAt: new Date() }],
     });
-    mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce(
-      planRow({
-        id: "plan-1",
-        completed: true,
-        completedAt: existingCompletedAt,
-        items: [itemA, itemB],
-      }),
-    );
-    mockPrisma.exercisePlan.update.mockImplementationOnce(
-      async ({ data }: any) =>
-        planRow({
-          id: "plan-1",
-          ...data,
-          items: [itemA, itemB],
-        }),
-    );
+    mockPrisma.exercisePlan.findFirst
+      .mockResolvedValueOnce({ id: "plan-1" })
+      .mockResolvedValueOnce(planRow({ items: [itemDone] }));
+    mockPrisma.exercisePlanItem.findFirst.mockResolvedValueOnce({ id: "item-1" });
 
     const res = await patchItem({ completed: true });
     expect(res.status).toBe(200);
-    const updateData = mockPrisma.exercisePlan.update.mock.calls[0][0].data;
-    expect(updateData.completed).toBe(true);
-    expect(updateData.completedAt).toBe(existingCompletedAt);
-    expect((await res.json()).completedAt).toBe(existingCompletedAt.toISOString());
-  });
-
-  it("toggling an item incomplete reopens the parent plan", async () => {
-    const completedAt = new Date("2026-12-24T09:00:00.000Z");
-    const itemA = itemRow({
-      id: "item-1",
-      completed: false,
-      completedAt: null,
-    });
-    const itemB = itemRow({
-      id: "item-2",
-      planId: "plan-1",
-      dayOfWeek: 1,
+    const json = await res.json();
+    expect(json.items[0]).toMatchObject({
       completed: true,
-      completedAt,
+      completedDates: [todayKey],
     });
-    mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce(
-      planRow({
-        id: "plan-1",
-        completed: true,
-        completedAt,
-        items: [itemA, itemB],
+    expect(mockPrisma.exerciseCompletion.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          planItemId_date: { planItemId: "item-1", date: todayKey },
+        },
       }),
     );
-    mockPrisma.exercisePlan.update.mockImplementationOnce(
-      async ({ data }: any) =>
-        planRow({ id: "plan-1", ...data, items: [itemA, itemB] }),
-    );
-
-    const res = await patchItem({ completed: false });
-    expect(res.status).toBe(200);
-    const json = await res.json();
-    expect(json).toMatchObject({
-      completed: false,
-      completedAt: null,
-      progress: 50,
-      itemCount: 2,
-      completedItemCount: 1,
-    });
-    expect(mockPrisma.exercisePlanItem.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: "item-1",
-        planId: "plan-1",
-        plan: { userId: "user-1" },
-      },
-      data: { completed: false, completedAt: null },
-    });
-    expect(mockPrisma.exercisePlan.update).toHaveBeenCalledWith({
-      where: { id: "plan-1", userId: "user-1" },
-      data: { completed: false, completedAt: null },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
-    });
   });
 
-  it("updates editable item fields and still recomputes the plan", async () => {
-    const itemA = itemRow({
+  it("toggling an item incomplete deletes that date's completion", async () => {
+    const date = scheduledDateForCurrentWeek(5);
+    const itemUndone = itemRow({
+      id: "item-1",
+      dayOfWeek: 5,
+      completions: [],
+    });
+    mockPrisma.exercisePlan.findFirst
+      .mockResolvedValueOnce({ id: "plan-1" })
+      .mockResolvedValueOnce(
+        planRow({ completed: false, completedAt: null, items: [itemUndone] }),
+      );
+    mockPrisma.exercisePlanItem.findFirst.mockResolvedValueOnce({ id: "item-1" });
+
+    const res = await patchItem({ completed: false, date });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.items[0]).toMatchObject({
+      completed: false,
+      completedDates: [],
+    });
+    expect(mockPrisma.exerciseCompletion.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", planItemId: "item-1", date },
+    });
+    expect(mockPrisma.exerciseCompletion.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.exercisePlan.update).not.toHaveBeenCalled();
+  });
+
+  it("updates editable metadata without touching completions", async () => {
+    const itemUpdated = itemRow({
       id: "item-1",
       name: "Plank",
       sets: null,
       reps: 4,
       durationMinutes: null,
       notes: "hold",
-      completed: false,
+      completions: [],
     });
-    const itemB = itemRow({
-      id: "item-2",
-      planId: "plan-1",
-      dayOfWeek: 1,
-      completed: true,
-    });
-    mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce(
-      planRow({ id: "plan-1", items: [itemA, itemB] }),
-    );
-    mockPrisma.exercisePlan.update.mockImplementationOnce(
-      async ({ data }: any) =>
-        planRow({ id: "plan-1", ...data, items: [itemA, itemB] }),
-    );
+    mockPrisma.exercisePlan.findFirst
+      .mockResolvedValueOnce({ id: "plan-1" })
+      .mockResolvedValueOnce(planRow({ items: [itemUpdated] }));
+    mockPrisma.exercisePlanItem.findFirst.mockResolvedValueOnce({ id: "item-1" });
 
     const res = await patchItem({
       name: "  Plank  ",
@@ -1665,17 +1684,14 @@ describe("PATCH /api/exercise-plans/[id]/items/[itemId]", () => {
         notes: "hold",
       },
     });
-    expect(mockPrisma.exercisePlan.update).toHaveBeenCalledWith({
-      where: { id: "plan-1", userId: "user-1" },
-      data: { completed: false, completedAt: null },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
-    });
+    expect(mockPrisma.exerciseCompletion.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.exerciseCompletion.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("returns 500 when item update throws", async () => {
-    mockPrisma.exercisePlanItem.updateMany.mockRejectedValueOnce(
-      new Error("fail"),
-    );
+  it("returns 500 when completion upsert throws", async () => {
+    mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce({ id: "plan-1" });
+    mockPrisma.exercisePlanItem.findFirst.mockResolvedValueOnce({ id: "item-1" });
+    mockPrisma.exerciseCompletion.upsert.mockRejectedValueOnce(new Error("fail"));
     const res = await patchItem({ completed: true });
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({

@@ -89,12 +89,15 @@ const mealTypeConfig: Record<
 
 function sumMacros(entries: MealEntryView[]) {
   return entries.reduce(
-    (acc, entry) => ({
-      calories: acc.calories + entry.macros.calories,
-      protein: acc.protein + entry.macros.protein,
-      carbs: acc.carbs + entry.macros.carbs,
-      fat: acc.fat + entry.macros.fat,
-    }),
+    (acc, entry) => {
+      if (!entry.completed) return acc;
+      return {
+        calories: acc.calories + entry.macros.calories,
+        protein: acc.protein + entry.macros.protein,
+        carbs: acc.carbs + entry.macros.carbs,
+        fat: acc.fat + entry.macros.fat,
+      };
+    },
     { calories: 0, protein: 0, carbs: 0, fat: 0 },
   );
 }

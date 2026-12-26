@@ -14,6 +14,7 @@ import {
   ACTIVITY_LEVELS,
   DIET_PREFERENCES,
   FITNESS_GOALS,
+  SEX_OPTIONS,
 } from "@/lib/profileOptions";
 import { cn } from "@/lib/utils";
 
@@ -27,12 +28,14 @@ interface Question {
   type: QuestionType;
   options?: string[];
   mascot?: string;
+  optional?: boolean;
 }
 
 interface FormDataState {
   age?: number;
   weight?: number;
   height?: number;
+  sex?: string;
   fitnessGoal?: string[];
   activityLevel?: string;
   dietType?: string[];
@@ -66,6 +69,17 @@ const questions: Question[] = [
   },
   {
     id: 4,
+    question: "What's your biological sex?",
+    subtext:
+      "Used with age, height and weight to estimate daily calories — you can change or skip this",
+    name: "sex",
+    type: "single-choice",
+    options: [...SEX_OPTIONS],
+    optional: true,
+    mascot: "/mascot/steps/thinking.webp",
+  },
+  {
+    id: 5,
     question: "What are your fitness goals?",
     subtext: "Select all that apply",
     name: "fitnessGoal",
@@ -74,7 +88,7 @@ const questions: Question[] = [
     mascot: "/mascot/steps/jogging.webp",
   },
   {
-    id: 5,
+    id: 6,
     question: "What's your activity level?",
     subtext: "Be honest - this affects your calorie recommendations",
     name: "activityLevel",
@@ -83,7 +97,7 @@ const questions: Question[] = [
     mascot: "/mascot/steps/running-happily.webp",
   },
   {
-    id: 6,
+    id: 7,
     question: "What diets do you follow?",
     subtext: "Select all that apply - we'll customize recipes accordingly",
     name: "dietType",
@@ -134,10 +148,11 @@ export default function OnboardingPage() {
         name: user.fullName || user.firstName || "",
         age: formData.age,
         weight: formData.weight,
+        height: formData.height,
+        sex: formData.sex,
         goals: formData.fitnessGoal?.join(", "),
         diet_preference: formData.dietType?.join(", ") || "None",
         activityLevel: formData.activityLevel,
-        height: formData.height,
       };
 
       const response = await fetch("/api/users", {
@@ -184,6 +199,7 @@ export default function OnboardingPage() {
 
   const isAnswered = (q: Question): boolean => {
     const val = formData[q.name];
+    if (q.optional && (val === undefined || val === "")) return true;
     if (q.type === "number") return typeof val === "number" && val > 0;
     if (q.type === "single-choice")
       return typeof val === "string" && val !== "";

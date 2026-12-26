@@ -8,7 +8,7 @@ import {
   fetchMeals,
   updateMeal,
 } from "@/lib/mealsClient";
-import { addDays } from "@/lib/mealDate";
+import { addDays, toLocalSlotTimestamp } from "@/lib/mealDate";
 import type {
   ChatTurn,
   MealDraft,
@@ -46,6 +46,7 @@ export function buildInitialDraft(
     assumptions: [],
     visualMode: "none",
     visualUrl: null,
+    completed: true,
   };
   if (!initialDraft) return base;
 
@@ -64,6 +65,8 @@ export function buildInitialDraft(
     chatNote: initialDraft.chatNote ?? undefined,
     transcript: initialDraft.transcript ?? undefined,
     sourceEntryId: initialDraft.sourceEntryId ?? undefined,
+    completed: initialDraft.completed ?? true,
+    reviewedAt: initialDraft.reviewedAt ?? null,
   };
 }
 
@@ -133,6 +136,8 @@ export function useMealComposer({
         visualUrl: entry.visualUrl ?? null,
         chatNote: entry.chatNote ?? entry.title,
         sourceEntryId: entry.id,
+        completed: true,
+        reviewedAt: entry.reviewedAt ?? null,
       });
       setMessages([
         {
@@ -273,9 +278,14 @@ export function useMealComposer({
       (message) => message.role === "user",
     )?.content;
 
+    const completed = draft.completed ?? true;
+    const timestamp =
+      completed === false && !editingId
+        ? toLocalSlotTimestamp(draft.date, draft.slot)
+        : draft.timestamp;
     const payload: MealDraft = {
       date: draft.date,
-      timestamp: draft.timestamp,
+      timestamp,
       slot: draft.slot,
       title: draft.title.trim(),
       ingredients: draft.ingredients,
@@ -285,6 +295,10 @@ export function useMealComposer({
       chatNote: draft.chatNote ?? firstUserMessage,
       transcript,
       sourceEntryId: draft.sourceEntryId,
+      completed,
+      ...(editingId && draft.reviewedAt !== undefined
+        ? { reviewedAt: draft.reviewedAt }
+        : {}),
     };
 
     try {

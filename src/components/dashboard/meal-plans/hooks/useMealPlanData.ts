@@ -512,7 +512,8 @@ export function useMealPlanData() {
   }, [weeklyMeals, currentDayIndex]);
 
   const dailyStats: DailyStats = useMemo(() => {
-    const totals = dailyEntries.reduce(
+    const eaten = dailyEntries.filter((entry) => entry.completed);
+    const totals = eaten.reduce(
       (acc, entry) => ({
         calories: acc.calories + entry.macros.calories,
         protein: acc.protein + entry.macros.protein,
@@ -521,8 +522,12 @@ export function useMealPlanData() {
       }),
       { calories: 0, protein: 0, carbs: 0, fat: 0 },
     );
+    const plannedCalories = dailyEntries
+      .filter((entry) => !entry.completed)
+      .reduce((sum, entry) => sum + entry.macros.calories, 0);
     return {
       totalCalories: totals.calories,
+      plannedCalories,
       caloriesLeft: targets.calories - totals.calories,
       protein: totals.protein,
       carbs: totals.carbs,
@@ -538,13 +543,18 @@ export function useMealPlanData() {
     let totalCarbs = 0;
     let totalFat = 0;
     let daysWithData = 0;
+    let plannedCalories = 0;
 
     for (let i = 0; i < dayCount; i++) {
       const day = weeklyMeals[i] ?? {};
       const entries = MEAL_TYPES.flatMap((slot) => day[slot] ?? []);
-      if (entries.length === 0) continue;
+      const eaten = entries.filter((entry) => entry.completed);
+      plannedCalories += entries
+        .filter((entry) => !entry.completed)
+        .reduce((sum, entry) => sum + entry.macros.calories, 0);
+      if (eaten.length === 0) continue;
       daysWithData++;
-      for (const entry of entries) {
+      for (const entry of eaten) {
         totalCalories += entry.macros.calories;
         totalProtein += entry.macros.protein;
         totalCarbs += entry.macros.carbs;
@@ -558,6 +568,7 @@ export function useMealPlanData() {
       avgProtein: Math.round(totalProtein / divisor),
       avgCarbs: Math.round(totalCarbs / divisor),
       avgFat: Math.round(totalFat / divisor),
+      plannedCalories,
     };
   }, [weeklyMeals, dayCount]);
 

@@ -41,6 +41,7 @@ function computeDayMacros(dayMeals: WeeklyMeals[number] | undefined): {
 
   Object.values(dayMeals ?? {}).forEach((entries) => {
     entries?.forEach((entry) => {
+      if (!entry.completed) return;
       protein += entry.macros.protein;
       carbs += entry.macros.carbs;
       fat += entry.macros.fat;

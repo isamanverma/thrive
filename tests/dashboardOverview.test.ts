@@ -3,7 +3,7 @@ import { addDays, todayDateKey, weekRange } from "../src/lib/mealDate";
 const mockPrisma: Record<string, any> = {
   user: { findUnique: jest.fn() },
   mealEntry: { findMany: jest.fn() },
-  progress: { findMany: jest.fn() },
+  progress: { findMany: jest.fn(), findFirst: jest.fn() },
   exercisePlan: { findFirst: jest.fn() },
 };
 
@@ -71,6 +71,7 @@ describe("GET /api/dashboard/overview", () => {
     mockPrisma.user.findUnique.mockResolvedValue(profile);
     mockPrisma.mealEntry.findMany.mockResolvedValue([]);
     mockPrisma.progress.findMany.mockResolvedValue([]);
+    mockPrisma.progress.findFirst.mockResolvedValue(null);
     mockPrisma.exercisePlan.findFirst.mockResolvedValue(null);
     mockRedis.get.mockResolvedValue(null);
     mockRedis.set.mockResolvedValue("OK");
@@ -142,9 +143,11 @@ describe("GET /api/dashboard/overview", () => {
     );
     expect(todayRow).toMatchObject({ caloriesConsumed: 300, weight: null });
 
-    expect(json.stats.totalCaloriesToday).toBe(800);
+    expect(json.stats.totalCaloriesToday).toBe(300);
     expect(json.stats.caloriesConsumedToday).toBe(300);
+    expect(json.stats.plannedCaloriesToday).toBe(500);
     expect(json.stats.mealCompletionRate).toBe(50);
+    expect(json.user.profileComplete).toBe(true);
     expect(json.stats.targets.calories).toBeGreaterThan(0);
     expect(json.stats.caloriesRemaining).toBe(
       json.stats.targets.calories - 300,
@@ -196,8 +199,12 @@ describe("GET /api/dashboard/overview", () => {
           durationMinutes: 35,
           calories: 320,
           notes: null,
-          completed: true,
-          completedAt: new Date("2026-12-26T09:00:00.000Z"),
+          completions: [
+            {
+              date: "2026-12-26",
+              completedAt: new Date("2026-12-26T09:00:00.000Z"),
+            },
+          ],
           createdAt: new Date("2026-12-20T08:00:00.000Z"),
           updatedAt: new Date("2026-12-20T08:00:00.000Z"),
         },
@@ -214,8 +221,7 @@ describe("GET /api/dashboard/overview", () => {
           durationMinutes: 10,
           calories: null,
           notes: null,
-          completed: false,
-          completedAt: null,
+          completions: [],
           createdAt: new Date("2026-12-20T08:00:00.000Z"),
           updatedAt: new Date("2026-12-20T08:00:00.000Z"),
         },
@@ -232,8 +238,7 @@ describe("GET /api/dashboard/overview", () => {
           durationMinutes: 20,
           calories: 180,
           notes: null,
-          completed: false,
-          completedAt: null,
+          completions: [],
           createdAt: new Date("2026-12-20T08:00:00.000Z"),
           updatedAt: new Date("2026-12-20T08:00:00.000Z"),
         },
@@ -254,6 +259,14 @@ describe("GET /api/dashboard/overview", () => {
       include: {
         items: {
           orderBy: [{ dayOfWeek: "asc" }, { order: "asc" }],
+          include: {
+            completions: {
+              where: {
+                date: { gte: "2026-12-21", lte: "2026-12-27" },
+              },
+              select: { date: true, completedAt: true },
+            },
+          },
         },
       },
       orderBy: { createdAt: "asc" },
@@ -272,7 +285,32 @@ describe("GET /api/dashboard/overview", () => {
       completed: true,
       durationMinutes: 35,
       completedAt: "2026-12-26T09:00:00.000Z",
+      completedDates: ["2026-12-26"],
     });
+  });
+
+  it("uses the latest weight log for targets and reports incomplete profiles", async () => {
+    mockPrisma.user.findUnique.mockResolvedValueOnce({
+      ...profile,
+      sex: null,
+    });
+    mockPrisma.progress.findFirst.mockResolvedValueOnce({ weight: 70 });
+    const res = await getOverview(
+      new Request(`http://localhost/api/dashboard/overview?date=${today}`) as any,
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.user.profileComplete).toBe(false);
+    expect(mockPrisma.progress.findFirst).toHaveBeenCalledWith({
+      where: { userId: "user-1", weight: { not: null } },
+      orderBy: { date: "desc" },
+      select: { weight: true },
+    });
+    expect(json.stats.targets.calories).toBe(
+      Math.round(
+        ((10 * 70 + 6.25 * 180 - 5 * 30 - 78) * 1.55) * 0.85,
+      ),
+    );
   });
 
   it("uses the user's weekStartDay preference for weekly data", async () => {

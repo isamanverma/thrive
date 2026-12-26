@@ -2,6 +2,7 @@ import { computeTargets, FALLBACK_TARGETS } from "../src/lib/nutritionTargets";
 
 const mockPrisma: Record<string, any> = {
   user: { findUnique: jest.fn() },
+  progress: { findFirst: jest.fn() },
   mealEntry: {
     findMany: jest.fn(),
     findFirst: jest.fn(),
@@ -154,6 +155,7 @@ describe("GET /api/meals", () => {
     jest.clearAllMocks();
     mockAuth.mockResolvedValue({ userId: "test-user" });
     mockPrisma.user.findUnique.mockResolvedValue(profile);
+    mockPrisma.progress.findFirst.mockResolvedValue(null);
     mockPrisma.mealEntry.findMany.mockResolvedValue([entryRow()]);
     mockRedis.get.mockResolvedValue(null);
     mockRedis.set.mockResolvedValue("OK");
@@ -225,6 +227,37 @@ describe("GET /api/meals", () => {
       expect.any(Object),
       { ex: 60 * 60 },
     );
+  });
+
+  it("uses the latest weight log for targets and excludes planned meals from daily totals", async () => {
+    mockPrisma.progress.findFirst.mockResolvedValueOnce({ weight: 70 });
+    mockPrisma.mealEntry.findMany.mockResolvedValueOnce([
+      entryRow(),
+      entryRow({
+        id: "planned-1",
+        completed: false,
+        macros: { calories: 600, protein: 30, carbs: 60, fat: 20 },
+      }),
+    ]);
+    const res = await listMeals(
+      new Request("http://localhost/api/meals?from=2026-12-24&to=2026-12-24") as any,
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.entries).toHaveLength(2);
+    expect(json.dailyTotals["2026-12-24"]).toEqual({
+      calories: 410,
+      protein: 18,
+      carbs: 62,
+      fat: 10,
+    });
+    const expected = computeTargets({ ...profile, weight: 70 });
+    expect(json.targets).toEqual(expected);
+    expect(mockPrisma.progress.findFirst).toHaveBeenCalledWith({
+      where: { userId: "user-1", weight: { not: null } },
+      orderBy: { date: "desc" },
+      select: { weight: true },
+    });
   });
 
   it("returns cached data without querying Prisma", async () => {
@@ -679,5 +712,202 @@ describe("POST /api/meals/[id]/visual", () => {
     expect(await res.json()).toEqual({ visualUrl: null });
     expect(mockPrisma.mealEntry.update).not.toHaveBeenCalled();
     expect(mockInvalidateUserCache).not.toHaveBeenCalled();
+  });
+});
+
+describe("planned meals, receipt confirmation, and timestamps", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(profile);
+    mockPrisma.mealEntry.findFirst.mockResolvedValue(entryRow());
+    mockPrisma.mealEntry.create.mockImplementation(async ({ data }: any) =>
+      entryRow({ ...data, id: "created-entry" }),
+    );
+    mockPrisma.mealEntry.update.mockImplementation(async ({ data }: any) =>
+      entryRow({ ...data }),
+    );
+    mockInvalidateUserCache.mockResolvedValue(undefined);
+  });
+
+  it("creates a planned meal anchored to the slot time on the target date", async () => {
+    const res = await createMeal(
+      new Request("http://localhost/api/meals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: "2026-12-28",
+          slot: "lunch",
+          title: "Planned bowl",
+          ingredients: [{ name: "rice", amount: 1, unit: "bowl" }],
+          macros: { calories: 400, protein: 10, carbs: 70, fat: 8 },
+          assumptions: [],
+          completed: false,
+        }),
+      }) as any,
+    );
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json.completed).toBe(false);
+    expect(json.reviewedAt).toBeNull();
+    const data = mockPrisma.mealEntry.create.mock.calls[0][0].data;
+    expect(data.completed).toBe(false);
+    expect(data.timestamp).toEqual(new Date("2026-12-28T12:30:00.000Z"));
+  });
+
+  it("creates an eaten meal by default with a supplied timestamp", async () => {
+    const res = await createMeal(
+      new Request("http://localhost/api/meals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: "2026-12-24",
+          timestamp: "2026-12-24T09:00:00.000Z",
+          slot: "breakfast",
+          title: "Oats",
+          ingredients: [{ name: "oats", amount: 40, unit: "g" }],
+          macros: { calories: 300, protein: 10, carbs: 50, fat: 6 },
+          assumptions: [],
+        }),
+      }) as any,
+    );
+    expect(res.status).toBe(201);
+    const data = mockPrisma.mealEntry.create.mock.calls[0][0].data;
+    expect(data.completed).toBe(true);
+    expect(data.timestamp).toEqual(new Date("2026-12-24T09:00:00.000Z"));
+  });
+
+  it("sets and clears reviewedAt on PATCH", async () => {
+    const setRes = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ reviewedAt: "2026-12-26T10:00:00.000Z" }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(setRes.status).toBe(200);
+    const setData = mockPrisma.mealEntry.update.mock.calls.at(-1)[0].data;
+    expect(setData.reviewedAt).toEqual(new Date("2026-12-26T10:00:00.000Z"));
+    expect((await setRes.json()).reviewedAt).toBe("2026-12-26T10:00:00.000Z");
+
+    const clearRes = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ reviewedAt: null }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(clearRes.status).toBe(200);
+    expect(mockPrisma.mealEntry.update.mock.calls.at(-1)[0].data.reviewedAt).toBeNull();
+    expect((await clearRes.json()).reviewedAt).toBeNull();
+
+    const invalid = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ reviewedAt: "not-a-date" }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(invalid.status).toBe(400);
+  });
+
+  it("completing a planned meal today stamps now, while future dates keep their anchor", async () => {
+    const { todayDateKey } = require("../src/lib/mealDate");
+    mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(
+      entryRow({ date: todayDateKey(), slot: "dinner", completed: false }),
+    );
+    const todayRes = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ completed: true }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(todayRes.status).toBe(200);
+    expect(mockPrisma.mealEntry.update.mock.calls.at(-1)[0].data.timestamp).toBeInstanceOf(
+      Date,
+    );
+
+    mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(
+      entryRow({ date: "2099-01-02", slot: "dinner", completed: false }),
+    );
+    const futureRes = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ completed: true }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(futureRes.status).toBe(200);
+    expect(
+      mockPrisma.mealEntry.update.mock.calls.at(-1)[0].data,
+    ).not.toHaveProperty("timestamp");
+  });
+
+  it("duplicates a meal as planned when requested, preserving source link", async () => {
+    mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(
+      entryRow({
+        date: "2026-12-28",
+        slot: "lunch",
+        completed: true,
+        reviewedAt: new Date("2026-12-26T10:00:00.000Z"),
+      }),
+    );
+    mockPrisma.mealEntry.create.mockImplementationOnce(async ({ data }: any) =>
+      entryRow({ ...data, id: "planned-copy" }),
+    );
+
+    const res = await duplicateMealRoute(
+      new Request("http://localhost/api/meals/entry-1/duplicate", {
+        method: "POST",
+        body: JSON.stringify({ asPlanned: true }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json.completed).toBe(false);
+    expect(json.sourceEntryId).toBe("entry-1");
+    const data = mockPrisma.mealEntry.create.mock.calls.at(-1)[0].data;
+    expect(data.completed).toBe(false);
+    expect(data.reviewedAt).toBeNull();
+    expect(data.timestamp).toEqual(new Date("2026-12-28T12:30:00.000Z"));
+
+    const invalid = await duplicateMealRoute(
+      new Request("http://localhost/api/meals/entry-1/duplicate", {
+        method: "POST",
+        body: JSON.stringify({ asPlanned: "yes" }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(invalid.status).toBe(400);
+  });
+
+  it("rejects invalid completed flags and dates when planning", async () => {
+    const res = await createMeal(
+      new Request("http://localhost/api/meals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: "2026-12-28",
+          slot: "lunch",
+          title: "Planned bowl",
+          ingredients: [{ name: "rice", amount: 1, unit: "bowl" }],
+          macros: { calories: 400, protein: 10, carbs: 70, fat: 8 },
+          assumptions: [],
+          completed: "no",
+        }),
+      }) as any,
+    );
+    expect(res.status).toBe(400);
+
+    const invalidDate = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ date: "28-12-2026" }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(invalidDate.status).toBe(400);
   });
 });

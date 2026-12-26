@@ -8,7 +8,6 @@ import {
   buildConsistencySummary,
   buildMilestones,
   buildProgressOverview,
-  computeStreak,
   CONSISTENCY_DAYS,
   parseWeightEntryInput,
   parseWeightPatchInput,
@@ -24,7 +23,16 @@ import {
   type ProgressEntryView,
   type ProgressWeightSummary,
 } from "../src/lib/progress";
+import { computeMealStreak } from "../src/lib/streak";
 import { addDays } from "../src/lib/mealDate";
+
+type CompletionFixture = {
+  date: string;
+  completedAt?: Date | string | null;
+};
+type ExerciseItemFixture = ExercisePlanItem & {
+  completions?: CompletionFixture[];
+};
 
 const progressRow = (overrides: Partial<Progress> = {}): Progress => ({
   id: "progress-1",
@@ -50,8 +58,8 @@ const entryView = (
 });
 
 const exerciseItem = (
-  overrides: Partial<ExercisePlanItem> = {},
-): ExercisePlanItem => ({
+  overrides: Partial<ExerciseItemFixture> = {},
+): ExerciseItemFixture => ({
   id: "item-1",
   planId: "plan-1",
   dayOfWeek: 0,
@@ -66,15 +74,16 @@ const exerciseItem = (
   notes: null,
   completed: false,
   completedAt: null,
+  completions: [],
   createdAt: new Date("2026-12-20T08:00:00.000Z"),
   updatedAt: new Date("2026-12-20T08:00:00.000Z"),
   ...overrides,
 });
 
 const exercisePlan = (
-  items: ExercisePlanItem[],
+  items: ExerciseItemFixture[],
   overrides: Partial<Omit<ExercisePlan, "items">> = {},
-): ExercisePlan & { items: ExercisePlanItem[] } => ({
+): ExercisePlan & { items: ExerciseItemFixture[] } => ({
   id: "plan-1",
   userId: "user-1",
   name: "Full Body",
@@ -492,12 +501,12 @@ describe("summarizeNutrition", () => {
   });
 });
 
-describe("computeStreak", () => {
+describe("computeMealStreak", () => {
   const todayKey = "2026-12-26";
 
   it("counts consecutive days ending today", () => {
     expect(
-      computeStreak(
+      computeMealStreak(
         new Set(["2026-12-26", "2026-12-25", "2026-12-24"]),
         todayKey,
       ),
@@ -506,20 +515,20 @@ describe("computeStreak", () => {
 
   it("starts from yesterday when today is missing", () => {
     expect(
-      computeStreak(new Set(["2026-12-25", "2026-12-24"]), todayKey),
+      computeMealStreak(new Set(["2026-12-25", "2026-12-24"]), todayKey),
     ).toBe(2);
   });
 
   it("stops at the first gap", () => {
     expect(
-      computeStreak(new Set(["2026-12-26", "2026-12-24"]), todayKey),
+      computeMealStreak(new Set(["2026-12-26", "2026-12-24"]), todayKey),
     ).toBe(1);
   });
 
   it("returns 0 when past the allowed start day", () => {
-    expect(computeStreak(new Set(), todayKey)).toBe(0);
-    expect(computeStreak(new Set(["2026-12-24"]), todayKey)).toBe(0);
-    expect(computeStreak(new Set(["2026-12-25"]), todayKey)).toBe(1);
+    expect(computeMealStreak(new Set(), todayKey)).toBe(0);
+    expect(computeMealStreak(new Set(["2026-12-24"]), todayKey)).toBe(0);
+    expect(computeMealStreak(new Set(["2026-12-25"]), todayKey)).toBe(1);
   });
 });
 
@@ -579,13 +588,21 @@ describe("buildConsistencySummary", () => {
 });
 
 describe("summarizeWorkouts", () => {
-  it("summarizes plan progress and today's Monday-based items", () => {
+  it("summarizes plan adherence and today's Monday-based items", () => {
     // 2026-12-26 is a Saturday: Monday-based dayOfWeek = 5.
     const plan = exercisePlan([
-      exerciseItem({ id: "i1", dayOfWeek: 5, completed: true }),
-      exerciseItem({ id: "i2", dayOfWeek: 5, completed: false }),
-      exerciseItem({ id: "i3", dayOfWeek: 0, completed: true }),
-      exerciseItem({ id: "i4", dayOfWeek: 6, completed: false }),
+      exerciseItem({
+        id: "i1",
+        dayOfWeek: 5,
+        completions: [{ date: "2026-12-26" }],
+      }),
+      exerciseItem({ id: "i2", dayOfWeek: 5 }),
+      exerciseItem({
+        id: "i3",
+        dayOfWeek: 0,
+        completions: [{ date: "2026-12-21" }],
+      }),
+      exerciseItem({ id: "i4", dayOfWeek: 6 }),
     ]);
 
     expect(summarizeWorkouts(plan, "2026-12-26")).toEqual({
@@ -603,19 +620,27 @@ describe("summarizeWorkouts", () => {
 
   it("rounds plan progress and maps Monday/Sunday correctly", () => {
     const plan = exercisePlan([
-      exerciseItem({ id: "i1", dayOfWeek: 0, completed: true }),
-      exerciseItem({ id: "i2", dayOfWeek: 0, completed: false }),
-      exerciseItem({ id: "i3", dayOfWeek: 6, completed: false }),
+      exerciseItem({
+        id: "i1",
+        dayOfWeek: 0,
+        completions: [{ date: "2026-12-28" }],
+      }),
+      exerciseItem({ id: "i2", dayOfWeek: 0 }),
+      exerciseItem({
+        id: "i3",
+        dayOfWeek: 6,
+        completions: [{ date: "2026-12-27" }],
+      }),
     ]);
 
     const monday = summarizeWorkouts(plan, "2026-12-28");
     expect(monday).toEqual({
       planId: "plan-1",
       planName: "Full Body",
-      completed: 1,
+      completed: 2,
       total: 3,
-      remaining: 2,
-      progress: 33,
+      remaining: 1,
+      progress: 67,
       todayDayOfWeek: 0,
       todayCompleted: 1,
       todayTotal: 2,
@@ -630,7 +655,7 @@ describe("summarizeWorkouts", () => {
       remaining: 2,
       progress: 33,
       todayDayOfWeek: 6,
-      todayCompleted: 0,
+      todayCompleted: 1,
       todayTotal: 1,
     });
   });
@@ -842,19 +867,20 @@ describe("buildProgressOverview", () => {
         exerciseItem({
           id: "i1",
           dayOfWeek: 5,
-          completed: true,
-          completedAt: new Date("2026-12-26T09:00:00.000Z"),
+          completions: [{ date: "2026-12-26" }],
         }),
-        exerciseItem({ id: "i2", dayOfWeek: 5, completed: false }),
+        exerciseItem({ id: "i2", dayOfWeek: 5 }),
         exerciseItem({
           id: "i3",
           dayOfWeek: 0,
-          completed: true,
-          completedAt: new Date("2026-12-19T10:00:00.000Z"),
+          completions: [{ date: "2026-12-19" }],
         }),
-        // Completed without completedAt: counts toward progress but not active days.
-        exerciseItem({ id: "i4", dayOfWeek: 3, completed: true }),
-        exerciseItem({ id: "i5", dayOfWeek: 6, completed: false }),
+        exerciseItem({
+          id: "i4",
+          dayOfWeek: 3,
+          completions: [{ date: "2026-12-24" }],
+        }),
+        exerciseItem({ id: "i5", dayOfWeek: 6 }),
       ],
       { name: "Full Body" },
     );
@@ -934,10 +960,10 @@ describe("buildProgressOverview", () => {
     expect(overview.workouts).toEqual({
       planId: "plan-1",
       planName: "Full Body",
-      completed: 3,
+      completed: 2,
       total: 5,
-      remaining: 2,
-      progress: 60,
+      remaining: 3,
+      progress: 40,
       todayDayOfWeek: 5,
       todayCompleted: 1,
       todayTotal: 2,

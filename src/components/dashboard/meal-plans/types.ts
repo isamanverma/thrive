@@ -22,10 +22,12 @@ export interface WeeklyStats {
   avgProtein: number;
   avgCarbs: number;
   avgFat: number;
+  plannedCalories: number;
 }
 
 export interface DailyStats {
   totalCalories: number;
+  plannedCalories: number;
   caloriesLeft: number;
   protein: number;
   carbs: number;
