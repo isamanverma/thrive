@@ -10,7 +10,7 @@ export default function NotFound() {
         <div className="flex min-h-full flex-col items-center justify-center px-6 py-6 text-center">
           <div className="relative mb-2 h-44 w-44 sm:h-52 sm:w-52">
             <Image
-              src="/thrive mascots/bgRemoved/looking at fridge Background Removed.png"
+              src="/mascot/steps/looking-at-fridge.webp"
               alt="Thrive mascot looking confused"
               fill
               sizes="(max-width: 640px) 176px, 208px"

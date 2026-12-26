@@ -16,8 +16,7 @@ import {
   min,
   max,
 } from "date-fns";
-import { Calendar as CalendarIcon, ChevronDown } from "lucide-react";
-import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
+import { Calendar as CalendarIcon, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -211,7 +210,7 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
           onClick={() => setDisplayMonth(addMonths(displayMonth, -1))}
           className="inline-flex items-center justify-center rounded-md w-8 h-8 hover:bg-accent hover:text-accent-foreground transition-colors"
         >
-          <IconChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-4 h-4" />
         </button>
         <div className="text-sm font-semibold">
           {format(displayMonth, "MMMM yyyy")}
@@ -221,7 +220,7 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
           onClick={() => setDisplayMonth(addMonths(displayMonth, 1))}
           className="inline-flex items-center justify-center rounded-md w-8 h-8 hover:bg-accent hover:text-accent-foreground transition-colors"
         >
-          <IconChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-4 h-4" />
         </button>
       </div>
 

@@ -24,7 +24,7 @@ export default clerkMiddleware(async (auth, req) => {
     "/meal-plans": "/dashboard/meal-plans",
     "/exercise-plans": "/dashboard/exercise-plans",
     "/progress-tracker": "/dashboard/progress-tracker",
-    "/profile": "/dashboard/profile",
+    "/profile": "/dashboard/settings",
     "/settings": "/dashboard/settings",
   };
 

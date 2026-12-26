@@ -13,7 +13,7 @@ export default function Page() {
             <div className="w-full max-w-md">
               <div className="relative mx-auto mt-6 aspect-square w-full max-w-[min(19rem,38dvh)]">
                 <Image
-                  src="/thrive mascots/bgRemoved/saying hello Background Removed.png"
+                  src="/mascot/steps/saying-hello.webp"
                   alt="Thrive Mascot"
                   fill
                   sizes="(max-width: 1024px) 0px, 50vw"

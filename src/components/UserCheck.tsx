@@ -209,7 +209,7 @@ export default function UserCheck({ children }: UserCheckProps) {
       <div className="min-h-dvh flex flex-col items-center justify-center bg-background">
         <div className="relative w-40 h-40 mb-6">
           <Image
-            src="/thrive mascots/bgRemoved/cooking Background Removed.png"
+            src="/mascot/steps/cooking.webp"
             alt="Thrive mascot preparing healthy food"
             fill
             sizes="192px"

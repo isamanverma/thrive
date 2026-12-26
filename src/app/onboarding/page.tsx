@@ -1,7 +1,7 @@
 "use client";
 
 import { logger } from "@/lib/logger";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion } from "motion/react";
 import { clearPendingUserData, storePendingUserData } from "@/lib/user-sync";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -10,6 +10,11 @@ import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import Image from "next/image";
 import { Check } from "lucide-react";
+import {
+  ACTIVITY_LEVELS,
+  DIET_PREFERENCES,
+  FITNESS_GOALS,
+} from "@/lib/profileOptions";
 import { cn } from "@/lib/utils";
 
 type QuestionType = "number" | "single-choice" | "multi-choice";
@@ -40,7 +45,7 @@ const questions: Question[] = [
     subtext: "We use this to calculate your daily calorie needs",
     name: "age",
     type: "number",
-    mascot: "/thrive mascots/bgRemoved/thinking Background Removed.png",
+    mascot: "/mascot/steps/thinking.webp",
   },
   {
     id: 2,
@@ -49,7 +54,7 @@ const questions: Question[] = [
     name: "weight",
     type: "number",
     mascot:
-      "/thrive mascots/bgRemoved/looking at fridge Background Removed.png",
+      "/mascot/steps/looking-at-fridge.webp",
   },
   {
     id: 3,
@@ -57,7 +62,7 @@ const questions: Question[] = [
     subtext: "In centimeters - needed to calculate your metabolism",
     name: "height",
     type: "number",
-    mascot: "/thrive mascots/bgRemoved/running happily Background Removed.png",
+    mascot: "/mascot/steps/running-happily.webp",
   },
   {
     id: 4,
@@ -65,15 +70,8 @@ const questions: Question[] = [
     subtext: "Select all that apply",
     name: "fitnessGoal",
     type: "multi-choice",
-    options: [
-      "Lose Weight",
-      "Build Muscle",
-      "Improve Endurance",
-      "Stay Healthy",
-      "Gain Strength",
-      "Improve Flexibility",
-    ],
-    mascot: "/thrive mascots/bgRemoved/jogging Background Removed.png",
+    options: [...FITNESS_GOALS],
+    mascot: "/mascot/steps/jogging.webp",
   },
   {
     id: 5,
@@ -81,14 +79,8 @@ const questions: Question[] = [
     subtext: "Be honest - this affects your calorie recommendations",
     name: "activityLevel",
     type: "single-choice",
-    options: [
-      "Sedentary",
-      "Lightly Active",
-      "Moderately Active",
-      "Very Active",
-      "Athlete",
-    ],
-    mascot: "/thrive mascots/bgRemoved/running happily Background Removed.png",
+    options: [...ACTIVITY_LEVELS],
+    mascot: "/mascot/steps/running-happily.webp",
   },
   {
     id: 6,
@@ -96,16 +88,8 @@ const questions: Question[] = [
     subtext: "Select all that apply - we'll customize recipes accordingly",
     name: "dietType",
     type: "multi-choice",
-    options: [
-      "None",
-      "Vegetarian",
-      "Vegan",
-      "Pescatarian",
-      "Keto",
-      "Paleo",
-      "Gluten-Free",
-    ],
-    mascot: "/thrive mascots/bgRemoved/eating salad Background Removed.png",
+    options: [...DIET_PREFERENCES],
+    mascot: "/mascot/steps/eating-salad.webp",
   },
 ];
 
@@ -304,7 +288,7 @@ export default function OnboardingPage() {
       <div className="flex h-dvh max-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-6">
         <div className="relative mb-6 h-32 w-32">
           <Image
-            src="/thrive mascots/bgRemoved/cooking Background Removed.png"
+            src="/mascot/steps/cooking.webp"
             alt="Setting up"
             fill
             sizes="128px"
@@ -398,7 +382,7 @@ export default function OnboardingPage() {
                     <Image
                       src={
                         currentQuestion.mascot ||
-                        "/thrive mascots/bgRemoved/saying hello Background Removed.png"
+                        "/mascot/steps/saying-hello.webp"
                       }
                       alt="Mascot"
                       fill

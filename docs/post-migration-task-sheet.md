@@ -1,0 +1,201 @@
+# Thrive — Post-Migration Task Sheet (to 100% Working)
+
+> Follow top-to-bottom. Tick each box only when its **Done** line is true.
+> No destructive DB commands without backup + explicit approval.
+
+## Locked decisions
+
+- Stack stays: Next.js 16 / React 19 / Prisma / Clerk / OpenCode SDK / Tailwind 4.
+- Email provider: **Resend** (HTTP API via `resend` SDK). Env: `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`.
+- Notifications: DB-backed (`Notification`) + derived triggers. Email: welcome, weekly recap, daily meal reminder, weekly weigh-in nudge. Cron = hourly `/api/cron/hourly`.
+- Streak = consecutive days with ≥1 completed meal (shared helper everywhere).
+- Targets use latest weight log, fallback `User.weight`.
+- Exercise completion = per-item per-date rows (`ExerciseCompletion`); plan progress = current week.
+- Weight logs are trend source of truth; Settings weight seeds profile weight.
+- Planned meal = `MealEntry.completed = false`; eaten = `true`. All nutrition/streak/insight totals count eaten only; planned kcal shown separately.
+- Receipt edits persist via `PATCH /api/meals/[id]`; additive `MealEntry.reviewedAt` marks confirmed vs estimated.
+- Board drag: drop on cell card area = move plan; drop on bottom "Ate it ✓" strip = mark eaten in that slot/date.
+- Delete orphan `/dashboard/log` UI; Dashboard is the single logging surface.
+
+---
+
+## Phase 0 — Baseline
+
+- [x] **0.1** Confirm clean branch + installed deps: `git status`, `npm ci`.
+- [x] **0.2** Run baseline: `npx tsc --noEmit && npm run lint && npm test && npm run build`; record warnings.
+- [ ] **0.3** Snapshot live DB (Neon branch/export) before any schema work. Store outside repo.
+- [x] **0.4** Confirm env keys present locally (never print/commit): DB, Clerk, OpenCode, `NEXT_PUBLIC_APP_URL`.
+- [ ] **0.5** Write route smoke list (landing, sign-up/in, onboarding, dashboard, meal-plans, exercise-plans, progress, settings, all APIs).
+
+**Done:** baseline green, backup exists, smoke list saved.
+
+---
+
+## Phase 1 — Hygiene (delete dead weight)
+
+- [x] **1.1** Delete unused files (verify zero imports first): `components/dashboard/WeeklyProgressChart.tsx`, `AchievementBadge.tsx`, `TipBanner.tsx`, `CircularProgress.tsx`, `components/ui/drawer.tsx`, `navigation-menu.tsx`, `breadcrumb.tsx`, `components/magicui/marquee.tsx`, `src/app/dashboard/log/page.tsx`.
+- [x] **1.2** Replace `@tabler/icons-react` with `lucide-react` in shared `components/ui/*` (date-range-picker, sheet, dialog, sidebar, dropdown-menu, select, calendar).
+- [x] **1.3** Prune `package.json`: remove `gsap`, `@gsap/react`, standalone `lucide`, individual `@radix-ui/react-*` (code uses `radix-ui`), `vaul` (after drawer removed), `@tabler/icons-react`, `framer-motion` (consolidate on `motion/react`); move `shadcn` to devDependencies; keep `sonner` (wired in 5.3); `npm install`.
+- [x] **1.4** `next.config.ts`: keep only Wikimedia image hosts; remove randomuser/lh3/unsplash.
+- [x] **1.5** Trim `public/`: delete unused video + `screenshots/`; convert app-referenced step mascots to WebP under `public/mascot/steps/` + update paths. **Keep original mascot library + zip intact** for future email/notification assets.
+- [x] **1.6** Remove `/dashboard/profile` page + `/profile` legacy hop; point proxy `/profile` and `/settings` directly to `/dashboard/settings`; keep `/meal-plans` etc. redirects.
+- [x] **1.7** Consolidate duplicate option lists: onboarding imports `ACTIVITY_LEVELS`, `FITNESS_GOALS`, `DIET_PREFERENCES` from `lib/profileOptions.ts`.
+- [ ] **1.8** Fix stale docs: README feature list + note notifications/email/cron once shipped.
+
+**Done:** `tsc` + `lint` + `build` green; no dead components/assets/deps; no orphan routes.
+
+---
+
+## Phase 2 — Data correctness
+
+### 2A Profile & targets
+- [ ] **2.1** Add sex step to onboarding (skippable) before goals; submit `sex`.
+- [ ] **2.2** Dashboard setup banner when `age/weight/height/sex` missing → link Settings. Show on `/dashboard`.
+- [ ] **2.3** `lib/nutritionTargets.ts`: handle `Male/Female/Other|null` explicitly; expose `isProfileComplete(profile)` + `resolveEffectiveWeight(profile, latestWeightLog)`; unit-test.
+- [ ] **2.4** Use effective weight (latest `Progress.weight`, fallback `User.weight`) in `/api/dashboard/overview`, `/api/progress`, Settings preview hint.
+- [ ] **2.5** Pass user context to LLM: diet preferences, goals, targets, activity to `/api/meals/parse` → `lib/llm.ts` system prompt (respect diet when estimating/asking; no PII). Add `diet_preference` awareness to targets notes if relevant.
+- [ ] **2.6** Settings ↔ Progress sync: saving weight in Settings does not create a log; show "starting weight" label. Logging weight in Progress is used for targets automatically.
+
+### 2B Exercise occurrences (additive schema)
+- [ ] **2.7** Add `ExerciseCompletion` model (`id`, `userId`, `planItemId`, `date` YYYY-MM-DD, `completedAt`, `@@unique([planItemId, date])`, `@@index([userId, date])`, cascades). Additive SQL under `prisma/sql/`; `npx prisma generate`.
+- [ ] **2.8** Backfill: one completion row per existing `ExercisePlanItem.completed=true` (date from `completedAt` else today); stop reading/writing legacy `ExercisePlanItem.completed/completedAt` in app code (keep columns).
+- [ ] **2.9** API: `GET /api/exercise-plans?date=` + `GET /api/exercise-plans/[id]?date=` returns `completed` for that date + weekly `progress`; `PATCH .../items/[itemId]` accepts `{ completed, date }` and upserts/deletes completion row in transaction; keep `plan.completed` archive behavior.
+- [ ] **2.10** UI: Dashboard passes selected `date`; Today's Workout Panel passes selected day date; plan list/detail show current-week progress; toggles update by date (next week starts fresh).
+- [ ] **2.11** Progress: adherence counts completions in range; active-day dots include exercise completion dates; milestones still work.
+
+### 2C Streaks, dashboard data, visuals
+- [ ] **2.12** Create `lib/streak.ts` (`computeMealStreak(completedDates, todayKey)`); use in dashboard overview + progress; remove duplicate streak code.
+- [ ] **2.13** Dashboard: render compact 7-day kcal strip from `weeklyData` (remove field only if UI rejected). No dead payload.
+- [ ] **2.14** Shared meal visual hook (`useMealVisual(entryId, visualUrl)` → `/api/meals/[id]/visual`, cached): use in Dashboard `MealCard` + Meal Plans `MealCardArt`; composer preview shows resolved visual after save.
+- [ ] **2.15** Remove disabled photo button + "coming soon" copy from composer header.
+
+### 2D Calorie Receipt (data + API)
+- [ ] **2.16** Add additive `MealEntry.reviewedAt DateTime?` (SQL + generate); expose `reviewedAt` in `toMealEntryView`/`mealsClient` types; PATCH accepts `reviewedAt: ISO | null`; export includes it.
+- [ ] **2.17** `lib/mealReceipt.ts`: pure helpers — edit ingredient amount/kcal, edit assumption (`label/value/confidence`), `recalcReceipt(ingredients, macros)` (sum ingredient kcal; scale P/C/F proportionally if per-ingredient macros absent, flag `scaled`). Unit-test.
+- [ ] **2.18** Confirm flow: `PATCH /api/meals/[id]` with `{ ingredients, macros, assumptions, reviewedAt }` validates, owner-scopes, invalidates cache; tests.
+- [ ] **2.19** Receipt parts snapshot in composer edit mode stay local until Save (`create`/`update` unchanged shape + `reviewedAt`).
+
+### 2E Planned vs eaten (data semantics)
+- [ ] **2.20** Audit every aggregation to count eaten only (`completed=true`): `/api/dashboard/overview` (`caloriesConsumedToday`, weekly strip, streak), `lib/progress.ts` nutrition/consistency, meal-plans stats/charts/hooks; add `plannedCaloriesToday` (or per-day planned kcal) to dashboard response. Tests for eaten vs planned.
+- [ ] **2.21** `parseMealDraft` accepts optional `completed` (default `true`); POST `/api/meals` honors it; composer planned timestamp = local slot anchor on target date (breakfast 08:00, lunch 12:30, snack 16:00, dinner 19:30); marking eaten today sets `timestamp=now`, past/future keeps anchor. Use `mealDate` helpers; tests.
+- [ ] **2.22** Duplicate route supports `{ asPlanned?: boolean }` (forces `completed:false`, keeps source link); PATCH completed transition updates timestamp per 2.21. Tests.
+- [ ] **2.23** Timeline displays of future/planned days must not mark planned entries past; slot anchors sort correctly before any eaten entries.
+
+**Done:** tests added for targets/streak/exercise occurrences/visual hook/receipt recalculation/planned-vs-eaten totals; onboarding sex saved; diet reaches LLM; no stale "coming soon" or fake state.
+
+---
+
+## Phase 3 — Real in-app notifications
+
+- [ ] **3.1** Add `Notification` model (`id`, `userId`, `type`, `title`, `body`, `href`, `readAt`, `dedupeKey`, `createdAt`, `@@unique([userId, dedupeKey])`, `@@index([userId, createdAt])`) + additive SQL + generate.
+- [ ] **3.2** `lib/notifications.ts`: `createNotification({userId,type,title,body,href,dedupeKey})` (idempotent on dedupeKey), `listNotifications(userId)`, `markRead(userId,id)`, `markAllRead(userId)`.
+- [ ] **3.3** Routes: `GET /api/notifications` (latest 30 + unread count), `PATCH /api/notifications/[id]` (read), `POST /api/notifications/read-all`. Auth + owner scope + validation.
+- [ ] **3.4** Trigger events: welcome (onboarding complete), streak milestone (7 days), weigh-in milestone (5 logs / 2 kg change), plan completed, weekly recap ready (created by cron). No notification for every meal toggle.
+- [ ] **3.5** Rewrite `NotificationsPopover`: fetch API, loading/empty/error, filter All/Unread, mark one/all read persisted, relative timestamps, click navigates `href` + marks read, unread badge from server. Delete hardcoded recipe/meal-plan data.
+- [ ] **3.6** Include notifications + read state in `/api/user/export`.
+- [ ] **3.7** Tests: route auth/owner scoping, dedupe idempotency, mark read/all, export shape.
+
+**Done:** bell shows only real persisted items; reload preserves read state; tests pass.
+
+---
+
+## Phase 4 — Email + cron
+
+### 4A Schema & preferences
+- [ ] **4.1** Add to `UserPreference` (additive): `timezone String @default("UTC")`, `emailRecap Boolean @default(true)`, `emailReminders Boolean @default(true)`. Additive SQL + generate.
+- [ ] **4.2** Add `EmailLog` model (`id`, `userId`, `type`, `dedupeKey`, `providerId`, `sentAt`, `@@unique([userId, type, dedupeKey])`) + SQL.
+- [ ] **4.3** Client timezone sync: `PreferencesSync` sends `Intl.DateTimeFormat().resolvedOptions().timeZone` when different; validate in `/api/user/preferences` against `Intl.supportedValuesOf("timeZone")` whitelist.
+- [ ] **4.4** Settings: toggles "Weekly recap email", "Reminder emails", show detected timezone; persist via preferences API; add to export.
+
+### 4B Email service
+- [ ] **4.5** `npm i resend`; `lib/email.ts`: `sendEmail({to, subject, html, type, userId, dedupeKey})` — skip+log if env missing, insert `EmailLog` before/after send for idempotency, never log email addresses; helpers `sendWelcomeEmail`, `sendWeeklyRecapEmail`, `sendMealReminderEmail`, `sendWeighInNudgeEmail`.
+- [ ] **4.6** Plain responsive HTML templates in `lib/emailTemplates.ts` (inline CSS, app URL from `NEXT_PUBLIC_APP_URL`, unsubscribe note linking Settings).
+- [ ] **4.7** Welcome email: fire after successful onboarding `POST /api/users` (non-blocking); dedupeKey `"welcome"`.
+- [ ] **4.8** Email failure never breaks user action (try/catch + `logger.warn` with userId only).
+
+### 4C Cron
+- [ ] **4.9** `lib/userTimeZone.ts`: helpers for local date key + local hour using `Intl` (UTC-safe, tested).
+- [ ] **4.10** `vercel.json` cron: `0 * * * *` → `/api/cron/hourly`. Route auth: `Authorization: Bearer ${CRON_SECRET}` (reject 401 otherwise); `export const dynamic = "force-dynamic"`.
+- [ ] **4.11** Hourly job (per user, local time):
+  - Weekly recap: Monday local hour 08 → previous 7 days (meals logged, avg kcal vs target, days logged, workouts completed, weight delta, streak) → in-app notification + email if `emailRecap`; dedupeKey `recap:<ISO-week>`.
+  - Meal reminder: local hour 19 → if 0 completed meals today → in-app notification + email if `emailReminders`; if today has a planned meal, title/body name it ("Dinner planned: 520 kcal — ate it?"), deep-link opens the board/composer with that meal; dedupeKey `meal-reminder:<date>`.
+  - Weigh-in nudge: Sunday local hour 09 → if no weigh-in in 7 days → in-app + email if `emailReminders`; dedupeKey `weigh-in:<ISO-week>`.
+- [ ] **4.12** Respect disabled toggles; skip users with missing email; cap batch + log counts (no PII).
+- [ ] **4.13** Export includes email prefs/log metadata.
+- [ ] **4.14** Tests: email wrapper mocked resend, template render, timezone helper DST, cron auth, each job idempotency/toggles.
+
+**Done:** local `curl` with secret runs cron; Resend test send received; cron dedupe works; no secrets in repo.
+
+---
+
+## Phase 5 — Streamline UX & visual polish
+
+- [ ] **5.1** `PageHeader` component (eyebrow/title/subtitle/actions); apply Dashboard, Meal Plans, Exercise Plans, Progress, Settings; add missing `h1` on Dashboard.
+- [ ] **5.2** Tokens: `lib/macroColors.ts` used everywhere (protein/carbs/fat/calories); unify card radius `rounded-2xl`, control heights, primary button radius, section spacing; remove duplicate CalorieRing (one implementation).
+- [ ] **5.3** Wire `sonner` `<Toaster />` in root layout; success/error toasts for save/toggle/delete/settings/export; replace `window.confirm` in Dashboard, Meal Plans, Exercise Plans with shared `ConfirmDialog`; replace onboarding `window.alert` with inline error.
+- [ ] **5.4** Extract shared `useMealMutations` (toggle/delete/update) + shared formatters (`lib/format.ts`: time/date/kg/kcal); delete duplicate helpers in pages/hooks.
+- [ ] **5.5** Meal Plans: add non-drag "Move to…" menu path (day + slot) for accessibility; ensure card actions don't mutate history silently — label move/duplicate copy clearly; update empty states.
+- [ ] **5.6** Progress: list recent weigh-ins with edit/delete using existing `PATCH/DELETE /api/progress/[id]`; refresh summary after change.
+- [ ] **5.7** Settings: split 1,114-line page into `ProfileIdCard`, `TargetPreview`, `PreferencesSection`, `DataSection` components (same behavior); ensure compact controls ≥40px tap targets on mobile.
+- [ ] **5.8** Landing truthfulness: update claims to shipped features only (sentence logging, plan + eat in one board, exercise templates, progress); sync README.
+- [ ] **5.9** Accessibility pass: dialog focus/escape/return focus, `aria-live` for async status, keyboard access to every action, visible focus, contrast check on muted/colored text, `prefers-reduced-motion` for BlurFade/NumberTicker/rings, 44px mobile targets.
+- [ ] **5.10** Mobile pass (375px): composer, weekly grid touch drag, date pickers, FAB safe area, settings, progress cards.
+- [ ] **5.11** Consistent loading/empty/error/retry states on every page; remove any remaining "coming soon"/stale copy.
+- [ ] **5.12** Calorie Receipt UI: shared `MealReceiptSheet` (desktop right `Sheet`, mobile bottom sheet) opened by tapping kcal/assumption on `MealCard`, `MealItem`, meal-plan cards, and composer preview. Contents: title + kcal ticker + confidence pill (Estimated dashed / Confirmed solid), editable ingredient rows (amount stepper + kcal), editable assumption rows (confidence dots, quick options), macro bars, collapsible "How this was estimated" (`chatNote` + transcript), footer "Confirm & save" (PATCH + `reviewedAt`, toast, refresh) / "Cancel". Uses `recalcReceipt` live; show "macros scaled from calories" note when clipped. Composer edit mode works on local draft (no PATCH until Save). Estimated kcal styling (dashed underline/ring) vs confirmed across cards; keyboard/focus/aria labels.
+- [ ] **5.13** One board — planned/eaten card language: shared meal card states. Planned = ghost/dashed border + calendar icon + "Planned" pill; eaten = current solid + check. Planned kcal shown separately ("+X planned") never added to eaten totals on Dashboard, Meal Plans stats/charts, Progress. Dashboard slots render planned items ghosted with quick "Ate it" check; future dates show planned items plainly.
+- [ ] **5.14** One board — composer split actions: footer primary "Ate it · X kcal" (or "Save changes") + secondary "Plan it"; smart default future date → Plan it, today/past → Ate it; visible mode toggle in footer; planned save writes `completed:false` + local slot-anchor timestamp; recent-meal reuse respects current mode; toast text matches ("Planned for lunch", "Logged to breakfast").
+- [ ] **5.15** One board — drag to eat: while dragging a planned card, each multi-day cell shows bottom "Ate it ✓" drop strip; drop on card area = move plan (existing), drop on strip = mark eaten in that cell's day+slot (timestamp rule 2.21), card morphs ghost→solid with spring, totals tick. Same-cell drop on strip works. Touch: long-press menu offers "Ate it" / "Move to…"; dropdown/keyboard menu includes "Ate it" and "Un-plan" (eaten → planned) for parity. Update `WeeklyMealGrid`/`MealSlotCard` hit-testing + tests for drop-target resolution.
+- [ ] **5.16** One board — planning tools: "Plan like last week" (copy previous week's distinct meals as planned for selected week, skip existing), "Copy day…" date picker (defaults planned), "Clear plans" (planned only, never eaten), "Duplicate as planned" card menu action; future empty day states ("Plan breakfast"); board legend Planned / Eaten. Bulk copies are idempotent + refresh once.
+
+**Done:** visual + interaction pass complete in light/dark, mobile/desktop, keyboard only; receipt edits and plan→eat flows verified.
+
+---
+
+## Phase 6 — Tests & QA
+
+- [ ] **6.1** Unit/API tests added: notifications, email/cron, exercise occurrences, streak, effective weight/targets, onboarding sex, export, receipt recalculation/confirm PATCH, planned-vs-eaten aggregation, plan timestamp anchors, duplicate-as-planned.
+- [ ] **6.2** Manual smoke (staging/dev):
+  - [ ] Landing → sign-up → onboarding (sex, goals, diet) → dashboard.
+  - [ ] Welcome email arrives; notification appears.
+  - [ ] Log meal (text + voice) → clarify → save → dashboard + meal plan update; recent reuse; edit; toggle eaten; delete (confirm + toast).
+  - [ ] Meal visual appears lazily on Dashboard + Meal Plans.
+  - [ ] Meal Plans: add/edit/duplicate/drag/move/delete day + multi-day; Day/Multi toggle persists; date nav/today.
+  - [ ] Calorie Receipt: tap kcal on a meal → sheet opens → edit ingredient amount + assumption → kcal/macros recalc live → Confirm & save → persists after reload; "How this was estimated" shows transcript; estimated ↔ confirmed styling updates; composer preview edit saves via Save.
+  - [ ] One board: plan a meal for tomorrow (ghost card, excluded from eaten totals, planned kcal shown separately) → on today's/future cell drag planned card onto "Ate it ✓" strip → card becomes eaten, totals update, timestamp correct; touch "Ate it" works; "Plan like last week" copies only planned; "Clear plans" keeps eaten entries.
+  - [ ] Exercise: seed template → activate → check today's items → next week fresh; edit plan preserves completions; progress updates.
+  - [ ] Progress: log/edit/delete weight → chart/summary/targets update; streak + milestones match dashboard.
+  - [ ] Notifications: read one/all persists; links navigate.
+  - [ ] Settings: validation, save, preview targets, toggles, theme, week start, timezone, export JSON includes all data.
+  - [ ] Cron: run hourly route locally with secret → recap/reminder/nudge create rows + emails once; toggles off suppress.
+  - [ ] Offline/API failure: error banners + retry; LLM timeout message; rate-limit message.
+  - [ ] Light/dark + 375px/768px/1280px.
+- [ ] **6.3** Clean browser console: no errors, no warnings from app code.
+- [ ] **6.4** Full verification: `npx tsc --noEmit && npm run lint && npm test && npm run build`.
+
+**Done:** all smoke boxes checked, verification green.
+
+---
+
+## Phase 7 — Deploy & verify production
+
+- [ ] **7.1** Apply additive SQL migrations to Neon (after backup/approval); run `npx prisma generate`; commit generated client.
+- [ ] **7.2** Set Vercel env: `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET` (+ existing DB/Clerk/OpenCode); redeploy.
+- [ ] **7.3** Verify Resend domain (SPF/DKIM) and send a real welcome/recap test.
+- [ ] **7.4** Confirm Vercel cron registered (`/api/cron/hourly`) and authorized; check first run logs.
+- [ ] **7.5** Production smoke: signup → onboarding → welcome email → log meal → exercise → weight → notification → recap email → export; check Vercel logs for errors (no PII).
+- [ ] **7.6** Tag release + update `README.md`/docs with env vars, cron, email setup.
+
+**Done:** production journey works end-to-end; emails delivered; crons run; logs clean.
+
+---
+
+## Final definition of done
+
+- [ ] Every page/action real (no fake data, no dead buttons, no "coming soon").
+- [ ] Tracking accurate across Dashboard, Meal Plans, Exercise Plans, Progress (same streak, same targets, per-date exercise, weight sync; eaten-only totals, planned shown separately).
+- [ ] Calorie Receipt: editable portions/assumptions, transcript explainability, estimated ↔ confirmed state persists.
+- [ ] One board: planned and eaten share the week board; plan → eat drag works mouse + touch; copy/clear planned actions safe.
+- [ ] In-app notifications persisted + read state.
+- [ ] Email: welcome, weekly recap, meal reminder, weigh-in nudge; prefs honored; idempotent cron.
+- [ ] `tsc`, `lint`, `test`, `build` green; production smoke passed.
+- [ ] Secrets never committed/logged; DB backed up before migrations.
