@@ -1,18 +1,21 @@
 # Thrive
 
-AI meal logger and planner — describe what you ate in plain language, review a structured nutrition snapshot, and track daily/weekly progress. Exercise planning is being added.
+AI meal logger and planner — describe what you ate in plain language, review a structured nutrition snapshot, plan ahead, and track daily/weekly progress. Exercise plans and data-backed progress insights are live.
 
 ## Features
 
-- **Conversational meal logging** — text or browser voice input → structured preview card with ingredients, macros, assumptions, and 4–5 food-specific clarifying questions (with calorie deltas) → save.
-- **Daily timeline & weekly meal planner** — dated/timestamped `MealEntry` snapshots, grouped meal cards with artwork, duplicate/move/edit/toggle/delete actions, nutrition summary and weekly macros vs your targets.
-- **Progress & insights** — calorie/macro targets derived from your profile (Mifflin-St Jeor + activity + goal), weight logging with trend chart, 30-day consistency/streak, workout adherence, and milestones.
-- **Exercise plans (WIP)** — weekly workout plans, templates, item completion, seeded starter plans.
-- **Profile, settings, data export** — Clerk auth, preferences (week start/day count/theme), JSON data export.
+- **Conversational meal logging** — text or browser voice input → structured preview card with ingredients, macros, assumptions, and 4–5 food-specific clarifying questions (with calorie deltas) → save. Planned meals (`completed: false`) stay separate from eaten totals until marked eaten.
+- **AI context & targets** — meal parsing receives diet preferences, goals, activity level, and daily targets; targets use Mifflin-St Jeor with the latest weigh-in (fallback profile starting weight) and onboarded sex.
+- **Daily timeline & weekly meal planner** — dated/timestamped `MealEntry` snapshots, grouped meal cards with lazy food imagery, duplicate/move/edit/toggle/delete actions, nutrition summary and weekly macros vs your targets. Eaten-only totals; planned kcal tracked separately.
+- **Exercise plans** — weekly workout plans, starter templates, custom builder, per-date completion history (`ExerciseCompletion`), active-plan scheduling on the dashboard, weekly progress.
+- **Progress & insights** — weight logging with trend chart, 30-day consistency/streak, workout adherence, and milestones.
+- **Profile, settings, data export** — Clerk auth, onboarding, week start/theme preferences, JSON export (profile, targets, progress, meals incl. `reviewedAt`, exercise plans + per-date completions).
+- **In-app notifications** — persisted notification feed (`/api/notifications`), unread badge, mark one/all read, triggers for welcome, 7-day streak, weigh-in milestones and completed plans; export includes read state.
+- **Email & cron** — planned for Phase 4 (Resend email, Vercel cron); documented here once shipped.
 
 ## Tech stack
 
-- **Next.js 16** (App Router, Turbopack), **React 19**, TypeScript, Tailwind CSS 4.3.5, shadcn/Radix, Framer Motion, Recharts, Lucide icons
+- **Next.js 16** (App Router, Turbopack), **React 19**, TypeScript, Tailwind CSS 4.3.5, shadcn/Radix, Motion, Recharts, Lucide icons
 - **Auth:** Clerk (`src/proxy.ts` middleware)
 - **Database:** PostgreSQL (Neon) + Prisma ORM; generated client in `src/generated/prisma/` (commit after `prisma generate`)
 - **AI:** official `openai` SDK configured for OpenCode inference API (`src/lib/llm.ts`)

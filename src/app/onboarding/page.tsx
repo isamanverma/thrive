@@ -28,7 +28,6 @@ interface Question {
   type: QuestionType;
   options?: string[];
   mascot?: string;
-  optional?: boolean;
 }
 
 interface FormDataState {
@@ -71,11 +70,10 @@ const questions: Question[] = [
     id: 4,
     question: "What's your biological sex?",
     subtext:
-      "Used with age, height and weight to estimate daily calories — you can change or skip this",
+      "Used with age, height and weight to estimate daily calories more accurately — you can change this later in Settings",
     name: "sex",
     type: "single-choice",
     options: [...SEX_OPTIONS],
-    optional: true,
     mascot: "/mascot/steps/thinking.webp",
   },
   {
@@ -199,7 +197,6 @@ export default function OnboardingPage() {
 
   const isAnswered = (q: Question): boolean => {
     const val = formData[q.name];
-    if (q.optional && (val === undefined || val === "")) return true;
     if (q.type === "number") return typeof val === "number" && val > 0;
     if (q.type === "single-choice")
       return typeof val === "string" && val !== "";

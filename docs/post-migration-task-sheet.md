@@ -23,9 +23,9 @@
 
 - [x] **0.1** Confirm clean branch + installed deps: `git status`, `npm ci`.
 - [x] **0.2** Run baseline: `npx tsc --noEmit && npm run lint && npm test && npm run build`; record warnings.
-- [ ] **0.3** Snapshot live DB (Neon branch/export) before any schema work. Store outside repo.
+- [x] **0.3** Snapshot live DB (Neon branch/export) before any schema work. Store outside repo. (`/Users/amankumarverma/Code/thrive-backups/pre-phase3-2026-12-26T14-37-40-959Z/thrive-backup.json` — psql row_to_json export + schema copy; `pg_dump` client v14 vs server v17 mismatch)
 - [x] **0.4** Confirm env keys present locally (never print/commit): DB, Clerk, OpenCode, `NEXT_PUBLIC_APP_URL`.
-- [ ] **0.5** Write route smoke list (landing, sign-up/in, onboarding, dashboard, meal-plans, exercise-plans, progress, settings, all APIs).
+- [x] **0.5** Write route smoke list (landing, sign-up/in, onboarding, dashboard, meal-plans, exercise-plans, progress, settings, all APIs). → `docs/smoke-checklist.md`
 
 **Done:** baseline green, backup exists, smoke list saved.
 
@@ -40,7 +40,7 @@
 - [x] **1.5** Trim `public/`: delete unused video + `screenshots/`; convert app-referenced step mascots to WebP under `public/mascot/steps/` + update paths. **Keep original mascot library + zip intact** for future email/notification assets.
 - [x] **1.6** Remove `/dashboard/profile` page + `/profile` legacy hop; point proxy `/profile` and `/settings` directly to `/dashboard/settings`; keep `/meal-plans` etc. redirects.
 - [x] **1.7** Consolidate duplicate option lists: onboarding imports `ACTIVITY_LEVELS`, `FITNESS_GOALS`, `DIET_PREFERENCES` from `lib/profileOptions.ts`.
-- [ ] **1.8** Fix stale docs: README feature list + note notifications/email/cron once shipped.
+- [ ] **1.8** Fix stale docs: README feature list + note notifications/email/cron **once shipped**. Current-state README refreshed in Phase 3; close this after Phase 4 ships email/cron (and 7.6 final docs).
 
 **Done:** `tsc` + `lint` + `build` green; no dead components/assets/deps; no orphan routes.
 
@@ -48,10 +48,10 @@
 
 ## Phase 2 — Data correctness
 
-> **Status:** code done + verified (tsc/lint/325 tests/build). Additive SQL in `prisma/sql/2026-12-27-*.sql` still needs live DB backup + application before deploy.
+> **Status:** code done + verified (tsc/lint/325 tests/build). Additive SQL (`2026-12-27-meal-reviewed-at.sql`, `2026-12-27-exercise-completions.sql`) **applied** to live DB after fresh backup (`pre-phase3-2026-12-26T14-37-40-959Z`).
 
 ### 2A Profile & targets
-- [x] **2.1** Add sex step to onboarding (skippable) before goals; submit `sex`.
+- [x] **2.1** Add required sex step to onboarding before goals; submit `sex` (user-requested: keep sex in onboarding for accurate targets; editable later in Settings).
 - [x] **2.2** Dashboard setup banner when `age/weight/height/sex` missing → link Settings. Show on `/dashboard`.
 - [x] **2.3** `lib/nutritionTargets.ts`: handle `Male/Female/Other|null` explicitly; expose `isProfileComplete(profile)` + `resolveEffectiveWeight(profile, latestWeightLog)`; unit-test.
 - [x] **2.4** Use effective weight (latest `Progress.weight`, fallback `User.weight`) in `/api/dashboard/overview`, `/api/progress`, Settings preview hint.
@@ -89,13 +89,15 @@
 
 ## Phase 3 — Real in-app notifications
 
-- [ ] **3.1** Add `Notification` model (`id`, `userId`, `type`, `title`, `body`, `href`, `readAt`, `dedupeKey`, `createdAt`, `@@unique([userId, dedupeKey])`, `@@index([userId, createdAt])`) + additive SQL + generate.
-- [ ] **3.2** `lib/notifications.ts`: `createNotification({userId,type,title,body,href,dedupeKey})` (idempotent on dedupeKey), `listNotifications(userId)`, `markRead(userId,id)`, `markAllRead(userId)`.
-- [ ] **3.3** Routes: `GET /api/notifications` (latest 30 + unread count), `PATCH /api/notifications/[id]` (read), `POST /api/notifications/read-all`. Auth + owner scope + validation.
-- [ ] **3.4** Trigger events: welcome (onboarding complete), streak milestone (7 days), weigh-in milestone (5 logs / 2 kg change), plan completed, weekly recap ready (created by cron). No notification for every meal toggle.
-- [ ] **3.5** Rewrite `NotificationsPopover`: fetch API, loading/empty/error, filter All/Unread, mark one/all read persisted, relative timestamps, click navigates `href` + marks read, unread badge from server. Delete hardcoded recipe/meal-plan data.
-- [ ] **3.6** Include notifications + read state in `/api/user/export`.
-- [ ] **3.7** Tests: route auth/owner scoping, dedupe idempotency, mark read/all, export shape.
+> **Status:** complete + verified (tsc/lint/339 tests/build). Additive SQL `2026-12-27-notifications.sql` applied to live DB after fresh backup. Weekly recap trigger helper ready; cron wiring lands in 4.11.
+
+- [x] **3.1** Add `Notification` model (`id`, `userId`, `type`, `title`, `body`, `href`, `readAt`, `dedupeKey`, `createdAt`, `@@unique([userId, dedupeKey])`, `@@index([userId, createdAt])`) + additive SQL + generate.
+- [x] **3.2** `lib/notifications.ts`: `createNotification({userId,type,title,body,href,dedupeKey})` (idempotent on dedupeKey), `listNotifications(userId)`, `markRead(userId,id)`, `markAllRead(userId)`.
+- [x] **3.3** Routes: `GET /api/notifications` (latest 30 + unread count), `PATCH /api/notifications/[id]` (read), `POST /api/notifications/read-all`. Auth + owner scope + validation.
+- [x] **3.4** Trigger events: welcome (onboarding complete), streak milestone (7 days), weigh-in milestone (5 logs / 2 kg change), plan completed, weekly recap ready (created by cron). No notification for every meal toggle.
+- [x] **3.5** Rewrite `NotificationsPopover`: fetch API, loading/empty/error, filter All/Unread, mark one/all read persisted, relative timestamps, click navigates `href` + marks read, unread badge from server. Delete hardcoded recipe/meal-plan data.
+- [x] **3.6** Include notifications + read state in `/api/user/export`.
+- [x] **3.7** Tests: route auth/owner scoping, dedupe idempotency, mark read/all, export shape.
 
 **Done:** bell shows only real persisted items; reload preserves read state; tests pass.
 
