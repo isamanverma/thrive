@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
     browserToTerminal: "error",
   },
   turbopack: {
-    root: "/Users/amankumarverma/Code/thrive",
+    root: process.cwd(),
   },
   images: {
     remotePatterns: [
