@@ -7,13 +7,6 @@ _prisma.user = {
   create: jest.fn(async (opts: any) => ({ id: "user-1", ...opts.data })),
   update: jest.fn(async (opts: any) => ({ id: "user-1", ...opts.data })),
 };
-_prisma.recipe = {
-  findUnique: jest.fn(async (_opts: any) => null),
-  upsert: jest.fn(async (opts: any) => ({
-    id: (opts.where && opts.where.id) || "mocked-id",
-    ...opts.create,
-  })),
-};
 _prisma.mealEntry = {
   findMany: jest.fn(async (_opts: any) => []),
   findFirst: jest.fn(async (_opts: any) => null),

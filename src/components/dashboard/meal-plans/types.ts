@@ -33,27 +33,3 @@ export interface DailyStats {
   goal: number;
   targets: MacroTargets;
 }
-
-// Legacy recipe/dish shapes still referenced by MealDrawer until Phase 4.
-export interface Dish {
-  recipeId: string;
-  sourceId?: string;
-  name: string;
-  calories: number;
-  image?: string;
-  description?: string;
-  quantity: number;
-  unit: string;
-  nutrition?: unknown;
-}
-
-export const DISH_UNITS = [
-  "serving",
-  "bowl",
-  "cup",
-  "piece",
-  "plate",
-  "glass",
-] as const;
-
-export type DishUnit = (typeof DISH_UNITS)[number];

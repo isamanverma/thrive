@@ -201,43 +201,6 @@ exports.Prisma.UserPreferenceScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
-exports.Prisma.UserRecipeScalarFieldEnum = {
-  id: 'id',
-  userId: 'userId',
-  status: 'status',
-  dateAdded: 'dateAdded',
-  cachedRecipeId: 'cachedRecipeId',
-  sourceId: 'sourceId'
-};
-
-exports.Prisma.MealPlanScalarFieldEnum = {
-  id: 'id',
-  userId: 'userId',
-  startDate: 'startDate',
-  endDate: 'endDate',
-  constraints: 'constraints',
-  createdAt: 'createdAt',
-  gridJson: 'gridJson'
-};
-
-exports.Prisma.MealPlanItemScalarFieldEnum = {
-  id: 'id',
-  mealPlanId: 'mealPlanId',
-  dayOfWeek: 'dayOfWeek',
-  mealType: 'mealType',
-  cachedRecipeId: 'cachedRecipeId',
-  sourceId: 'sourceId'
-};
-
-exports.Prisma.MealDishScalarFieldEnum = {
-  id: 'id',
-  mealPlanItemId: 'mealPlanItemId',
-  recipeId: 'recipeId',
-  quantity: 'quantity',
-  unit: 'unit',
-  order: 'order'
-};
-
 exports.Prisma.ProgressScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -246,47 +209,6 @@ exports.Prisma.ProgressScalarFieldEnum = {
   notes: 'notes',
   createdAt: 'createdAt',
   caloriesConsumed: 'caloriesConsumed'
-};
-
-exports.Prisma.RecipeScalarFieldEnum = {
-  id: 'id',
-  title: 'title',
-  description: 'description',
-  imageUrl: 'imageUrl',
-  fallbackImageUrl: 'fallbackImageUrl',
-  sourceType: 'sourceType',
-  sourceId: 'sourceId',
-  sourceUrl: 'sourceUrl',
-  cuisine: 'cuisine',
-  mealType: 'mealType',
-  difficulty: 'difficulty',
-  prepTime: 'prepTime',
-  cookTime: 'cookTime',
-  totalTime: 'totalTime',
-  servings: 'servings',
-  instructions: 'instructions',
-  nutrition: 'nutrition',
-  tags: 'tags',
-  namedEntities: 'namedEntities',
-  userRating: 'userRating',
-  savedCount: 'savedCount',
-  isPublic: 'isPublic',
-  createdById: 'createdById',
-  createdAt: 'createdAt',
-  updatedAt: 'updatedAt',
-  cacheTtlSeconds: 'cacheTtlSeconds',
-  rawApiResponse: 'rawApiResponse'
-};
-
-exports.Prisma.RecipeIngredientScalarFieldEnum = {
-  id: 'id',
-  recipeId: 'recipeId',
-  ingredientId: 'ingredientId',
-  name: 'name',
-  amount: 'amount',
-  unit: 'unit',
-  original: 'original',
-  image: 'image'
 };
 
 exports.Prisma.SortOrder = {
@@ -318,18 +240,7 @@ exports.Prisma.JsonNullValueFilter = {
   JsonNull: Prisma.JsonNull,
   AnyNull: Prisma.AnyNull
 };
-exports.RecipeSourceType = exports.$Enums.RecipeSourceType = {
-  SPOONACULAR: 'SPOONACULAR',
-  USER_UPLOAD: 'USER_UPLOAD',
-  EXTERNAL_API: 'EXTERNAL_API',
-  MANUAL_ENTRY: 'MANUAL_ENTRY'
-};
 
-exports.RecipeDifficulty = exports.$Enums.RecipeDifficulty = {
-  EASY: 'EASY',
-  MEDIUM: 'MEDIUM',
-  HARD: 'HARD'
-};
 
 exports.Prisma.ModelName = {
   User: 'User',
@@ -337,13 +248,7 @@ exports.Prisma.ModelName = {
   ExercisePlanItem: 'ExercisePlanItem',
   MealEntry: 'MealEntry',
   UserPreference: 'UserPreference',
-  UserRecipe: 'UserRecipe',
-  MealPlan: 'MealPlan',
-  MealPlanItem: 'MealPlanItem',
-  MealDish: 'MealDish',
-  Progress: 'Progress',
-  Recipe: 'Recipe',
-  RecipeIngredient: 'RecipeIngredient'
+  Progress: 'Progress'
 };
 
 /**

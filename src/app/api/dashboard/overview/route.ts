@@ -70,6 +70,7 @@ export async function GET(request: NextRequest) {
 
     const user = await prisma.user.findUnique({
       where: { clerkId: userId },
+      include: { preferences: true },
     });
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
@@ -80,24 +81,20 @@ export async function GET(request: NextRequest) {
     const cached = await cacheGet<Record<string, unknown>>(cacheKey);
     if (cached) return NextResponse.json(cached);
 
-    const { from: weekFrom, to: weekTo } = weekRange(targetDateKey, 1, 7);
+    const weekStartDay = user.preferences?.weekStartDay ?? 1;
+    const { from: weekFrom, to: weekTo } = weekRange(targetDateKey, weekStartDay, 7);
     const todayKey = todayDateKey();
-    const queryFrom =
-      addDays(targetDateKey, -60) < addDays(todayKey, -60)
-        ? addDays(targetDateKey, -60)
-        : addDays(todayKey, -60);
-    const queryTo = weekTo > todayKey ? weekTo : todayKey;
 
     const progressStart = parseDateKey(weekFrom);
     const progressEnd = new Date(
       parseDateKey(weekTo).getTime() + 24 * 60 * 60 * 1000 - 1,
     );
 
-    const [rows, progressRows] = await Promise.all([
+    const [rows, progressRows, completedRows] = await Promise.all([
       prisma.mealEntry.findMany({
         where: {
           userId: user.id,
-          date: { gte: queryFrom, lte: queryTo },
+          date: { gte: weekFrom, lte: weekTo },
         },
         orderBy: [{ date: "asc" }, { timestamp: "asc" }],
       }),
@@ -112,6 +109,19 @@ export async function GET(request: NextRequest) {
         .catch((progressError) => {
           logger.warn("api/dashboard", "Progress query failed", progressError);
           return [] as Array<{ date: Date; weight: number | null }>;
+        }),
+      prisma.mealEntry
+        .findMany({
+          where: {
+            userId: user.id,
+            date: { gte: addDays(todayKey, -60), lte: todayKey },
+            completed: true,
+          },
+          select: { date: true },
+        })
+        .catch((streakError) => {
+          logger.warn("api/dashboard", "Streak query failed", streakError);
+          return [] as Array<{ date: string }>;
         }),
     ]);
     const entries = rows.map(toMealEntryView);
@@ -182,11 +192,7 @@ export async function GET(request: NextRequest) {
       (sum, entry) => sum + entry.macros.calories,
       0,
     );
-    const completedDates = new Set(
-      entries
-        .filter((entry) => entry.completed)
-        .map((entry) => entry.date),
-    );
+    const completedDates = new Set(completedRows.map((row) => row.date));
 
     const responseData = {
       user: {
@@ -213,7 +219,7 @@ export async function GET(request: NextRequest) {
       },
     };
 
-    await cacheSet(cacheKey, responseData, { ex: 30 * 24 * 60 * 60 });
+    await cacheSet(cacheKey, responseData, { ex: 60 * 60 });
 
     return NextResponse.json(responseData);
   } catch (error) {

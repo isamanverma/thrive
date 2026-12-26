@@ -18,8 +18,8 @@ Components for the daily/weekly meal timeline backed by `MealEntry` (`/api/meals
 - **`hooks/useMealPlanData.ts`** — fetches the visible week with `fetchMeals`, groups entries by day/slot, computes daily/weekly stats against targets, and exposes `refresh`, `updateEntry`, `deleteEntry`, `deleteEntries`, `duplicateSlot` (optimistic copies via `POST /api/meals/[id]/duplicate`), `moveSlot` (optimistic whole-card move via `PATCH /api/meals/[id]`), and `navigateDate`. Persists `viewMode`, `currentDate`, `rangeStart`, and `rangeEnd` to `localStorage` (`thrive:meal-plans-view-state`) so leaving the page (e.g. Meal Plans → Dashboard → back) restores the same Day/Multi-Day view and date range.
 - **`mealPlanMutations.ts`** — pure helpers for locating, sorting, and planning whole-card duplicate/move updates in the grouped `WeeklyMeals` state.
 - **`src/lib/mealVisual.ts`** — universal dish-image lookup: normalizes a meal title into progressively simpler search phrases, searches Wikipedia page images (with a non-food relevance filter), and caches both hits and misses in memory + Redis. `POST /api/meals/[id]/visual` persists the resolved URL to `MealEntry.visualUrl` so later loads don't need another lookup.
-- **`types.ts`** — `MealEntryView`, `WeeklyMeals` (`dayIndex -> slot -> MealEntryView[]`), `MealDropTarget`, stats shapes, plus legacy `Dish`/`DISH_UNITS` needed by the untouched `MealDrawer` until Phase 4 removes it.
-- **`index.ts`** — barrel exports (`MealDrawer` export removed; file left for Phase 4 deletion).
+- **`types.ts`** — `MealEntryView`, `WeeklyMeals` (`dayIndex -> slot -> MealEntryView[]`), `MealDropTarget`, stats shapes.
+- **`index.ts`** — barrel exports.
 
 ## Notes
 
@@ -29,4 +29,4 @@ Components for the daily/weekly meal timeline backed by `MealEntry` (`/api/meals
 - For a card with multiple entries, Edit and Delete open submenus listing each meal; Delete also offers "Delete whole card".
 - Multi-day defaults to the full week on desktop and a **3-day window on phone viewports** (< 768px) that includes the current day and stays inside the current week (e.g. Fri–Sun when today is Saturday). Manual date-range selections are preserved, and old persisted default ranges are migrated to this window on phone.
 - Mutations are optimistic and rolled back with an error banner if the API call fails. The grid is disabled while a refresh/mutation is in flight.
-- `MealComposerModal` (from `src/components/meals`) is mounted by `app/dashboard/meal-plans/page.tsx` instead of `MealDrawer`.
+- `MealComposerModal` (from `src/components/meals`) handles creating/editing entries from the meal planner.

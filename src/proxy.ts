@@ -12,7 +12,6 @@ const isProtectedRoute = createRouteMatcher([
   "/progress-tracker(.*)",
   "/api/user(.*)",
   "/api/users(.*)",
-  "/api/generateMealPlan(.*)",
 ]);
 
 const isPublicRoute = createRouteMatcher(["/", "/sign-in(.*)", "/sign-up(.*)"]);

@@ -154,7 +154,9 @@ export function useMealComposer({
 
       const history: ChatTurn[] = messages.map((message) => ({
         role: message.role,
-        content: message.content,
+        content: message.questions?.length
+          ? message.questions.map((question) => question.question).join(" ")
+          : message.content,
       }));
 
       const displayContent = options?.displayContent?.trim();
@@ -263,7 +265,9 @@ export function useMealComposer({
 
     const transcript: ChatTurn[] = messages.map((message) => ({
       role: message.role,
-      content: message.content,
+      content: message.questions?.length
+        ? message.questions.map((question) => question.question).join(" ")
+        : message.content,
     }));
     const firstUserMessage = messages.find(
       (message) => message.role === "user",

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { computeTargets } from "@/lib/nutritionTargets";
+import { invalidateUserCache } from "@/lib/redis";
 import {
   ACTIVITY_LEVELS,
   DIET_PREFERENCES,
@@ -98,11 +99,12 @@ function parseListField(
     canonical.push(match);
   }
 
-  if (allowed === DIET_PREFERENCES && canonical.includes("None") && canonical.length > 1) {
+  const deduped = Array.from(new Set(canonical));
+  if (allowed === DIET_PREFERENCES && deduped.includes("None") && deduped.length > 1) {
     return { error: "None cannot be combined with other diet preferences." };
   }
 
-  return { value: joinList(canonical) };
+  return { value: joinList(deduped) };
 }
 
 async function getOrCreateUser(clerkId: string) {
@@ -130,7 +132,7 @@ export async function GET() {
       targets: computeTargets(user),
     });
   } catch (error) {
-    logger.error("legacy", "Get user error:", error);
+    logger.error("api/user", "GET failed", error);
     return NextResponse.json(
       { error: "Failed to load profile" },
       { status: 500 },
@@ -273,13 +275,16 @@ export async function PATCH(request: Request) {
       Object.keys(data).length > 0
         ? await prisma.user.update({ where: { id: user.id }, data })
         : user;
+    if (Object.keys(data).length > 0) {
+      await invalidateUserCache(user.id);
+    }
 
     return NextResponse.json({
       user: serializeUser(updated),
       targets: computeTargets(updated),
     });
   } catch (error) {
-    logger.error("legacy", "Update user error:", error);
+    logger.error("api/user", "PATCH failed", error);
     return NextResponse.json(
       { error: "Failed to save profile" },
       { status: 500 },

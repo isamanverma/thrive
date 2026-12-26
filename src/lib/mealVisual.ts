@@ -4,7 +4,8 @@ import { cacheGet, cacheSet } from "./redis";
 const MEMORY_TTL_MS = 12 * 60 * 60 * 1000;
 const POSITIVE_REDIS_TTL_SECONDS = 30 * 24 * 60 * 60;
 const NEGATIVE_REDIS_TTL_SECONDS = 6 * 60 * 60;
-const LOOKUP_TIMEOUT_MS = 4_500;
+const LOOKUP_TIMEOUT_MS = 2_000;
+const LOOKUP_DEADLINE_MS = 2_500;
 const REDIS_PREFIX = "meal-visual:v1:";
 
 const CONNECTOR_WORDS = new Set([
@@ -255,10 +256,12 @@ function chooseThumbnail(
     try {
       const url = new URL(source);
       if (url.protocol !== "https:") continue;
-      if (
-        !url.hostname.endsWith("wikimedia.org") &&
-        !url.hostname.endsWith("wikipedia.org")
-      ) {
+      const host = url.hostname.toLowerCase();
+      const allowedHost =
+        ["wikimedia.org", "wikipedia.org"].some(
+          (domain) => host === domain || host.endsWith(`.${domain}`),
+        );
+      if (!allowedHost) {
         continue;
       }
       return url.toString();
@@ -332,7 +335,9 @@ async function lookupMealVisualUrl(title: string): Promise<string | null> {
   }
 
   let resolved: string | null = null;
+  const deadline = Date.now() + LOOKUP_DEADLINE_MS;
   for (const query of buildMealVisualQueries(title)) {
+    if (Date.now() >= deadline) break;
     resolved = await searchWikipediaImage(query);
     if (resolved) break;
   }

@@ -97,18 +97,20 @@ describe("GET /api/dashboard/overview", () => {
   });
 
   it("aggregates today's MealEntry rows, weekly data, targets, and streak", async () => {
-    mockPrisma.mealEntry.findMany.mockResolvedValueOnce([
-      entry({ id: "yesterday", date: yesterday, title: "Yesterday meal" }),
-      entry({ id: "e1", title: "Oats", slot: "breakfast" }),
-      entry({
-        id: "e2",
-        title: "Chicken salad",
-        slot: "lunch",
-        timestamp: new Date(`${today}T13:00:00.000Z`),
-        macros: { calories: 500, protein: 40, carbs: 20, fat: 20 },
-        completed: false,
-      }),
-    ]);
+    mockPrisma.mealEntry.findMany
+      .mockResolvedValueOnce([
+        entry({ id: "yesterday", date: yesterday, title: "Yesterday meal" }),
+        entry({ id: "e1", title: "Oats", slot: "breakfast" }),
+        entry({
+          id: "e2",
+          title: "Chicken salad",
+          slot: "lunch",
+          timestamp: new Date(`${today}T13:00:00.000Z`),
+          macros: { calories: 500, protein: 40, carbs: 20, fat: 20 },
+          completed: false,
+        }),
+      ])
+      .mockResolvedValueOnce([{ date: today }, { date: yesterday }]);
 
     const res = await getOverview(
       new Request(`http://localhost/api/dashboard/overview?date=${today}`) as any,
@@ -131,7 +133,6 @@ describe("GET /api/dashboard/overview", () => {
       calories: 500,
       completed: false,
     });
-    expect(json.todayMeals[0]).not.toHaveProperty("spoonacularId");
 
     expect(json.weeklyData).toHaveLength(7);
     const todayRow = json.weeklyData.find(

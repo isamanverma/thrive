@@ -3,7 +3,6 @@ Object.defineProperty(process.env, "NODE_ENV", {
   value: process.env.NODE_ENV || "test",
   writable: true,
 });
-process.env.SPOONACULAR_API_KEY = process.env.SPOONACULAR_API_KEY || "test-key";
 process.env.DATABASE_URL =
   process.env.DATABASE_URL || "postgresql://user:pass@localhost:5432/testdb";
 

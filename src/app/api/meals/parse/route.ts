@@ -244,8 +244,11 @@ export async function POST(request: NextRequest) {
         if (llmError.status === 429) {
           return jsonError(llmError.message, 429);
         }
+        if (llmError.status === 504) {
+          return jsonError("Meal parsing timed out", 504);
+        }
         if (llmError.status === 500) {
-          return jsonError(llmError.message, 500);
+          return jsonError("Meal parsing is not configured", 500);
         }
       }
       return jsonError("Could not parse meal", 502);

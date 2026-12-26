@@ -1,82 +1,57 @@
 # Thrive
 
-A modern meal planning application that uses AI to create personalized meal plans based on your preferences and dietary needs.
-
-<div align="center">
-  <img src="/public/logo.png" alt="Thrive Logo" width="120" />
-</div>
-
-## Overview
-
-Thrive simplifies meal planning with an intuitive interface that helps you discover recipes, create meal plans, and track your progress. Whether you're looking to eat healthier, save time, or just try new recipes, Thrive makes the process seamless.
+AI meal logger and planner — describe what you ate in plain language, review a structured nutrition snapshot, and track daily/weekly progress. Exercise planning is being added.
 
 ## Features
 
-### 🍽️ Meal Plan Generator
-Create custom meal plans or let our AI generate one for you, complete with shopping lists and nutritional information.
+- **Conversational meal logging** — text or browser voice input → structured preview card with ingredients, macros, assumptions, and 4–5 food-specific clarifying questions (with calorie deltas) → save.
+- **Daily timeline & weekly meal planner** — dated/timestamped `MealEntry` snapshots, grouped meal cards with artwork, duplicate/move/edit/toggle/delete actions, nutrition summary and weekly macros vs your targets.
+- **Progress & targets** — calorie/macro targets derived from your profile (Mifflin-St Jeor + activity + goal), daily/weekly totals and streak.
+- **Exercise plans (WIP)** — weekly workout plans, templates, item completion, seeded starter plans.
+- **Profile, settings, data export** — Clerk auth, preferences (week start/day count/theme), JSON data export.
 
-### 📚 Recipe Discovery
-Browse a vast library of recipes, filter by dietary needs, and save your favorites for later.
+## Tech stack
 
-### 📊 Progress Tracking
-Monitor your meal adherence and track progress with insights and simple charts.
+- **Next.js 16** (App Router, Turbopack), **React 19**, TypeScript, Tailwind CSS 4.3.5, shadcn/Radix, Framer Motion, Recharts, Lucide icons
+- **Auth:** Clerk (`src/proxy.ts` middleware)
+- **Database:** PostgreSQL (Neon) + Prisma ORM; generated client in `src/generated/prisma/` (commit after `prisma generate`)
+- **AI:** official `openai` SDK configured for OpenCode inference API (`src/lib/llm.ts`)
+- **Cache:** optional Upstash Redis with fail-fast circuit breaker (`src/lib/redis.ts`); app runs fine without it
+- **Tests:** Jest + ts-jest
 
-## Screenshots
-
-### Home Page
-![Home Page](screenshots/home.png)
-
-### Recipe Explorer
-![Recipe Explorer](screenshots/recipe-explorer.png)
-
-### Meal Planning
-![Meal Planning](screenshots/meal-planning.png)
-
-## Getting Started
+## Getting started
 
 ### Prerequisites
-- Node.js (v18 or higher)
-- npm or yarn
-- PostgreSQL database
+- Node.js 20+ (22+ recommended)
+- npm
+- PostgreSQL database (Neon)
 
-### Installation
+### Setup
 
-1. Clone the repository
-```bash
-git clone https://github.com/yourusername/thrive.git
-cd thrive
-```
-
-2. Install dependencies
 ```bash
 npm install
-```
-
-3. Set up environment variables
-```bash
 cp .env.local.example .env.local
-```
-Edit `.env.local` with your database and API credentials.
-
-4. Set up the database
-```bash
-npx prisma db push
-```
-
-5. Start the development server
-```bash
+# fill in DATABASE_URL, Clerk keys, and OPENCODE_API_KEY / OPENCODE_MODEL
+npx prisma generate
 npm run dev
 ```
 
-6. Open [http://localhost:3000](http://localhost:3000) in your browser
+Open http://localhost:3000.
 
-## Tech Stack
+### Database notes
+- Apply additive SQL files in `prisma/sql/` as needed (e.g. `2026-12-26-exercise-plans.sql`) with `npx prisma db execute --file ... --schema prisma/schema.prisma`.
+- Do not run destructive `prisma db push --accept-data-loss` or `migrate reset` without a backup and explicit approval.
 
-- **Frontend**: Next.js, React, TailwindCSS
-- **Authentication**: Clerk
-- **Database**: PostgreSQL with Prisma ORM
-- **Styling**: Tailwind CSS with shadcn/ui components
+### Verification
 
----
+```bash
+npx tsc --noEmit
+npm run lint
+npm test
+npm run build
+```
 
-Built with ❤️ for better meal planning
+## Project docs
+- `docs/refactor/` — refactor plan/contract/phase notes.
+- `docs/superpowers/specs/` — feature specs.
+- `.opencode/` (local only, gitignored) — repo-specific agents/commands/skills/plugins for OpenCode.

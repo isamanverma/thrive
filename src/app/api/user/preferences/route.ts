@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { THEME_OPTIONS } from "@/lib/profileOptions";
+import { invalidateUserCache } from "@/lib/redis";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -128,6 +129,7 @@ export async function PATCH(request: Request) {
         theme: updates.theme ?? "system",
       },
     });
+    await invalidateUserCache(user.id);
 
     return NextResponse.json(preferences);
   } catch (error) {

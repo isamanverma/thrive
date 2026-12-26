@@ -16,7 +16,7 @@ export async function GET() {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const [preferences, progress, mealEntries, savedRecipes] =
+    const [preferences, progress, mealEntries, exercisePlans] =
       await Promise.all([
         prisma.userPreference.findUnique({ where: { userId: user.id } }),
         prisma.progress.findMany({
@@ -27,9 +27,12 @@ export async function GET() {
           where: { userId: user.id },
           orderBy: { timestamp: "desc" },
         }),
-        prisma.userRecipe.findMany({
+        prisma.exercisePlan.findMany({
           where: { userId: user.id },
-          orderBy: { dateAdded: "desc" },
+          include: {
+            items: { orderBy: [{ dayOfWeek: "asc" }, { order: "asc" }] },
+          },
+          orderBy: { createdAt: "asc" },
         }),
       ]);
 
@@ -62,6 +65,31 @@ export async function GET() {
         caloriesConsumed: row.caloriesConsumed,
         notes: row.notes,
       })),
+      exercisePlans: exercisePlans.map((plan) => ({
+        name: plan.name,
+        focus: plan.focus,
+        difficulty: plan.difficulty,
+        durationMinutes: plan.durationMinutes,
+        frequencyPerWeek: plan.frequencyPerWeek,
+        description: plan.description,
+        isActive: plan.isActive,
+        completed: plan.completed,
+        completedAt: plan.completedAt,
+        items: plan.items.map((item) => ({
+          dayOfWeek: item.dayOfWeek,
+          order: item.order,
+          name: item.name,
+          category: item.category,
+          muscleGroup: item.muscleGroup,
+          sets: item.sets,
+          reps: item.reps,
+          durationMinutes: item.durationMinutes,
+          calories: item.calories,
+          notes: item.notes,
+          completed: item.completed,
+          completedAt: item.completedAt,
+        })),
+      })),
       mealEntries: mealEntries.map((entry) => ({
         date: entry.date,
         timestamp: entry.timestamp,
@@ -77,11 +105,6 @@ export async function GET() {
         completed: entry.completed,
         sourceEntryId: entry.sourceEntryId,
       })),
-      savedRecipes: savedRecipes.map((recipe) => ({
-        status: recipe.status,
-        dateAdded: recipe.dateAdded,
-        sourceId: recipe.sourceId,
-      })),
     };
 
     return NextResponse.json(payload, {
@@ -90,7 +113,7 @@ export async function GET() {
       },
     });
   } catch (error) {
-    logger.error("legacy", "Export user data error:", error);
+    logger.error("api/user/export", "Export failed", error);
     return NextResponse.json(
       { error: "Failed to export data" },
       { status: 500 },

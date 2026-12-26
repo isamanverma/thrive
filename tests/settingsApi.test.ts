@@ -11,7 +11,7 @@ const mockPrisma: Record<string, any> = {
   },
   progress: { findMany: jest.fn() },
   mealEntry: { findMany: jest.fn() },
-  userRecipe: { findMany: jest.fn() },
+  exercisePlan: { findMany: jest.fn() },
 };
 
 jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
@@ -204,6 +204,7 @@ describe("GET /api/user/export", () => {
       theme: "dark",
     });
     mockPrisma.progress.findMany.mockResolvedValue([]);
+    mockPrisma.exercisePlan.findMany.mockResolvedValue([]);
     mockPrisma.mealEntry.findMany.mockResolvedValue([
       {
         date: "2026-12-25",
@@ -221,7 +222,6 @@ describe("GET /api/user/export", () => {
         sourceEntryId: null,
       },
     ]);
-    mockPrisma.userRecipe.findMany.mockResolvedValue([]);
   });
 
   it("requires authentication and an existing user", async () => {

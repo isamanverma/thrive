@@ -22,7 +22,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
+const CACHE_TTL_SECONDS = 60 * 60;
 
 function jsonError(message: string, status: number): NextResponse {
   return NextResponse.json({ error: message }, { status });

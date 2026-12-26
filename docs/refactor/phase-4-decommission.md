@@ -1,5 +1,17 @@
 # Phase 4 — Decommission Spoonacular Stack + Final QA
 
+**Status:** ✅ Code decommission completed (legacy API/UI/tests/schema models removed; legacy DB tables intentionally left untouched pending explicit destructive-DB approval).
+
+## Completion notes (2026-12-26)
+
+- Deleted legacy routes (`generateMealPlan`, `searchRecipe`, `recipes/**`, `user/recipes`, `meal-plans/**`), legacy recipe UI/components, dead dashboard modals/cards, `MealDrawer`, `mealPlanClient.ts`, legacy tests, `prisma/clean-db.ts`, and empty `scripts/`.
+- Stripped `src/lib/api.ts` to user helpers; cleaned `proxy.ts`, `next.config.ts` (Spoonacular hosts removed; Wikimedia kept for meal visuals), `jest.setup.ts`, Prisma mock, meal-plans types/README.
+- Pruned schema to `User`, `UserPreference`, `Progress`, `MealEntry`, `ExercisePlan`, `ExercisePlanItem`; regenerated `src/generated/prisma` (committed).
+- Updated `/api/user/export` + settings test to drop `UserRecipe`; export now includes exercise plans.
+- Safety fixes from reconciliation audit: `/api/users` now derives identity from Clerk auth (ignores client `clerkId` mismatches), profile/preferences writes invalidate user cache, dashboard honors `weekStartDay` with bounded streak query, parse route maps 502/504/500 correctly, exercise metadata edits preserve completion, composer transcript keeps question text, meal visual lookup validates exact wiki hosts + deadline, cache TTL reduced to 1h.
+- **DB safety:** no destructive DB command run; old legacy tables remain in Postgres untouched. Drop them later only after backup + explicit approval.
+
+
 **Goal:** Delete all legacy recipe/Spoonacular code, prune the schema of unused models, clean config/sidebar/breadcrumbs/tests, and verify the final product.
 
 **Depends on:** Phase 3 merged (no active UI imports legacy files; old models no longer queried by active routes).

@@ -23,6 +23,41 @@ function jsonError(message: string, status: number): NextResponse {
   return NextResponse.json({ error: message }, { status });
 }
 
+interface ComparablePlanItem {
+  dayOfWeek: number;
+  order: number;
+  name: string;
+  category: string;
+  muscleGroup: string | null;
+  sets: number | null;
+  reps: number | null;
+  durationMinutes: number | null;
+  calories: number | null;
+  notes: string | null;
+}
+
+function itemsMatch(
+  existing: ComparablePlanItem[],
+  incoming: ComparablePlanItem[],
+): boolean {
+  if (existing.length !== incoming.length) return false;
+  return existing.every((item, index) => {
+    const next = incoming[index];
+    return (
+      item.dayOfWeek === next.dayOfWeek &&
+      item.order === next.order &&
+      item.name === next.name &&
+      item.category === next.category &&
+      (item.muscleGroup ?? null) === (next.muscleGroup ?? null) &&
+      (item.sets ?? null) === (next.sets ?? null) &&
+      (item.reps ?? null) === (next.reps ?? null) &&
+      (item.durationMinutes ?? null) === (next.durationMinutes ?? null) &&
+      (item.calories ?? null) === (next.calories ?? null) &&
+      (item.notes ?? null) === (next.notes ?? null)
+    );
+  });
+}
+
 function mapDraftItems(
   items: ExercisePlanItemDraft[],
   completedAt?: Date | null,
@@ -133,13 +168,18 @@ export async function PATCH(
     }
 
     if (patch.items !== undefined) {
-      data.items = {
-        deleteMany: {},
-        create: mapDraftItems(patch.items, completionTimestamp),
-      };
-      if (patch.completed === undefined) {
-        data.completed = false;
-        data.completedAt = null;
+      const incomingItems = mapDraftItems(patch.items);
+      // Metadata-only edits from the form resend the same items without
+      // `completed`; keep existing item rows and completion progress in that case.
+      if (!itemsMatch(existing.items, incomingItems)) {
+        data.items = {
+          deleteMany: {},
+          create: mapDraftItems(patch.items, completionTimestamp),
+        };
+        if (patch.completed === undefined) {
+          data.completed = false;
+          data.completedAt = null;
+        }
       }
     } else if (completionTimestamp !== undefined) {
       // Keep item completion in sync with a plan-level Mark Complete / Reopen.

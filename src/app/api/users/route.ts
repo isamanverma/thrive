@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { auth } from "@clerk/nextjs/server";
 import {
   checkDatabaseConnection,
   createOrUpdateUserServer,
@@ -6,6 +7,7 @@ import {
 } from "@/lib/prisma";
 import { UserData } from "@/lib/api";
 import { logger } from "@/lib/logger";
+import { invalidateUserCache } from "@/lib/redis";
 
 function isDatabaseUnavailable(error: unknown): boolean {
   const e = error as { code?: string; message?: string };
@@ -21,13 +23,30 @@ function isDatabaseUnavailable(error: unknown): boolean {
 
 export async function POST(request: NextRequest) {
   try {
-    const userData: UserData = await request.json();
+    const { userId } = await auth();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-    if (!userData.clerkId || !userData.email) {
+    const raw: unknown = await request.json();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+    const body = raw as Partial<UserData>;
+    if (
+      body.clerkId !== undefined &&
+      body.clerkId !== null &&
+      body.clerkId !== userId
+    ) {
       return NextResponse.json(
-        { error: "Missing required fields: clerkId and email" },
-        { status: 400 },
+        { error: "Cannot modify another user" },
+        { status: 403 },
       );
+    }
+    const userData: UserData = { ...(body as UserData), clerkId: userId };
+
+    if (!userData.email || typeof userData.email !== "string") {
+      return NextResponse.json({ error: "email is required" }, { status: 400 });
     }
 
     const isDbConnected = await checkDatabaseConnection();
@@ -41,6 +60,7 @@ export async function POST(request: NextRequest) {
 
     try {
       const savedUser = await createOrUpdateUserServer(userData);
+      await invalidateUserCache(savedUser.id);
       return NextResponse.json(savedUser, { status: 200 });
     } catch (dbError) {
       if (isDatabaseUnavailable(dbError)) {
@@ -78,15 +98,19 @@ export async function POST(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   try {
+    const { userId } = await auth();
+    if (!userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const { searchParams } = new URL(request.url);
-    const clerkId = searchParams.get("clerkId");
-
-    if (!clerkId) {
+    const requestedClerkId = searchParams.get("clerkId");
+    if (requestedClerkId && requestedClerkId !== userId) {
       return NextResponse.json(
-        { error: "Missing clerkId parameter" },
-        { status: 400 },
+        { error: "Cannot read another user" },
+        { status: 403 },
       );
     }
+    const clerkId = userId;
 
     const isDbConnected = await checkDatabaseConnection();
     if (!isDbConnected) {
