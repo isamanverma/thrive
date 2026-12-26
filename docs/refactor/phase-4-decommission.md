@@ -1,6 +1,6 @@
 # Phase 4 — Decommission Spoonacular Stack + Final QA
 
-**Status:** ✅ Code decommission completed (legacy API/UI/tests/schema models removed; legacy DB tables intentionally left untouched pending explicit destructive-DB approval).
+**Status:** ✅ Completed — code decommission + legacy DB tables/enums dropped (2026-12-26, after full backup and explicit user approval).
 
 ## Completion notes (2026-12-26)
 
@@ -9,7 +9,14 @@
 - Pruned schema to `User`, `UserPreference`, `Progress`, `MealEntry`, `ExercisePlan`, `ExercisePlanItem`; regenerated `src/generated/prisma` (committed).
 - Updated `/api/user/export` + settings test to drop `UserRecipe`; export now includes exercise plans.
 - Safety fixes from reconciliation audit: `/api/users` now derives identity from Clerk auth (ignores client `clerkId` mismatches), profile/preferences writes invalidate user cache, dashboard honors `weekStartDay` with bounded streak query, parse route maps 502/504/500 correctly, exercise metadata edits preserve completion, composer transcript keeps question text, meal visual lookup validates exact wiki hosts + deadline, cache TTL reduced to 1h.
-- **DB safety:** no destructive DB command run; old legacy tables remain in Postgres untouched. Drop them later only after backup + explicit approval.
+- **DB cleanup (2026-12-26):** with explicit user approval, took a full JSON backup of all public tables
+  (including schema column metadata + enums) to
+  `/Users/amankumarverma/Code/thrive-backups/legacy-drop-20261226-180443/pre-drop-backup.json` (mode 600), then
+  dropped legacy tables `MealDish`, `MealPlanItem`, `MealPlan`, `RecipeIngredient`, `UserRecipe`,
+  `ExercisePlanItem` (old capitalised table), `recipes`, and enum types `RecipeDifficulty` /
+  `RecipeSourceType` from the Neon Postgres database.
+- **Remaining tables verified unchanged:** `User` (3), `UserPreference` (3), `Progress` (6),
+  `MealEntry` (4), `exercise_plans` (7), `exercise_plan_items` (54), `_prisma_migrations` (1).
 
 
 **Goal:** Delete all legacy recipe/Spoonacular code, prune the schema of unused models, clean config/sidebar/breadcrumbs/tests, and verify the final product.

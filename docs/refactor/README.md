@@ -18,17 +18,19 @@ This directory contains the executable refactor plan.
 
 ## Execution order
 
-Execute strictly in order: **0 → 1 → 2 → 3 → 4**. Each phase ends with a green build.
+Phases 0–6 are complete. Each phase ends with a green build.
 
 ```
 Phase 0 (decisions + contract)
   └─ Phase 1 (additive backend)
        └─ Phase 2 (composer + LLM)
             └─ Phase 3 (UI rewire)
-                 └─ Phase 4 (deletions + cleanup)
+                 └─ Phase 4 (deletions + cleanup; legacy DB tables dropped 2026-12-26)
+                      └─ Phase 5 (hardening + dashboard exercise integration)
+                           └─ Phase 6 (data-backed progress tracker + weight logging)
 ```
 
-Phase 2's UI work can begin against the contract while Phase 1 is in progress, but cannot be verified until Phase 1 is merged. Phase 3 needs Phases 1 and 2 merged. Phase 4 needs Phase 3 merged. Phase 5 is the post-refactor hardening/polish stage (audit follow-ups + dashboard exercise integration).
+Phase 2's UI work can begin against the contract while Phase 1 is in progress, but cannot be verified until Phase 1 is merged. Phase 3 needs Phases 1 and 2 merged. Phase 4 needs Phase 3 merged. Phase 5 is the post-refactor hardening/polish stage (audit follow-ups + dashboard exercise integration). Phase 6 replaces seeded demo data on `/dashboard/progress-tracker` with real weight, nutrition, consistency, workout, and milestone data.
 
 ## Phase completion gate (run after every phase)
 
@@ -62,7 +64,7 @@ All four must pass before starting the next phase.
 | `src/components/dashboard/meal-plans/**` (edits; `MealDrawer.tsx` is left for Phase 4 deletion) | Phase 3 |
 | All deletions + `src/lib/api.ts`, `src/proxy.ts`, `next.config.ts`, `src/components/app-sidebar.tsx`, `src/app/breadcrumb-wrapper.tsx`, `tests/jest.setup.ts`, `README.md` | Phase 4 |
 
-## Final product QA (after Phase 4)
+## Final product QA (after Phase 6)
 
 1. Open `/dashboard` → today's timeline shows remaining calories/macros and a prominent **+ Log meal** button.
 2. Tap **+** → composer opens.
@@ -70,3 +72,5 @@ All four must pass before starting the next phase.
 4. Answer at most 1–2 clarifying questions; preview updates ingredients, macros, editable assumptions.
 5. Tap **Add** → entry appears on today's timeline and weekly grid with timestamp; totals animate.
 6. Weekly view and weekly chart show updated totals; streak reflects completed days.
+7. Open `/dashboard/progress-tracker` → real weight/consistency/nutrition/workout/milestones render; log a weight entry and confirm the trend chart/insights update.
+8. Open `/dashboard/exercise-plans` → create/seed/activate a plan, toggle items, and confirm the dashboard exercise rail reflects completion.
