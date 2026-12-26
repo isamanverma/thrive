@@ -32,6 +32,7 @@ export interface ComposerMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  displayContent?: string;
   questions?: ClarifyQuestion[];
 }
 

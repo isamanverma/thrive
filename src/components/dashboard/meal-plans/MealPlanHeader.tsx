@@ -1,158 +1,196 @@
+"use client";
+
+import { useCallback, useMemo } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { addDays, format, startOfWeek } from "date-fns";
+import { motion, useReducedMotion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { cn } from "@/lib/utils";
 import type { ViewMode } from "./types";
-import { useMemo, useCallback } from "react";
 
 interface MealPlanHeaderProps {
   viewMode: ViewMode;
   currentDate: Date;
-  dayCount: number;
+  rangeEnd: Date;
   onViewModeChange: (mode: ViewMode) => void;
   onNavigate: (
     direction: "prev" | "next" | "today" | "date",
     date?: Date,
-    newDayCount?: number,
+    newRangeEnd?: Date,
   ) => void;
   onLogMeal?: () => void;
+}
+
+function startOfDay(date: Date): Date {
+  const next = new Date(date);
+  next.setHours(0, 0, 0, 0);
+  return next;
 }
 
 export function MealPlanHeader({
   viewMode,
   currentDate,
-  dayCount,
+  rangeEnd,
   onViewModeChange,
   onNavigate,
   onLogMeal,
 }: MealPlanHeaderProps) {
   const isDaily = viewMode === "daily";
+  const prefersReducedMotion = useReducedMotion();
 
-  // For multi-day, ensure dayCount is at least 3
-  const multiDayCount = Math.max(3, dayCount);
-
-  const currentRange = useMemo(() => {
-    return {
+  const currentRange = useMemo(
+    () => ({
       from: currentDate,
-      to: addDays(currentDate, isDaily ? 0 : multiDayCount - 1),
-    };
-  }, [currentDate, multiDayCount, isDaily]);
+      to: isDaily ? currentDate : rangeEnd,
+    }),
+    [currentDate, rangeEnd, isDaily],
+  );
 
   const handleRangeChange = useCallback(
-    (range: { from: Date; to: Date }, newDayCount: number) => {
-      onNavigate("date", range.from, newDayCount);
+    (range: { from: Date; to: Date }) => {
+      onNavigate("date", range.from, range.to);
     },
     [onNavigate],
   );
 
   const handleSingleDateSelect = useCallback(
     (date: Date) => {
-      onNavigate("date", date, 1);
+      onNavigate("date", date);
     },
     [onNavigate],
   );
 
-  const isToday = () => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const checkDate = new Date(currentDate);
-    checkDate.setHours(0, 0, 0, 0);
-    return today.getTime() === checkDate.getTime();
+  const includesToday = () => {
+    const today = startOfDay(new Date());
+    const from = startOfDay(currentDate);
+    if (isDaily) return today.getTime() === from.getTime();
+    const to = startOfDay(rangeEnd);
+    return today >= from && today <= to;
   };
 
-  const navigateBy = isDaily ? 1 : multiDayCount;
+  const toggleTransition = prefersReducedMotion
+    ? { duration: 0 }
+    : { type: "spring" as const, stiffness: 420, damping: 34 };
+
+  const todayButton = !includesToday() ? (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => onNavigate("today")}
+      className="h-8 rounded-full px-3 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary animate-in fade-in-0 zoom-in-95"
+    >
+      Today
+    </Button>
+  ) : null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
-      {/* Left: spacer */}
-      <div className="w-[100px]" />
-
-      {/* Center: Navigation + Date picker + Today */}
-      <div className="flex items-center gap-1">
+    <div className="mb-3 grid shrink-0 grid-cols-1 items-center gap-x-3 gap-y-2.5 border-b border-border/60 pb-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+      {/* Center: date navigation */}
+      <div className="order-1 flex items-center justify-center gap-1 lg:order-2">
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => onNavigate("date", addDays(currentDate, -navigateBy))}
-          className="h-8 w-8"
+          onClick={() => onNavigate("prev")}
+          className="h-8 w-8 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground"
         >
           <ChevronLeft className="w-4 h-4" />
+          <span className="sr-only">
+            {isDaily ? "Previous day" : "Previous range"}
+          </span>
         </Button>
         {isDaily ? (
           <DateRangePicker
             value={currentRange}
             onChange={(range) => handleSingleDateSelect(range.from)}
             dayCount={1}
+            mode="single"
           />
         ) : (
           <DateRangePicker
             value={currentRange}
             onChange={handleRangeChange}
-            dayCount={multiDayCount}
+            mode="range"
           />
         )}
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => onNavigate("date", addDays(currentDate, navigateBy))}
-          className="h-8 w-8"
+          onClick={() => onNavigate("next")}
+          className="h-8 w-8 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground"
         >
           <ChevronRight className="w-4 h-4" />
+          <span className="sr-only">
+            {isDaily ? "Next day" : "Next range"}
+          </span>
         </Button>
-        {!isToday() && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onNavigate("today")}
-            className="text-xs font-medium h-8 ml-1"
-          >
-            Today
-          </Button>
-        )}
       </div>
 
-      {/* Right: Day/Multi-Day switch + Log meal */}
-      <div className="flex items-center gap-2">
-        <div className="flex rounded-lg border border-border/60 overflow-hidden">
-          <button
-            type="button"
-            onClick={() => {
-              onNavigate("today");
-              onViewModeChange("daily");
-            }}
-            className={`px-4 py-1.5 text-xs font-medium transition-colors ${
-              isDaily
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-            }`}
+      {/* Left: Today (desktop) */}
+      <div className="order-2 hidden lg:order-1 lg:flex lg:items-center lg:justify-start">
+        {todayButton}
+      </div>
+
+      {/* Right: Today (mobile) + Day/Multi-Day switch + Log meal */}
+      <div className="order-3 flex flex-wrap items-center justify-between gap-2 lg:justify-end">
+        <div className="lg:hidden">{todayButton}</div>
+        <div className="ml-auto flex items-center gap-2">
+          <div
+            role="group"
+            aria-label="Calendar view"
+            className="relative flex items-center rounded-full bg-muted/50 p-0.5"
           >
-            Day
-          </button>
-          <button
+            <button
+              type="button"
+              aria-pressed={isDaily}
+              onClick={() => onViewModeChange("daily")}
+              className={cn(
+                "relative isolate rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                isDaily
+                  ? "text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {isDaily && (
+                <motion.span
+                  layoutId="meal-plan-view-toggle"
+                  className="absolute inset-0 -z-10 rounded-full bg-primary"
+                  transition={toggleTransition}
+                />
+              )}
+              Day
+            </button>
+            <button
+              type="button"
+              aria-pressed={!isDaily}
+              onClick={() => onViewModeChange("weekly")}
+              className={cn(
+                "relative isolate rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                !isDaily
+                  ? "text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {!isDaily && (
+                <motion.span
+                  layoutId="meal-plan-view-toggle"
+                  className="absolute inset-0 -z-10 rounded-full bg-primary"
+                  transition={toggleTransition}
+                />
+              )}
+              Multi-Day
+            </button>
+          </div>
+          <Button
             type="button"
-            onClick={() => {
-              const monday = startOfWeek(new Date(), { weekStartsOn: 1 });
-              onNavigate("date", monday, 7);
-              onViewModeChange("weekly");
-            }}
-            className={`px-4 py-1.5 text-xs font-medium transition-colors ${
-              !isDaily
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-            }`}
+            size="sm"
+            onClick={onLogMeal}
+            className="h-8 gap-1.5 rounded-full px-3.5 text-xs font-semibold"
           >
-            Multi-Day
-          </button>
+            <Plus className="h-3.5 w-3.5" />
+            Log meal
+          </Button>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          onClick={onLogMeal}
-          className="rounded-full"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Log meal
-        </Button>
       </div>
     </div>
   );

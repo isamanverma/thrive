@@ -38,8 +38,9 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Thrive - AI Meal Planning",
-  description: "Discover delicious, personalized meal plans with AI.",
+  title: "Thrive — Meal and workout planner",
+  description:
+    "Describe what you ate in plain words, get calories and macros, and plan your week of meals and workouts in one place.",
 };
 
 export default function RootLayout({

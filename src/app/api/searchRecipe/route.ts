@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from 'next/server';
 
 import { auth } from '@clerk/nextjs/server';
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
   try {
     // Allow public access to recipe search - authentication is optional
     const { userId } = await auth();
-    console.log('Search auth userId:', userId || 'Anonymous user');
+    logger.debug("legacy", 'Search auth userId:', userId || 'Anonymous user');
 
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q');
@@ -99,7 +100,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (!response.ok) {
-      console.error('Spoonacular API error:', response.status, response.statusText);
+      logger.error("legacy", `Spoonacular API error: ${response.status} ${response.statusText}`);
       logTelemetry('search_failure', { status: response.status, statusText: response.statusText, query });
       return NextResponse.json(
         { error: 'Failed to fetch recipes from Spoonacular' },
@@ -131,7 +132,7 @@ export async function GET(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Recipe search error:', error);
+    logger.error("legacy", 'Recipe search error:', error);
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

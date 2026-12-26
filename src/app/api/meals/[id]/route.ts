@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -47,7 +48,7 @@ export async function GET(
 
     return NextResponse.json(toMealEntryView(entry));
   } catch (error) {
-    console.error("GET /api/meals/[id] error:", error);
+    logger.error("api/meals", "GET entry failed", error);
     return jsonError("Failed to load meal", 500);
   }
 }
@@ -116,7 +117,7 @@ export async function PATCH(
     if (error instanceof SyntaxError) {
       return jsonError("Invalid JSON body", 400);
     }
-    console.error("PATCH /api/meals/[id] error:", error);
+    logger.error("api/meals", "PATCH failed", error);
     return jsonError("Failed to update meal", 500);
   }
 }
@@ -138,7 +139,7 @@ export async function DELETE(
     await invalidateUserCache(user.id);
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("DELETE /api/meals/[id] error:", error);
+    logger.error("api/meals", "DELETE failed", error);
     return jsonError("Failed to delete meal", 500);
   }
 }

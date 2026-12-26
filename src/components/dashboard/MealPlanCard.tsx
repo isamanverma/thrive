@@ -4,6 +4,8 @@ import { GripVertical } from "lucide-react";
 import Image from "next/image";
 import React from "react";
 import { motion } from "framer-motion";
+import { NumberTicker } from "@/components/magicui/number-ticker";
+import { cn } from "@/lib/utils";
 
 export interface MealPlanItem {
   id: number;
@@ -57,21 +59,6 @@ function MealPlanCardInner({
   onDragEnd,
   isDragging = false,
 }: MealPlanCardProps) {
-  // Diagnostics: lightweight render counter & props snapshot (browser-only)
-  try {
-    // Count renders to help diagnose excessive re-renders
-    console.count && console.count("[mealPlan] MealPlanCard render");
-    // Small debug payload to avoid heavy logs
-    console.debug &&
-      console.debug("[mealPlan] MealPlanCard props", {
-        id: meal?.id,
-        mealType,
-        dayIndex,
-        isDragging,
-      });
-  } catch (e) {
-    /* ignore logging errors in older browsers */
-  }
   // Resolve calories from several possible shapes:
   // - meal.calories (normalized)
   // - meal.nutrition.calories
@@ -121,8 +108,6 @@ function MealPlanCardInner({
       whileHover={{
         scale: 1.02,
         y: -2,
-        boxShadow:
-          "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
       }}
       animate={{
         opacity: isDragging ? 0.7 : 1,
@@ -140,84 +125,87 @@ function MealPlanCardInner({
         scale: { duration: 0.3 },
         rotate: { duration: 0.3 },
       }}
-      className="w-full h-full"
+      className="h-full w-full"
     >
       <div
-        className={`bg-card rounded-xl border overflow-hidden cursor-pointer transition-all duration-200 flex flex-col w-full h-full min-h-[180px] max-h-[260px] ${
-          isDraggable ? "cursor-grab active:cursor-grabbing" : ""
-        } ${
-          isDragging
-            ? "border-green-300 shadow-lg shadow-green-100"
-            : "border-border hover:border-border"
-        }`}
-        draggable={isDraggable}
-        onDragStart={
-          isDraggable && onDragStart && dayIndex !== undefined
-            ? (e) => onDragStart(e, meal, mealType, dayIndex)
-            : undefined
-        }
-        onDragEnd={isDraggable && onDragEnd ? () => onDragEnd() : undefined}
-        onClick={handleCardClick}
-      >
-        {/* Header with meal type tag (conditional) */}
-        {showMealTypeLabel && (
-          <div className="p-2 pb-1 flex-shrink-0">
-            <div className="flex items-center justify-between">
-              <span
-                className={`text-xs px-2 py-1 rounded-md font-medium border ${getMealTypeStyles(mealType)} whitespace-nowrap`}
-              >
-                {mealType}
-              </span>
-              {isDraggable && (
-                <GripVertical className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-              )}
-            </div>
-          </div>
+        className={cn(
+          "flex h-full max-h-[260px] min-h-[180px] w-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors duration-200 hover:border-primary/40",
+          isDraggable && "cursor-grab active:cursor-grabbing",
+          isDragging && "ring-2 ring-primary/40",
         )}
-
-        {/* Drag handle for cards without labels */}
-        {!showMealTypeLabel && isDraggable && (
-          <div className="p-2 pb-1 flex justify-end flex-shrink-0">
-            <GripVertical className="w-3 h-3 text-muted-foreground flex-shrink-0" />
-          </div>
-        )}
-
-        {/* Image (larger) */}
-        <div
-          className={`px-2 ${!showMealTypeLabel ? "pt-1" : ""} pb-1 flex-shrink-0`}
+          draggable={isDraggable}
+          onDragStart={
+            isDraggable && onDragStart && dayIndex !== undefined
+              ? (e) => onDragStart(e, meal, mealType, dayIndex)
+              : undefined
+          }
+          onDragEnd={isDraggable && onDragEnd ? () => onDragEnd() : undefined}
+          onClick={handleCardClick}
         >
-          <div className="relative w-full h-24 sm:h-28 rounded-md overflow-hidden">
-            <Image
-              src={meal.image || "/placeholder.svg"}
-              alt={meal.name}
-              fill
-              sizes="(max-width: 640px) 30vw, 120px"
-              className="object-cover transition-transform duration-200 hover:scale-105"
-            />
-          </div>
-        </div>
+          {/* Header with meal type tag (conditional) */}
+          {showMealTypeLabel && (
+            <div className="flex-shrink-0 p-2 pb-1">
+              <div className="flex items-center justify-between">
+                <span
+                  className={`whitespace-nowrap rounded-md border px-2 py-1 text-xs font-medium ${getMealTypeStyles(mealType)}`}
+                >
+                  {mealType}
+                </span>
+                {isDraggable && (
+                  <GripVertical className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
+                )}
+              </div>
+            </div>
+          )}
 
-        {/* Content */}
-        <div className="px-2 pb-2 flex-1 overflow-hidden min-h-0 flex flex-col justify-between">
-          <h4 className="font-semibold text-sm text-foreground mb-1 line-clamp-1">
-            {meal.name}
-          </h4>
+          {/* Drag handle for cards without labels */}
+          {!showMealTypeLabel && isDraggable && (
+            <div className="flex flex-shrink-0 justify-end p-2 pb-1">
+              <GripVertical className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
+            </div>
+          )}
 
-          {/* Calories display (only) */}
-          <div className="flex items-center justify-start gap-2">
-            <span className="text-xs text-muted-foreground">Calories</span>
-            <div className="flex items-baseline gap-1">
-              <span className="text-sm font-bold text-foreground">
-                {typeof caloriesValue === "number" && caloriesValue > 0
-                  ? caloriesValue
-                  : "—"}
-              </span>
-              {typeof caloriesValue === "number" && caloriesValue > 0 && (
-                <span className="text-xs text-muted-foreground">kcal</span>
-              )}
+          {/* Image (larger) */}
+          <div
+            className={`flex-shrink-0 px-2 ${!showMealTypeLabel ? "pt-1" : ""} pb-1`}
+          >
+            <div className="group/img relative h-24 w-full overflow-hidden rounded-xl sm:h-28">
+              <Image
+                src={meal.image || "/placeholder.svg"}
+                alt={meal.name}
+                fill
+                sizes="(max-width: 640px) 30vw, 120px"
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
+              />
             </div>
           </div>
-        </div>
+
+          {/* Content */}
+          <div className="flex min-h-0 flex-1 flex-col justify-between overflow-hidden px-2.5 pb-2.5">
+            <h4 className="mb-1 line-clamp-1 text-sm font-semibold text-foreground">
+              {meal.name}
+            </h4>
+
+            {/* Calories display (only) */}
+            <div className="flex items-center justify-start gap-2">
+              <span className="text-xs text-muted-foreground">Calories</span>
+              <div className="flex items-baseline gap-1">
+                <span className="text-sm font-bold text-foreground">
+                  {typeof caloriesValue === "number" && caloriesValue > 0 ? (
+                    <NumberTicker
+                      value={caloriesValue}
+                      className="text-sm font-bold"
+                    />
+                  ) : (
+                    "—"
+                  )}
+                </span>
+                {typeof caloriesValue === "number" && caloriesValue > 0 && (
+                  <span className="text-xs text-muted-foreground">kcal</span>
+                )}
+              </div>
+            </div>
+          </div>
       </div>
     </motion.div>
   );

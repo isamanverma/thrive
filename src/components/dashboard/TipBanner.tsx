@@ -21,21 +21,25 @@ export function TipBanner({ tip, onDismiss }: TipBannerProps) {
   if (!isVisible) return null;
 
   return (
-    <div className="bg-orange-100 border border-orange-200 rounded-2xl p-4 flex items-center justify-between mb-8 shadow-sm">
-      <div className="flex items-center gap-4">
-        <Lightbulb className="text-orange-600 h-5 w-5" />
-        <p className="text-orange-800 text-sm">
-          <strong>Tip:</strong> {tip}
-        </p>
+    <div className="mb-8 rounded-xl border border-border bg-card p-4">
+      <div className="relative flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3.5">
+          <Lightbulb className="h-5 w-5 shrink-0 text-primary" />
+          <p className="text-sm text-muted-foreground">
+            <strong className="text-foreground">Tip:</strong>{" "}
+            {tip}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Dismiss tip"
+          className="h-8 w-8 shrink-0 rounded-full p-0 text-muted-foreground hover:bg-muted hover:text-foreground"
+          onClick={handleDismiss}
+        >
+          <X className="h-4 w-4" />
+        </Button>
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="text-orange-600 hover:text-orange-800 h-auto p-1"
-        onClick={handleDismiss}
-      >
-        <X className="h-5 w-5" />
-      </Button>
     </div>
   );
 }

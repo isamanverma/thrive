@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
@@ -239,7 +240,7 @@ export async function POST(request: NextRequest) {
       mealPlanItemId: mealPlanItem.id,
     });
   } catch (error) {
-    console.error("Error updating meal:", error);
+    logger.error("legacy", "Error updating meal:", error);
     return NextResponse.json(
       { error: "Failed to update meal" },
       { status: 500 },

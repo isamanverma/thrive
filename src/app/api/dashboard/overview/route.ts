@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest) {
           orderBy: { date: "asc" },
         })
         .catch((progressError) => {
-          console.error("Dashboard progress query error:", progressError);
+          logger.warn("api/dashboard", "Progress query failed", progressError);
           return [] as Array<{ date: Date; weight: number | null }>;
         }),
     ]);
@@ -216,7 +217,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(responseData);
   } catch (error) {
-    console.error("Error loading dashboard overview:", error);
+    logger.error("api/dashboard", "Overview request failed", error);
     return NextResponse.json(
       { error: "Failed to load dashboard data" },
       { status: 500 },

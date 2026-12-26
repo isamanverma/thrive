@@ -1,7 +1,6 @@
 "use client";
 
-import { motion, useSpring, useTransform } from "motion/react";
-import { useEffect } from "react";
+import { NumberTicker } from "@/components/magicui/number-ticker";
 
 interface CalorieRingProps {
   consumed: number;
@@ -9,44 +8,22 @@ interface CalorieRingProps {
 }
 
 const CIRCUMFERENCE = 2 * Math.PI * 48;
-const SIZE_CLASSES = "w-20 h-20 md:w-28 md:h-28";
+const SIZE_CLASSES = "w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24";
 
 export function CalorieRing({ consumed, target }: CalorieRingProps) {
   const clampedConsumed = Math.max(0, consumed);
   const progress = target > 0 ? Math.min(clampedConsumed / target, 1) : 0;
-  const isOver = consumed > target;
-
-  const animatedProgress = useSpring(0, {
-    stiffness: 80,
-    damping: 16,
-  });
-
-  const strokeDashoffset = useTransform(
-    animatedProgress,
-    (p) => CIRCUMFERENCE * (1 - p),
-  );
-
-  useEffect(() => {
-    animatedProgress.set(progress);
-  }, [progress]);
-
-  const ringColor = isOver
-    ? "text-rose-500"
-    : progress >= 0.8
-      ? "text-amber-500"
-      : progress >= 0.5
-        ? "text-amber-400"
-        : "text-amber-300";
+  const isOver = target > 0 && consumed > target;
 
   if (target === 0) {
     return (
       <div
-        className={`${SIZE_CLASSES} flex flex-col items-center justify-center`}
+        className={`${SIZE_CLASSES} relative flex shrink-0 flex-col items-center justify-center rounded-full border-2 border-dashed border-border/80 text-center`}
       >
-        <span className="text-lg md:text-2xl font-bold text-muted-foreground">
+        <span className="text-sm font-bold text-muted-foreground sm:text-lg md:text-2xl">
           —
         </span>
-        <span className="text-xs text-muted-foreground mt-1">
+        <span className="mt-0.5 px-2 text-[10px] leading-tight text-muted-foreground md:text-xs">
           No target set
         </span>
       </div>
@@ -54,8 +31,8 @@ export function CalorieRing({ consumed, target }: CalorieRingProps) {
   }
 
   return (
-    <div className={`${SIZE_CLASSES} relative`}>
-      <svg viewBox="0 0 120 120" className="w-full h-full">
+    <div className={`${SIZE_CLASSES} relative shrink-0`}>
+      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
         <circle
           cx="60"
           cy="60"
@@ -63,32 +40,31 @@ export function CalorieRing({ consumed, target }: CalorieRingProps) {
           fill="none"
           stroke="currentColor"
           strokeWidth="8"
-          className="text-muted/10"
+          className="text-muted/80"
         />
-        <motion.circle
+        <circle
           cx="60"
           cy="60"
           r="48"
           fill="none"
-          stroke="currentColor"
+          stroke={isOver ? "var(--destructive)" : "var(--primary)"}
           strokeWidth="8"
           strokeLinecap="round"
           strokeDasharray={CIRCUMFERENCE}
-          style={{
-            strokeDashoffset,
-            transform: "rotate(-90deg)",
-            transformOrigin: "center",
-          }}
-          className={ringColor}
+          strokeDashoffset={CIRCUMFERENCE * (1 - progress)}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span
-          className={`font-bold tabular-nums ${isOver ? "text-rose-500" : "text-foreground"} text-lg md:text-2xl`}
-        >
-          {clampedConsumed.toLocaleString()}
+        <span className="text-sm font-bold leading-none tabular-nums sm:text-base md:text-xl">
+          <NumberTicker
+            value={clampedConsumed}
+            className="text-sm font-bold sm:text-base md:text-xl"
+            style={{
+              color: isOver ? "var(--destructive)" : "var(--foreground)",
+            }}
+          />
         </span>
-        <span className="text-muted-foreground tabular-nums text-xs md:text-sm">
+        <span className="mt-0.5 text-[9px] tabular-nums text-muted-foreground sm:text-[10px] md:text-[11px]">
           / {target.toLocaleString()}
         </span>
       </div>

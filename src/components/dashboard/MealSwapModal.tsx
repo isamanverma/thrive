@@ -1,7 +1,13 @@
 "use client";
 
-import { Card, CardContent } from "@/components/ui/card";
-import { ChefHat, Search, X } from "lucide-react";
+import {
+  ChefHat,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  SearchX,
+  X,
+} from "lucide-react";
 import {
   Drawer,
   DrawerClose,
@@ -13,13 +19,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { BlurFade } from "@/components/magicui/blur-fade";
+import { NumberTicker } from "@/components/magicui/number-ticker";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 import { Input } from "@/components/ui/input";
 import { MealPlanItem } from "./MealPlanCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
-import { getUserRecipes } from "@/lib/api";
 import { getRecipes } from "@/lib/mealPlanClient";
 import { logTelemetry } from "@/lib/telemetry";
 import { useRouter } from "next/navigation";
@@ -51,13 +57,13 @@ interface ExtendedIngredient {
 const getMealTypeStyles = (mealType: string) => {
   const styles = {
     Breakfast:
-      "bg-orange-100 text-orange-700 border-orange-200 hover:bg-orange-200 dark:bg-orange-900 dark:text-orange-200 dark:border-orange-700 dark:hover:bg-orange-800",
+      "bg-orange-500/10 text-orange-700 border-orange-500/20 hover:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/20",
     Lunch:
-      "bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-200 dark:bg-blue-900 dark:text-blue-200 dark:border-blue-700 dark:hover:bg-blue-800",
+      "bg-blue-500/10 text-blue-700 border-blue-500/20 hover:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/20",
     Snack:
-      "bg-orange-100 text-orange-700 border-orange-200 hover:bg-orange-200 dark:bg-orange-900 dark:text-orange-200 dark:border-orange-700 dark:hover:bg-orange-800",
+      "bg-amber-500/10 text-amber-700 border-amber-500/20 hover:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/20",
     Dinner:
-      "bg-red-100 text-red-700 border-red-200 hover:bg-red-200 dark:bg-red-900 dark:text-red-200 dark:border-red-700 dark:hover:bg-red-800",
+      "bg-red-500/10 text-red-700 border-red-500/20 hover:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/20",
   };
   return styles[mealType as keyof typeof styles] || styles.Lunch;
 };
@@ -72,6 +78,124 @@ const generateIngredients = (mealName: string): string[] => {
   ];
   return mealName ? [mealName, ...generic.slice(0, 3)] : generic;
 };
+
+interface RecipeResultCardProps {
+  meal: MealPlanItem;
+  index: number;
+  role: "listitem" | "gridcell";
+  isHovered: boolean;
+  ingredients: string[] | undefined;
+  onSelect: () => void;
+  onHoverStart: () => void;
+  onHoverEnd: () => void;
+  onView: (e: React.MouseEvent) => void;
+}
+
+function RecipeResultCard({
+  meal,
+  index,
+  role,
+  isHovered,
+  ingredients,
+  onSelect,
+  onHoverStart,
+  onHoverEnd,
+  onView,
+}: RecipeResultCardProps) {
+  return (
+    <BlurFade delay={index * 0.05} inView className="h-full">
+      <div
+        role={role}
+        tabIndex={0}
+        onClick={onSelect}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onSelect();
+          }
+        }}
+        onMouseEnter={onHoverStart}
+        onMouseLeave={onHoverEnd}
+        aria-label={`Select ${meal.name}, ${meal.calories} calories`}
+        className="group mx-auto h-full w-full max-w-[320px] cursor-pointer rounded-3xl border border-border bg-card transition-colors duration-200 hover:border-primary/40"
+      >
+        <div className="flex h-full flex-col">
+          <div className="relative h-48 w-full overflow-hidden rounded-t-3xl">
+            <Image
+              src={meal.image || "/placeholder.svg"}
+              alt={meal.name}
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+            <div className="absolute right-2 top-2 z-20 opacity-0 transition-opacity duration-200 focus-within:opacity-100 group-hover:opacity-100">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 rounded-full border border-white/15 bg-black/45 px-3 text-white backdrop-blur-md hover:bg-black/65 hover:text-white"
+                onClick={onView}
+              >
+                View
+              </Button>
+            </div>
+
+            {isHovered && (
+              <div className="absolute inset-0 z-10 flex flex-col justify-center bg-black/80 p-4">
+                <h4 className="mb-2 text-sm font-semibold text-white">
+                  Ingredients
+                </h4>
+                <div className="max-h-32 space-y-1 overflow-y-auto">
+                  {(ingredients || generateIngredients(meal.name)).map(
+                    (ingredient, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-2 text-xs text-white/90"
+                      >
+                        <div className="size-1 flex-shrink-0 rounded-full bg-emerald-400" />
+                        <span>{ingredient}</span>
+                      </div>
+                    ),
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-1 flex-col p-4">
+            <div className="flex-1">
+              <h3 className="mb-1.5 line-clamp-2 text-base font-semibold transition-colors group-hover:text-primary">
+                {meal.name}
+              </h3>
+              <p className="mb-3 line-clamp-2 text-sm text-muted-foreground">
+                {meal.description}
+              </p>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-border pt-3">
+              <span className="text-xs font-medium text-muted-foreground">
+                Calories
+              </span>
+              <div className="flex items-baseline gap-1">
+                {typeof meal.calories === "number" && meal.calories > 0 ? (
+                  <NumberTicker
+                    value={meal.calories}
+                    className="text-sm font-bold"
+                  />
+                ) : (
+                  <span className="text-sm font-bold text-foreground">
+                    {meal.calories ?? "—"}
+                  </span>
+                )}
+                <span className="text-xs text-muted-foreground">kcal</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </BlurFade>
+  );
+}
 
 export function MealSwapModal({
   isOpen,
@@ -332,15 +456,34 @@ export function MealSwapModal({
     );
   }, [localMeals, searchQuery]);
 
-  // Effective local meals (DB results only)
-  const effectiveLocalMeals: MealPlanItem[] = localMeals || [];
-
   // Simple keyboard handler kept for future use
   const _handleKeyDown = (event: React.KeyboardEvent, meal: MealPlanItem) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       onMealSelect(meal);
     }
+  };
+
+  const handleViewRecipe = async (
+    e: React.MouseEvent,
+    meal: MealPlanItem,
+  ) => {
+    e.stopPropagation();
+    const returnTo =
+      typeof window !== "undefined"
+        ? window.location.pathname
+        : "/dashboard/meal-plans";
+    try {
+      await fetch(`/api/recipes/${meal.id}`, {
+        method: "GET",
+      });
+    } catch {
+      // ignore
+    }
+    onClose();
+    router.push(
+      `/recipe/${meal.id}?returnTo=${encodeURIComponent(returnTo)}`,
+    );
   };
 
   return (
@@ -355,12 +498,12 @@ export function MealSwapModal({
         aria-labelledby="swap-modal-title"
         aria-describedby="swap-modal-description"
       >
-        <DrawerHeader className="border-b px-6 py-4">
+        <DrawerHeader className="border-b border-border px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <Badge
                 variant="outline"
-                className={`${getMealTypeStyles(mealType)} font-semibold px-3 py-1`}
+                className={`${getMealTypeStyles(mealType)} rounded-full px-3 py-1 font-semibold`}
               >
                 <ChefHat className="w-4 h-4 mr-2" aria-hidden="true" />
                 {mealType}
@@ -374,6 +517,7 @@ export function MealSwapModal({
                 variant="ghost"
                 size="icon"
                 aria-label="Close meal swap modal"
+                className="rounded-full"
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -381,9 +525,9 @@ export function MealSwapModal({
           </div>
 
           <div className="mt-4">
-            <div className="relative">
+            <div className="group relative">
               <Search
-                className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4"
+                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-colors group-focus-within:text-primary"
                 aria-hidden="true"
               />
               <Input
@@ -391,7 +535,7 @@ export function MealSwapModal({
                 placeholder={`Search ${mealType.toLowerCase()} options...`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 h-10"
+                className="h-11 rounded-xl border-border bg-card pl-10 pr-4"
                 aria-label={`Search ${mealType.toLowerCase()} meal options`}
                 aria-describedby="swap-modal-description"
               />
@@ -405,21 +549,21 @@ export function MealSwapModal({
 
         <div className="flex-1 overflow-y-auto p-6">
           {isLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, index) => (
-                <BlurFade key={index} delay={index * 0.1} inView>
-                  <Card className="overflow-hidden max-w-[320px] mx-auto">
-                    <Skeleton className="w-full h-48 rounded-none" />
-                    <CardContent className="p-4">
-                      <Skeleton className="h-4 w-3/4 mb-2" />
-                      <Skeleton className="h-3 w-full mb-1" />
-                      <Skeleton className="h-3 w-2/3 mb-3" />
-                      <div className="flex justify-between items-center">
+                <BlurFade key={index} delay={index * 0.08} inView>
+                  <div className="mx-auto max-w-[320px] overflow-hidden rounded-3xl border border-border bg-card">
+                    <Skeleton className="h-48 w-full rounded-none" />
+                    <div className="p-4">
+                      <Skeleton className="mb-2 h-4 w-3/4" />
+                      <Skeleton className="mb-1 h-3 w-full" />
+                      <Skeleton className="mb-3 h-3 w-2/3" />
+                      <div className="flex items-center justify-between">
                         <Skeleton className="h-3 w-16" />
                         <Skeleton className="h-4 w-12" />
                       </div>
-                    </CardContent>
-                  </Card>
+                    </div>
+                  </div>
                 </BlurFade>
               ))}
             </div>
@@ -427,7 +571,10 @@ export function MealSwapModal({
             <>
               {/* Show search errors above the grid */}
               {searchError && (
-                <div className="mb-4 text-sm text-red-600" role="alert">
+                <div
+                  className="mb-4 rounded-2xl border border-destructive/30 bg-destructive/[0.07] px-4 py-2.5 text-sm font-medium text-destructive"
+                  role="alert"
+                >
                   {searchError}
                 </div>
               )}
@@ -436,7 +583,9 @@ export function MealSwapModal({
               {isSearchActive && searchedMeals.length > 0 && (
                 <>
                   <div className="mb-4">
-                    <h3 className="font-medium text-base">Search Results</h3>
+                    <h3 className="font-heading text-base font-semibold">
+                      Search Results
+                    </h3>
                     <p className="text-sm text-muted-foreground">
                       {searchedMeals.length} result
                       {searchedMeals.length !== 1 ? "s" : ""} found
@@ -444,135 +593,42 @@ export function MealSwapModal({
                   </div>
 
                   <div
-                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+                    className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                     role="list"
                     aria-label={`Search results for ${mealType.toLowerCase()} meals`}
                   >
                     {searchedMeals.map((meal, index) => (
                       <div key={meal.id} className="flex-shrink-0">
-                        <BlurFade delay={index * 0.05} inView>
-                          <Card
-                            className="h-full cursor-pointer group relative overflow-hidden hover:shadow-lg transition-all duration-200 max-w-[320px] mx-auto dark:bg-gray-800 dark:border-gray-700"
-                            role="listitem"
-                            tabIndex={0}
-                            onClick={() => {
-                              onMealSelect(meal);
-                              onClose();
-                              logTelemetry("meal_swap_selected", {
-                                mealId: meal.id,
-                                mealType,
-                                source: "search",
-                              });
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                onMealSelect(meal);
-                                onClose();
-                              }
-                            }}
-                            onMouseEnter={() => {
-                              fetchIngredientsForMeal(meal.id, meal.name);
-                              setHoveredMeal(meal.id);
-                            }}
-                            onMouseLeave={() => setHoveredMeal(null)}
-                            aria-label={`Select ${meal.name}, ${meal.calories} calories`}
-                          >
-                            <div className="relative">
-                              <div className="w-full h-48 overflow-hidden">
-                                <Image
-                                  src={meal.image || "/placeholder.svg"}
-                                  alt={meal.name}
-                                  fill
-                                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                                  className="object-cover transition-transform duration-300 group-hover:scale-105"
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                                <div className="absolute top-2 right-2 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={async (e) => {
-                                      e.stopPropagation();
-                                      const returnTo =
-                                        typeof window !== "undefined"
-                                          ? window.location.pathname
-                                          : "/dashboard/meal-plans";
-                                      try {
-                                        await fetch(`/api/recipes/${meal.id}`, {
-                                          method: "GET",
-                                        });
-                                      } catch {
-                                        // ignore
-                                      }
-                                      onClose();
-                                      router.push(
-                                        `/recipe/${meal.id}?returnTo=${encodeURIComponent(returnTo)}`,
-                                      );
-                                    }}
-                                  >
-                                    View
-                                  </Button>
-                                </div>
-                              </div>
-
-                              {hoveredMeal === meal.id && (
-                                <div className="absolute inset-0 bg-black/80 flex flex-col justify-center p-4">
-                                  <h4 className="text-white font-semibold text-sm mb-2">
-                                    Ingredients
-                                  </h4>
-                                  <div className="space-y-1 max-h-32 overflow-y-auto">
-                                    {(
-                                      ingredientsMap[meal.id] ||
-                                      generateIngredients(meal.name)
-                                    ).map((ingredient, idx) => (
-                                      <div
-                                        key={idx}
-                                        className="flex items-center gap-2 text-white/90 text-xs"
-                                      >
-                                        <div className="w-1 h-1 bg-green-400 rounded-full flex-shrink-0" />
-                                        <span>{ingredient}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-
-                            <CardContent className="p-4 flex-1 flex flex-col">
-                              <div className="flex-1">
-                                <h3 className="font-semibold text-base mb-2 line-clamp-2 group-hover:text-primary transition-colors dark:text-gray-100">
-                                  {meal.name}
-                                </h3>
-                                <p className="text-sm text-muted-foreground line-clamp-2 mb-3 dark:text-gray-300">
-                                  {meal.description}
-                                </p>
-                              </div>
-
-                              <div className="flex items-center justify-between pt-2 border-t dark:border-gray-700">
-                                <span className="text-xs text-muted-foreground font-medium dark:text-gray-400">
-                                  Calories
-                                </span>
-                                <div className="flex items-baseline gap-1">
-                                  <span className="font-bold text-foreground dark:text-gray-200">
-                                    {meal.calories}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground dark:text-gray-400">
-                                    kcal
-                                  </span>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-                        </BlurFade>
+                        <RecipeResultCard
+                          meal={meal}
+                          index={index}
+                          role="listitem"
+                          isHovered={hoveredMeal === meal.id}
+                          ingredients={ingredientsMap[meal.id]}
+                          onSelect={() => {
+                            onMealSelect(meal);
+                            onClose();
+                            logTelemetry("meal_swap_selected", {
+                              mealId: meal.id,
+                              mealType,
+                              source: "search",
+                            });
+                          }}
+                          onHoverStart={() => {
+                            fetchIngredientsForMeal(meal.id, meal.name);
+                            setHoveredMeal(meal.id);
+                          }}
+                          onHoverEnd={() => setHoveredMeal(null)}
+                          onView={(e) => void handleViewRecipe(e, meal)}
+                        />
                       </div>
                     ))}
                   </div>
 
                   {/* Horizontal partition */}
                   {filteredLocalMeals.length > 0 && (
-                    <div className="border-t border-border my-6 pt-2">
-                      <h3 className="font-medium text-base mt-4 dark:text-gray-200">
+                    <div className="my-6 border-t border-border pt-2">
+                      <h3 className="mt-4 text-base font-semibold">
                         Database Recipes
                       </h3>
                     </div>
@@ -584,10 +640,10 @@ export function MealSwapModal({
               {(isSearchActive ? filteredLocalMeals : localMeals).length > 0 ? (
                 <>
                   <div className="mb-4">
-                    <h3 className="font-medium text-base dark:text-gray-200">
+                    <h3 className="font-heading text-base font-semibold">
                       Database Recipes
                     </h3>
-                    <p className="text-sm text-muted-foreground dark:text-gray-400">
+                    <p className="text-sm text-muted-foreground">
                       {
                         (isSearchActive ? filteredLocalMeals : localMeals)
                           .length
@@ -601,134 +657,45 @@ export function MealSwapModal({
                   </div>
 
                   <div
-                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+                    className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                     role="grid"
                     aria-label={`Available ${mealType.toLowerCase()} meals`}
                   >
                     {(isSearchActive ? filteredLocalMeals : localMeals).map(
                       (meal, index) => (
-                        <BlurFade key={meal.id} delay={index * 0.05} inView>
-                          <Card
-                            className="h-full cursor-pointer group relative overflow-hidden hover:shadow-lg transition-all duration-200 max-w-[320px] mx-auto dark:bg-gray-800 dark:border-gray-700"
-                            role="gridcell"
-                            tabIndex={0}
-                            onClick={() => {
-                              onMealSelect(meal);
-                              onClose();
-                              logTelemetry("meal_swap_selected", {
-                                mealId: meal.id,
-                                mealType,
-                              });
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                onMealSelect(meal);
-                                onClose();
-                              }
-                            }}
-                            onMouseEnter={() => {
-                              fetchIngredientsForMeal(meal.id, meal.name);
-                              setHoveredMeal(meal.id);
-                            }}
-                            onMouseLeave={() => setHoveredMeal(null)}
-                            aria-label={`Select ${meal.name}, ${meal.calories} calories`}
-                          >
-                            <div className="relative">
-                              <div className="w-full h-48 overflow-hidden">
-                                <Image
-                                  src={meal.image || "/placeholder.svg"}
-                                  alt={meal.name}
-                                  fill
-                                  className="object-cover transition-transform duration-300 group-hover:scale-105"
-                                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                                <div className="absolute top-2 right-2 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={async (e) => {
-                                      e.stopPropagation();
-                                      const returnTo =
-                                        typeof window !== "undefined"
-                                          ? window.location.pathname
-                                          : "/dashboard/meal-plans";
-                                      try {
-                                        await fetch(`/api/recipes/${meal.id}`, {
-                                          method: "GET",
-                                        });
-                                      } catch {
-                                        // ignore
-                                      }
-                                      onClose();
-                                      router.push(
-                                        `/recipe/${meal.id}?returnTo=${encodeURIComponent(returnTo)}`,
-                                      );
-                                    }}
-                                  >
-                                    View
-                                  </Button>
-                                </div>
-                              </div>
-
-                              {hoveredMeal === meal.id && (
-                                <div className="absolute inset-0 bg-black/80 flex flex-col justify-center p-4">
-                                  <h4 className="text-white font-semibold text-sm mb-2">
-                                    Ingredients
-                                  </h4>
-                                  <div className="space-y-1 max-h-32 overflow-y-auto">
-                                    {(
-                                      ingredientsMap[meal.id] ||
-                                      generateIngredients(meal.name)
-                                    ).map((ingredient, idx) => (
-                                      <div
-                                        key={idx}
-                                        className="flex items-center gap-2 text-white/90 text-xs"
-                                      >
-                                        <div className="w-1 h-1 bg-green-400 rounded-full flex-shrink-0" />
-                                        <span>{ingredient}</span>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-
-                            <CardContent className="p-4 flex-1 flex flex-col">
-                              <div className="flex-1">
-                                <h3 className="font-semibold text-base mb-2 line-clamp-2 group-hover:text-primary transition-colors dark:text-gray-100">
-                                  {meal.name}
-                                </h3>
-                                <p className="text-sm text-muted-foreground line-clamp-2 mb-3 dark:text-gray-300">
-                                  {meal.description}
-                                </p>
-                              </div>
-
-                              <div className="flex items-center justify-between pt-2 border-t dark:border-gray-700">
-                                <span className="text-xs text-muted-foreground font-medium dark:text-gray-400">
-                                  Calories
-                                </span>
-                                <div className="flex items-baseline gap-1">
-                                  <span className="font-bold text-foreground dark:text-gray-200">
-                                    {meal.calories}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground dark:text-gray-400">
-                                    kcal
-                                  </span>
-                                </div>
-                              </div>
-                            </CardContent>
-                          </Card>
-                        </BlurFade>
+                        <RecipeResultCard
+                          key={meal.id}
+                          meal={meal}
+                          index={index}
+                          role="gridcell"
+                          isHovered={hoveredMeal === meal.id}
+                          ingredients={ingredientsMap[meal.id]}
+                          onSelect={() => {
+                            onMealSelect(meal);
+                            onClose();
+                            logTelemetry("meal_swap_selected", {
+                              mealId: meal.id,
+                              mealType,
+                            });
+                          }}
+                          onHoverStart={() => {
+                            fetchIngredientsForMeal(meal.id, meal.name);
+                            setHoveredMeal(meal.id);
+                          }}
+                          onHoverEnd={() => setHoveredMeal(null)}
+                          onView={(e) => void handleViewRecipe(e, meal)}
+                        />
                       ),
                     )}
                   </div>
                 </>
               ) : (
-                <div className="w-full py-12 text-center text-sm text-muted-foreground dark:text-gray-400">
-                  <p>No saved recipes found.</p>
-                  <p className="mt-2">
+                <div className="flex w-full flex-col items-center justify-center py-12 text-center text-sm text-muted-foreground">
+                  <SearchX className="mb-4 size-7 text-muted-foreground/70" />
+                  <p className="font-medium text-foreground">
+                    No saved recipes found.
+                  </p>
+                  <p className="mt-2 max-w-sm">
                     Try searching for recipes or save some recipes to your
                     library to see them here.
                   </p>
@@ -740,13 +707,15 @@ export function MealSwapModal({
                 <Button
                   variant="outline"
                   size="sm"
+                  className="gap-1 rounded-full"
                   disabled={page <= 0 || isSearching}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
                 >
+                  <ChevronLeft className="h-3.5 w-3.5" />
                   Prev
                 </Button>
 
-                <div className="text-sm text-muted-foreground">
+                <div className="min-w-[110px] text-center text-sm text-muted-foreground">
                   {isSearching
                     ? "Loading..."
                     : totalResults > 0
@@ -763,6 +732,7 @@ export function MealSwapModal({
                 <Button
                   variant="outline"
                   size="sm"
+                  className="gap-1 rounded-full"
                   disabled={
                     isSearching ||
                     (totalResults > 0 &&
@@ -781,6 +751,7 @@ export function MealSwapModal({
                   }
                 >
                   Next
+                  <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </>

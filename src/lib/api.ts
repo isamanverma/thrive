@@ -1,4 +1,5 @@
 // This file contains client-side API functions for the new Spoonacular-based architecture
+import { logger } from "./logger";
 
 // User data interface based on your schema
 export interface UserData {
@@ -179,7 +180,7 @@ export async function createOrUpdateUser(userData: UserData) {
     userDataCache.delete(userData.clerkId);
     return saved;
   } catch (error) {
-    console.error('Error saving user data:', error);
+    logger.warn("api", "Failed to save user data", error);
     throw error;
   }
 }
@@ -232,7 +233,7 @@ async function getUserByClerkIdInternal(clerkId: string, retries = 3): Promise<U
   try {
     // Check if we're in a browser environment
     if (typeof window === 'undefined') {
-      console.warn('getUserByClerkId called on server side, this should only be used client-side');
+      logger.warn("api", "getUserByClerkId called on server side");
       return null;
     }
     
@@ -321,7 +322,7 @@ export async function searchRecipes(params: RecipeSearchParams): Promise<RecipeS
     
     return await response.json();
   } catch (error) {
-    console.error('Error searching recipes:', error);
+    logger.warn("api", "Recipe search failed", error);
     throw error;
   }
 }
@@ -336,7 +337,7 @@ export async function getRecipeDetails(recipeId: number): Promise<RecipeDetail> 
     
     return await response.json();
   } catch (error) {
-    console.error('Error fetching recipe details:', error);
+    logger.warn("api", "Recipe details fetch failed", error);
     throw error;
   }
 }
@@ -358,7 +359,7 @@ export async function generateMealPlan(params: MealPlanRequest): Promise<MealPla
     
     return await response.json();
   } catch (error) {
-    console.error('Error generating meal plan:', error);
+    logger.warn("api", "Meal plan generation failed", error);
     throw error;
   }
 }
@@ -373,7 +374,7 @@ export async function getUserMealPlans(): Promise<{ mealPlans: MealPlan[] }> {
     
     return await response.json();
   } catch (error) {
-    console.error('Error fetching meal plans:', error);
+    logger.warn("api", "Meal plans fetch failed", error);
     throw error;
   }
 }
@@ -393,20 +394,14 @@ export async function addUserRecipe(spoonacularId: number, status: 'liked' | 'sa
       const errorData = await response.json().catch(() => ({}));
       const errorMessage = errorData.error || `Failed to add recipe to user collection (${response.status})`;
       
-      // Log the full error details for debugging
-      console.error('API error details:', {
-        status: response.status,
-        statusText: response.statusText,
-        errorData,
-        requestData: { spoonacularId, status }
-      });
+      logger.debug("api", `Add user recipe failed (${response.status})`);
       
       throw new Error(errorMessage);
     }
     
     return await response.json();
   } catch (error) {
-    console.error('Error adding user recipe:', error);
+    logger.warn("api", "Adding user recipe failed", error);
     throw error;
   }
 }
@@ -438,7 +433,7 @@ export async function getUserRecipes(status?: string, limit = 20, offset = 0): P
     
     return await response.json();
   } catch (error) {
-    console.error('Error fetching user recipes:', error);
+    logger.warn("api", "Fetching user recipes failed", error);
     throw error;
   }
 }
@@ -460,7 +455,7 @@ export async function removeUserRecipe(spoonacularId: number, status: string) {
     
     return await response.json();
   } catch (error) {
-    console.error('Error removing user recipe:', error);
+    logger.warn("api", "Removing user recipe failed", error);
     throw error;
   }
 }

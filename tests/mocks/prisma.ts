@@ -22,6 +22,21 @@ _prisma.mealEntry = {
   deleteMany: jest.fn(async (_opts: any) => ({ count: 0 })),
   count: jest.fn(async (_opts: any) => 0),
 };
+_prisma.exercisePlan = {
+  findMany: jest.fn(async () => []),
+  findFirst: jest.fn(async () => null),
+  count: jest.fn(async () => 0),
+  create: jest.fn(async (opts: any) => ({ id: "plan-1", ...opts.data })),
+  update: jest.fn(async (opts: any) => ({ id: "plan-1", ...opts.data })),
+  updateMany: jest.fn(async () => ({ count: 0 })),
+  deleteMany: jest.fn(async () => ({ count: 0 })),
+};
+_prisma.exercisePlanItem = {
+  findFirst: jest.fn(async () => null),
+  update: jest.fn(async (opts: any) => ({ id: "item-1", ...opts.data })),
+  updateMany: jest.fn(async () => ({ count: 0 })),
+  deleteMany: jest.fn(async () => ({ count: 0 })),
+};
 _prisma.$queryRaw = jest.fn(async () => 1);
 _prisma.$transaction = jest.fn(async (fn: any) => {
   // Basic transaction wrapper that calls the passed function with a mock tx equal to prisma

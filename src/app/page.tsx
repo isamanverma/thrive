@@ -1,165 +1,179 @@
-"use client";
-
-import MagicNavbar from "@/components/magic-navbar";
-import BentoFeatures from "@/components/landing/BentoFeatures";
-import ProblemSection from "@/components/landing/sections/ProblemSection";
-import HowItWorksSection from "@/components/landing/sections/HowItWorksSection";
-import WeekGlanceSection from "@/components/landing/sections/WeekGlanceSection";
-import BeforeAfterSection from "@/components/landing/sections/BeforeAfterSection";
-import FinalCTASection from "@/components/landing/sections/FinalCTASection";
-import { useUser } from "@clerk/nextjs";
+import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+
+import FaqSection from "@/components/landing/FaqSection";
+import FinalCta from "@/components/landing/FinalCta";
+import LandingNav from "@/components/landing/LandingNav";
+import {
+  TODAY_STATES,
+  TodayPanel,
+  WindowFrame,
+} from "@/components/landing/Mocks";
+import ProgressSection from "@/components/landing/ProgressSection";
+import StorySection from "@/components/landing/StorySection";
+import TargetsSection from "@/components/landing/TargetsSection";
+import TrainingSection from "@/components/landing/TrainingSection";
+import WeekPlanSection from "@/components/landing/WeekPlanSection";
+import { Button } from "@/components/ui/button";
+import "./landing.css";
+
+const heroFacts = [
+  { value: "7 days", label: "planned at once" },
+  { value: "4 meals", label: "per day" },
+  { value: "1 sentence", label: "logs a meal" },
+] as const;
+
+const footerLinks = [
+  { href: "#story", label: "Story" },
+  { href: "#plan", label: "Meal plans" },
+  { href: "#training", label: "Training" },
+  { href: "#progress", label: "Progress" },
+] as const;
 
 export default function LandingPage() {
-  const { isSignedIn, isLoaded } = useUser();
-
   return (
-    <div className="min-h-[100dvh] bg-background text-foreground">
-      <div className="pointer-events-none fixed inset-0 -z-10 bg-[radial-gradient(circle_at_70%_30%,rgba(140,100,255,0.06),transparent_60%)] dark:bg-[radial-gradient(circle_at_70%_30%,rgba(140,100,255,0.10),transparent_60%)]" />
+    <div className="min-h-screen bg-background text-foreground">
+      <LandingNav />
 
-      <MagicNavbar />
-
-      <main className="bg-background">
-        {/* ── Hero ─────────────────────────────────────────── */}
-        <section className="px-5 pb-20 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-24">
-          <div className="mx-auto grid w-full max-w-6xl gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-start">
-            <div>
-              <h1 className="mt-6 max-w-[15ch] text-balance text-[clamp(2.25rem,5.6vw,4.7rem)] font-semibold leading-[0.95] tracking-[-0.03em] text-foreground">
-                stop guessing your meals and workouts
+      <main id="main">
+        {/* ── Hero ─────────────────────────────────────── */}
+        <section aria-labelledby="hero-title">
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pb-16 pt-10 sm:px-6 sm:pt-14 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-12">
+            <div className="lg:col-span-6">
+              <h1
+                id="hero-title"
+                className="lp-enter max-w-[15ch] font-heading text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.03em] sm:text-5xl lg:text-[3.35rem]"
+                style={{ "--d": "40ms" } as CSSProperties}
+              >
+                Your meals, workouts and daily target in one place.
               </h1>
-
-              <p className="mt-6 max-w-[48ch] text-[1.03rem] leading-relaxed text-muted-foreground">
-                Thrive connects your nutrition, training, and recovery into one
-                weekly system — so every day has a clear plan.
+              <p
+                className="lp-enter mt-5 max-w-[48ch] text-[1.05rem] leading-relaxed text-muted-foreground"
+                style={{ "--d": "140ms" } as CSSProperties}
+              >
+                Describe what you ate in a sentence. Thrive turns it into
+                calories and macros, then keeps your meals and training on
+                track all week.
               </p>
 
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link
-                  href="/dashboard"
-                  className="rounded-full bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              <div
+                className="lp-enter mt-7 flex flex-wrap items-center gap-x-5 gap-y-3"
+                style={{ "--d": "220ms" } as CSSProperties}
+              >
+                <Button
+                  asChild
+                  size="lg"
+                  className="h-11 rounded-full px-6 text-sm font-semibold"
                 >
-                  Preview dashboard
-                </Link>
+                  <Link href="/sign-up">
+                    Start free
+                    <ArrowRight aria-hidden="true" />
+                  </Link>
+                </Button>
+                <a
+                  href="#story"
+                  className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                >
+                  See how it works
+                </a>
               </div>
 
-              <p className="mt-5 text-xs text-muted-foreground">
-                builds your full week in under 3 minutes
-              </p>
+              <div
+                className="lp-enter mt-10 grid max-w-md grid-cols-3 gap-4 border-t border-border pt-5"
+                style={{ "--d": "300ms" } as CSSProperties}
+              >
+                {heroFacts.map((fact) => (
+                  <div key={fact.value}>
+                    <p className="font-heading text-xl font-semibold tracking-tight">
+                      {fact.value}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                      {fact.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <aside className="space-y-8 rounded-[1.8rem] border border-border bg-card p-7 shadow-[0_40px_80px_-70px_rgba(251,146,60,0.5)] sm:p-8">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary/80">
-                  today snapshot
-                </p>
-                <div className="mt-3 grid grid-cols-4 gap-4 text-center">
-                  {[
-                    ["active", "3"],
-                    ["up", "2"],
-                    ["waiting", "1"],
-                    ["done", "6"],
-                  ].map(([label, value]) => (
-                    <div key={label} className="rounded-xl bg-accent px-2 py-3">
-                      <p className="text-sm font-semibold text-foreground">
-                        {value}
-                      </p>
-                      <p className="text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-                        {label}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+            <div
+              className="lp-enter-card relative lg:col-span-6"
+              style={{ "--d": "120ms" } as CSSProperties}
+            >
+              <Image
+                src="/mascot/plan.webp"
+                alt=""
+                width={673}
+                height={720}
+                priority
+                sizes="(max-width: 640px) 112px, 144px"
+                className="pointer-events-none absolute left-4 top-0 z-10 h-auto w-28 drop-shadow-sm sm:w-36"
+              />
+              <div className="pt-[122px] sm:pt-[152px]">
+                <WindowFrame crumb="Dashboard" className="h-auto sm:h-[500px]">
+                  <TodayPanel data={TODAY_STATES.snack} />
+                </WindowFrame>
               </div>
-
-              <div className="border-t border-border pt-6">
-                <p className="text-sm font-semibold text-foreground">
-                  health route generator
-                </p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Pick your day type and Thrive composes meals + training with
-                  one pass.
-                </p>
-                <div className="mt-3 space-y-2">
-                  {[
-                    "Breakfast: yogurt bowl + seeds · 420 kcal",
-                    "Workout: lower body block · 45 min",
-                    "Dinner: salmon wrap + greens · 610 kcal",
-                  ].map((line) => (
-                    <div
-                      key={line}
-                      className="rounded-lg bg-accent px-3 py-2 text-xs text-muted-foreground"
-                    >
-                      {line}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex items-end justify-between border-t border-border pt-6">
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    monitor loop
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    average response 8.0s across recent checks
-                  </p>
-                </div>
-                <Image
-                  src="/thrive mascots/bgRemoved/showing plan Background Removed.png"
-                  alt="Thrive mascot presenting plan"
-                  width={74}
-                  height={74}
-                  className="h-16 w-16 object-contain opacity-90"
-                  priority
-                />
-              </div>
-            </aside>
+            </div>
           </div>
         </section>
 
-        {/* ── Problem (animated) ──────────────────────────── */}
-        <ProblemSection />
-
-        {/* ── How It Works (scroll + video sync) ──────────── */}
-        <HowItWorksSection />
-
-        {/* ── Features (Bento Grid — untouched) ───────────── */}
-        <section className="px-5 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <div className="mx-auto w-full max-w-6xl">
-            <div className="mb-8 grid gap-3 md:grid-cols-[1fr_auto] md:items-end">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary/80">
-                  features
-                </p>
-                <h2 className="mt-3 max-w-[20ch] text-balance text-[clamp(1.9rem,3.8vw,3rem)] font-semibold leading-[1.02] tracking-tight text-foreground">
-                  the weekly control layer
-                </h2>
-              </div>
-              <p className="max-w-[46ch] text-sm leading-relaxed text-muted-foreground">
-                One continuous workspace with clear hierarchy and whitespace,
-                built for fast scanning and low friction decisions.
-              </p>
-            </div>
-
-            <BentoFeatures />
-          </div>
-        </section>
-
-        {/* ── Week at a Glance (interactive) ──────────────── */}
-        <WeekGlanceSection />
-
-        {/* ── Before vs After (animated) ──────────────────── */}
-        <BeforeAfterSection />
-
-        {/* ── Final CTA ───────────────────────────────────── */}
-        <FinalCTASection />
+        <StorySection />
+        <WeekPlanSection />
+        <TrainingSection />
+        <TargetsSection />
+        <ProgressSection />
+        <FaqSection />
+        <FinalCta />
       </main>
 
-      <footer className="border-t border-border px-5 py-7 text-sm text-muted-foreground sm:px-6 lg:px-8">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p>Thrive</p>
-          <p>meal and workout planning for real life.</p>
+      <footer className="border-t border-border">
+        <div className="mx-auto w-full max-w-6xl px-5 py-7 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <Link
+              href="/"
+              className="inline-flex w-fit items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+              aria-label="Thrive home"
+            >
+              <Image
+                src="/logo.png"
+                alt=""
+                width={36}
+                height={36}
+                className="size-8 rounded-lg object-cover"
+              />
+              <span className="font-heading text-base font-semibold tracking-tight">
+                Thrive
+              </span>
+            </Link>
+
+            <nav
+              aria-label="Footer"
+              className="flex flex-wrap items-center gap-x-5 gap-y-1"
+            >
+              {footerLinks.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="inline-flex min-h-11 items-center text-sm text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  {link.label}
+                </a>
+              ))}
+              <Link
+                href="/dashboard"
+                className="inline-flex min-h-11 items-center text-sm font-medium text-foreground underline-offset-4 hover:underline"
+              >
+                Dashboard
+              </Link>
+            </nav>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-1 border-t border-border/60 pt-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <p>© {new Date().getFullYear()} Thrive</p>
+            <p>Meals, workouts and progress in one account.</p>
+          </div>
         </div>
       </footer>
     </div>

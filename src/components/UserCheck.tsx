@@ -8,6 +8,7 @@ import {
 import { useEffect, useState } from "react";
 
 import { getUserByClerkId } from "@/lib/api";
+import { logger } from "@/lib/logger";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import Image from "next/image";
@@ -38,14 +39,14 @@ export default function UserCheck({ children }: UserCheckProps) {
         const pendingData = getPendingUserData();
 
         if (pendingData) {
-          console.log("Found pending user data, allowing dashboard access");
+          logger.debug("user-check", "Pending user data found; allowing dashboard");
           setUserExists(true);
           setIsCheckingUser(false);
 
           // Attempt to sync in the background
           attemptUserDataSync().then((success) => {
             if (success) {
-              console.log("Background sync successful");
+              logger.debug("user-check", "Background sync successful");
             }
           });
 
@@ -69,21 +70,22 @@ export default function UserCheck({ children }: UserCheckProps) {
               const payload = await rawRes.json().catch(() => ({}));
               if (payload && payload.fallback) {
                 // Treat as existing temporarily and attempt background sync.
-                console.log(
-                  "Database fallback detected — treating user as existing and attempting background sync",
+                logger.debug(
+                  "user-check",
+                  "Database fallback detected; attempting background sync",
                 );
                 setUserExists(true);
                 setIsCheckingUser(false);
                 attemptUserDataSync().then((success) => {
                   if (success) {
-                    console.log("Background sync successful after fallback");
+                    logger.debug("user-check", "Background sync successful after fallback");
                   }
                 });
                 return;
               }
             }
           } catch (e) {
-            console.warn("Failed to fetch fallback payload:", e);
+            logger.warn("user-check", "Failed to fetch fallback payload", e);
           }
 
           // Check if we're already on onboarding page to prevent loops
@@ -96,7 +98,7 @@ export default function UserCheck({ children }: UserCheckProps) {
           }
 
           // User doesn't exist in DB, redirect to onboarding
-          console.log("User not found in database, redirecting to onboarding");
+          logger.debug("user-check", "User not found; redirecting to onboarding");
           router.push("/onboarding");
           return;
         }
@@ -107,7 +109,7 @@ export default function UserCheck({ children }: UserCheckProps) {
         setUserExists(true);
         setRetryCount(0); // Reset retry count on success
       } catch (error) {
-        console.error("Error checking user:", error);
+        logger.warn("user-check", "Failed to check user", error);
         const errorMessage =
           error instanceof Error ? error.message : "Unknown error";
 
@@ -132,8 +134,9 @@ export default function UserCheck({ children }: UserCheckProps) {
           // Check for pending user data during DB issues
           const pendingData = getPendingUserData();
           if (pendingData) {
-            console.log(
-              "Database unavailable but found pending user data, allowing access",
+            logger.debug(
+              "user-check",
+              "Database unavailable; pending user data allows access",
             );
             setUserExists(true);
             setIsCheckingUser(false);
@@ -164,9 +167,9 @@ export default function UserCheck({ children }: UserCheckProps) {
   // Show error state with retry option
   if (error && !isCheckingUser) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-red-50 to-orange-50">
+      <div className="min-h-dvh flex items-center justify-center bg-background px-4">
         <div className="text-center max-w-md mx-auto p-6">
-          <div className="text-red-600 mb-4">
+          <div className="text-destructive mb-4">
             <svg
               className="w-16 h-16 mx-auto"
               fill="none"
@@ -191,7 +194,7 @@ export default function UserCheck({ children }: UserCheckProps) {
               setIsCheckingUser(true);
               setRetryCount(0);
             }}
-            className="bg-orange-500 hover:bg-orange-700 text-white px-6 py-2 rounded-lg transition-colors"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground px-6 py-2 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             Try Again
           </button>
@@ -203,9 +206,8 @@ export default function UserCheck({ children }: UserCheckProps) {
   // Show loading while checking authentication or user existence
   if (!isLoaded || isCheckingUser) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-background">
-        <div className="relative w-48 h-48 mb-6">
-          <div className="absolute inset-0 bg-primary/10 rounded-full animate-ping" />
+      <div className="min-h-dvh flex flex-col items-center justify-center bg-background">
+        <div className="relative w-40 h-40 mb-6">
           <Image
             src="/thrive mascots/bgRemoved/cooking Background Removed.png"
             alt="Thrive mascot preparing healthy food"

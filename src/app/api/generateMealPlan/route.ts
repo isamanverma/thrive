@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -102,10 +103,9 @@ export async function POST(request: NextRequest) {
     const response = await fetch(spoonacularUrl);
 
     if (!response.ok) {
-      console.error(
-        "Spoonacular API error:",
-        response.status,
-        response.statusText,
+      logger.error(
+        "legacy",
+        `Spoonacular API error: ${response.status} ${response.statusText}`,
       );
       return NextResponse.json(
         { error: "Failed to generate meal plan from Spoonacular" },
@@ -186,7 +186,7 @@ export async function POST(request: NextRequest) {
           }
         }
       } catch (bulkError) {
-        console.error("Error fetching bulk nutrition:", bulkError);
+        logger.error("legacy", "Error fetching bulk nutrition:", bulkError);
         // Continue without nutrition data
       }
     }
@@ -257,7 +257,7 @@ export async function POST(request: NextRequest) {
               },
             });
           } catch (cacheError) {
-            console.error("Error caching meal plan recipe:", cacheError);
+            logger.error("legacy", "Error caching meal plan recipe:", cacheError);
             // Continue without caching
           }
         }
@@ -277,7 +277,7 @@ export async function POST(request: NextRequest) {
       nutrition: mealPlanData.week,
     });
   } catch (error) {
-    console.error("Meal plan generation error:", error);
+    logger.error("legacy", "Meal plan generation error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 },
@@ -325,7 +325,7 @@ export async function GET() {
 
     return NextResponse.json({ mealPlans });
   } catch (error) {
-    console.error("Get meal plans error:", error);
+    logger.error("legacy", "Get meal plans error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 },

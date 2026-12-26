@@ -9,10 +9,7 @@ const isProtectedRoute = createRouteMatcher([
   "/settings(.*)",
   "/meal-plans(.*)",
   "/exercise-plans(.*)",
-  "/saved-recipes(.*)",
-  "/saved-exercises(.*)",
   "/progress-tracker(.*)",
-  "/notifications(.*)",
   "/api/user(.*)",
   "/api/users(.*)",
   "/api/generateMealPlan(.*)",
@@ -27,10 +24,7 @@ export default clerkMiddleware(async (auth, req) => {
   const redirectRoutes: Record<string, string> = {
     "/meal-plans": "/dashboard/meal-plans",
     "/exercise-plans": "/dashboard/exercise-plans",
-    "/saved-recipes": "/dashboard/saved-recipes",
-    "/saved-exercises": "/dashboard/saved-exercises",
     "/progress-tracker": "/dashboard/progress-tracker",
-    "/notifications": "/dashboard/notifications",
     "/profile": "/dashboard/profile",
     "/settings": "/dashboard/settings",
   };

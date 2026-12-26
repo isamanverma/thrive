@@ -1,5 +1,6 @@
 "use client";
 
+import { logger } from "@/lib/logger";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -147,7 +148,7 @@ export function useMealComposer({
   );
 
   const sendMessage = useCallback(
-    async (rawText: string) => {
+    async (rawText: string, options?: { displayContent?: string }) => {
       const text = rawText.trim();
       if (!text || isParsing) return;
 
@@ -156,10 +157,12 @@ export function useMealComposer({
         content: message.content,
       }));
 
+      const displayContent = options?.displayContent?.trim();
       const userMessage: ComposerMessage = {
         id: makeId(),
         role: "user",
         content: text,
+        ...(displayContent ? { displayContent } : {}),
       };
       setMessages((prev) => [...prev, userMessage]);
       setError(null);
@@ -231,7 +234,7 @@ export function useMealComposer({
           },
         ]);
       } catch (sendError) {
-        console.error("sendMessage error:", sendError);
+        logger.warn("composer", "Parse request failed", sendError);
         setError(
           sendError instanceof Error
             ? sendError.message
@@ -289,7 +292,7 @@ export function useMealComposer({
         : await createMeal(payload);
       return saved;
     } catch (saveError) {
-      console.error("commit error:", saveError);
+      logger.warn("composer", "Save failed", saveError);
       setError(
         saveError instanceof Error ? saveError.message : "Failed to save meal",
       );

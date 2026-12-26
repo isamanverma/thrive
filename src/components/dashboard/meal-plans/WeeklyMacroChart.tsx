@@ -63,11 +63,24 @@ export function WeeklyMacroChart({
     };
   });
 
+  const hasToday =
+    currentDayIndex >= 0 && currentDayIndex < dayLabels.length;
+
   return (
-    <div className="mt-4 pt-4 border-t border-border/30">
-      <p className="text-[11px] font-semibold text-muted-foreground mb-3">
-        Weekly Macros
-      </p>
+    <div className="mt-4 border-t border-border/40 pt-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-semibold tracking-tight text-foreground/80">
+            Weekly Macros
+          </p>
+        </div>
+        {hasToday && (
+          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-primary">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            Today
+          </span>
+        )}
+      </div>
       <ChartContainer config={chartConfig} className="h-[160px] w-full">
         <BarChart
           data={data}
@@ -89,7 +102,7 @@ export function WeeklyMacroChart({
             tickMargin={4}
           />
           <Tooltip
-            cursor={{ fill: "hsl(var(--muted) / 0.3)" }}
+            cursor={{ fill: "var(--muted)" }}
             content={
               <ChartTooltipContent
                 indicator="dot"
@@ -142,16 +155,16 @@ export function WeeklyMacroChart({
         </BarChart>
       </ChartContainer>
       {/* Legend */}
-      <div className="flex items-center justify-center gap-4 mt-2">
-        <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10px] font-medium text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
           Protein
         </span>
-        <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
           Carbs
         </span>
-        <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
           <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
           Fat
         </span>

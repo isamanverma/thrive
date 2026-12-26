@@ -1,7 +1,19 @@
-import type { MealTypeCapitalized, WeeklyMeals } from "./types";
+"use client";
 
+import type {
+  MealDropTarget,
+  MealEntryView,
+  MealType,
+  MealTypeCapitalized,
+  WeeklyMeals,
+} from "./types";
+
+import { Flame } from "lucide-react";
+import React, { useCallback, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+
+import { cn } from "@/lib/utils";
 import { MealTypeRow } from "./MealTypeRow";
-import React from "react";
 
 interface WeeklyMealGridProps {
   weeklyMeals: WeeklyMeals;
@@ -9,8 +21,66 @@ interface WeeklyMealGridProps {
   todayInCurrentWeek: number | null;
   dayCount: number;
   dayDates: Date[];
-  onSlotClick: (mealType: string, dayIndex: number) => void;
-  onEmptySlotClick: (mealType: string, dayIndex: number) => void;
+  onAddEntry: (mealType: string, dayIndex: number) => void;
+  onEditEntry: (entry: MealEntryView) => void;
+  onDuplicateCard: (dayIndex: number, slot: MealType) => void;
+  onDeleteEntries: (entries: MealEntryView[]) => void;
+  onMoveCard: (
+    sourceDayIndex: number,
+    sourceSlot: MealType,
+    entries: MealEntryView[],
+    targetDayIndex: number,
+    targetSlot: MealType,
+  ) => void;
+  disabled?: boolean;
+}
+
+interface ActiveDrag {
+  entries: MealEntryView[];
+  sourceDayIndex: number;
+  sourceSlot: MealType;
+}
+
+interface TouchDrag extends ActiveDrag {
+  x: number;
+  y: number;
+}
+
+const MEAL_SLOT_KEYS = ["breakfast", "lunch", "snack", "dinner"] as const;
+const MEAL_TYPES: MealTypeCapitalized[] = [
+  "Breakfast",
+  "Lunch",
+  "Snack",
+  "Dinner",
+];
+
+function isSameDropTarget(
+  a: MealDropTarget | null,
+  b: MealDropTarget | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.dayIndex === b.dayIndex && a.slot === b.slot;
+}
+
+function findDropTargetAtPoint(x: number, y: number): MealDropTarget | null {
+  if (typeof document === "undefined") return null;
+  const element = document.elementFromPoint(x, y);
+  const zone = element?.closest<HTMLElement>(
+    "[data-drop-day-index][data-drop-slot]",
+  );
+  if (!zone) return null;
+
+  const dayIndex = Number(zone.dataset.dropDayIndex);
+  const slot = zone.dataset.dropSlot;
+  if (
+    !Number.isInteger(dayIndex) ||
+    !slot ||
+    !(MEAL_SLOT_KEYS as readonly string[]).includes(slot)
+  ) {
+    return null;
+  }
+  return { dayIndex, slot: slot as MealType };
 }
 
 export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
@@ -19,68 +89,301 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
   todayInCurrentWeek,
   dayCount,
   dayDates,
-  onSlotClick,
-  onEmptySlotClick,
+  onAddEntry,
+  onEditEntry,
+  onDuplicateCard,
+  onDeleteEntries,
+  onMoveCard,
+  disabled = false,
 }: WeeklyMealGridProps) {
-  const mealTypes: MealTypeCapitalized[] = [
-    "Breakfast",
-    "Lunch",
-    "Snack",
-    "Dinner",
-  ];
+  const [nativeDrag, setNativeDrag] = useState<ActiveDrag | null>(null);
+  const [touchDrag, setTouchDrag] = useState<TouchDrag | null>(null);
+  const [dropTarget, setDropTarget] = useState<MealDropTarget | null>(null);
+
+  const nativeDragRef = useRef<ActiveDrag | null>(null);
+  const touchDragRef = useRef<TouchDrag | null>(null);
+
+  const commitMove = useCallback(
+    (drag: ActiveDrag, target: MealDropTarget) => {
+      if (
+        drag.sourceDayIndex === target.dayIndex &&
+        drag.sourceSlot === target.slot
+      ) {
+        return;
+      }
+      onMoveCard(
+        drag.sourceDayIndex,
+        drag.sourceSlot,
+        drag.entries,
+        target.dayIndex,
+        target.slot,
+      );
+    },
+    [onMoveCard],
+  );
+
+  const handleCardDragStart = useCallback(
+    (dayIndex: number, slot: MealType, event: React.DragEvent) => {
+      if (disabled) {
+        event.preventDefault();
+        return;
+      }
+      const entries = weeklyMeals[dayIndex]?.[slot] ?? [];
+      if (entries.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const drag: ActiveDrag = {
+        entries,
+        sourceDayIndex: dayIndex,
+        sourceSlot: slot,
+      };
+      nativeDragRef.current = drag;
+      setNativeDrag(drag);
+      setDropTarget(null);
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(
+          "text/plain",
+          `${dayIndex}:${slot}:${entries.map((entry) => entry.id).join(",")}`,
+        );
+      }
+    },
+    [disabled, weeklyMeals],
+  );
+
+  const handleCardDragEnd = useCallback(() => {
+    nativeDragRef.current = null;
+    setNativeDrag(null);
+    setDropTarget(null);
+  }, []);
+
+  const handleSlotDragOver = useCallback(
+    (
+      dayIndex: number,
+      slot: MealType,
+      event: React.DragEvent<HTMLDivElement>,
+    ) => {
+      const drag = nativeDragRef.current;
+      if (!drag || disabled) return;
+
+      if (drag.sourceDayIndex === dayIndex && drag.sourceSlot === slot) {
+        setDropTarget((prev) => (prev === null ? prev : null));
+        return;
+      }
+
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      const next = { dayIndex, slot };
+      setDropTarget((prev) => (isSameDropTarget(prev, next) ? prev : next));
+    },
+    [disabled],
+  );
+
+  const handleSlotDrop = useCallback(
+    (
+      dayIndex: number,
+      slot: MealType,
+      event: React.DragEvent<HTMLDivElement>,
+    ) => {
+      const drag = nativeDragRef.current;
+      if (!drag) return;
+
+      event.preventDefault();
+      nativeDragRef.current = null;
+      setNativeDrag(null);
+      setDropTarget(null);
+      commitMove(drag, { dayIndex, slot });
+    },
+    [commitMove],
+  );
+
+  const handleTouchDragStart = useCallback(
+    (
+      dayIndex: number,
+      slot: MealType,
+      clientX: number,
+      clientY: number,
+    ) => {
+      if (disabled) return;
+      const entries = weeklyMeals[dayIndex]?.[slot] ?? [];
+      if (entries.length === 0) return;
+      const drag: TouchDrag = {
+        entries,
+        sourceDayIndex: dayIndex,
+        sourceSlot: slot,
+        x: clientX,
+        y: clientY,
+      };
+      touchDragRef.current = drag;
+      setTouchDrag(drag);
+      setDropTarget(null);
+    },
+    [disabled, weeklyMeals],
+  );
+
+  const handleTouchDragMove = useCallback((clientX: number, clientY: number) => {
+    const drag = touchDragRef.current;
+    if (!drag) return;
+
+    const target = findDropTargetAtPoint(clientX, clientY);
+    const validTarget =
+      target &&
+      !(
+        target.dayIndex === drag.sourceDayIndex &&
+        target.slot === drag.sourceSlot
+      )
+        ? target
+        : null;
+
+    const next = { ...drag, x: clientX, y: clientY };
+    touchDragRef.current = next;
+    setTouchDrag(next);
+    setDropTarget((prev) =>
+      isSameDropTarget(prev, validTarget) ? prev : validTarget,
+    );
+  }, []);
+
+  const handleTouchDragEnd = useCallback(
+    (clientX: number, clientY: number) => {
+      const drag = touchDragRef.current;
+      const target = findDropTargetAtPoint(clientX, clientY);
+      touchDragRef.current = null;
+      setTouchDrag(null);
+      setDropTarget(null);
+      if (!drag || !target) return;
+      commitMove(drag, target);
+    },
+    [commitMove],
+  );
+
+  const handleTouchDragCancel = useCallback(() => {
+    touchDragRef.current = null;
+    setTouchDrag(null);
+    setDropTarget(null);
+  }, []);
+
+  const draggingCell: MealDropTarget | null = nativeDrag
+    ? { dayIndex: nativeDrag.sourceDayIndex, slot: nativeDrag.sourceSlot }
+    : touchDrag
+      ? { dayIndex: touchDrag.sourceDayIndex, slot: touchDrag.sourceSlot }
+      : null;
+
+  const touchTotalCalories = touchDrag
+    ? touchDrag.entries.reduce(
+        (sum, entry) => sum + entry.macros.calories,
+        0,
+      )
+    : 0;
 
   return (
-    <div className="w-full h-full min-h-0 flex flex-col">
-      {/* Day headers — label spacer + N day columns */}
-      <div
-        className="grid gap-x-2"
-        style={{ gridTemplateColumns: `40px repeat(${dayCount}, 1fr)` }}
-      >
-        <div />
-        {dayDates.map((date, index) => {
-          const isSelected = index === currentDayIndex;
-          const isToday = todayInCurrentWeek !== null && index === todayInCurrentWeek;
-          return (
-            <div
-              key={`${date.toISOString()}-${index}`}
-              className={`py-1 text-center transition-colors rounded-lg ${
-                isSelected
-                  ? "bg-primary/10 text-primary ring-2 ring-primary/30"
-                  : "text-foreground"
-              }`}
-            >
-              <div className="text-xs font-semibold">
-                {date.toLocaleDateString("en-US", { weekday: "short" })}
-              </div>
-              <div className="text-lg font-bold flex items-center justify-center gap-1">
-                {date.getDate()}
-                {isToday && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                )}
-              </div>
-            </div>
-          );
-        })}
+    <div className="flex h-full min-h-0 w-full flex-col">
+      <div className="min-h-0 flex-1 overflow-auto overscroll-contain pb-1 [scrollbar-width:thin]">
+        <div
+          className="flex h-full min-h-[420px] flex-col"
+          style={{ minWidth: `${Math.max(360, 40 + dayCount * 110)}px` }}
+        >
+          {/* Day headers — label spacer + N day columns */}
+          <div
+            className="grid gap-x-1.5"
+            style={{
+              gridTemplateColumns: `40px repeat(${dayCount}, minmax(0, 1fr))`,
+            }}
+          >
+            <div />
+            {dayDates.map((date, index) => {
+              const isSelected = index === currentDayIndex;
+              const isToday =
+                todayInCurrentWeek !== null && index === todayInCurrentWeek;
+              return (
+                <div
+                  key={`${date.toISOString()}-${index}`}
+                  className={cn(
+                    "rounded-lg px-1 py-1.5 text-center transition-colors duration-200 motion-reduce:transition-none",
+                    isSelected
+                      ? "bg-primary/10 text-primary"
+                      : isToday
+                        ? "text-primary"
+                        : "text-foreground",
+                  )}
+                >
+                  <div className="text-[11px] font-medium opacity-75">
+                    {date.toLocaleDateString("en-US", { weekday: "short" })}
+                  </div>
+                  <div className="mt-0.5 flex items-center justify-center gap-1 text-base font-bold leading-none tabular-nums sm:text-lg">
+                    {date.getDate()}
+                    {isToday && (
+                      <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Meal type rows */}
+          <div
+            className="mt-1.5 grid min-h-0 flex-1 gap-y-2"
+            style={{ gridTemplateRows: "repeat(4, minmax(0, 1fr))" }}
+          >
+            {MEAL_TYPES.map((mealType) => (
+              <MealTypeRow
+                key={mealType}
+                mealType={mealType}
+                weeklyMeals={weeklyMeals}
+                todayInCurrentWeek={todayInCurrentWeek}
+                dayCount={dayCount}
+                dropTarget={dropTarget}
+                draggingCell={draggingCell}
+                disabled={disabled}
+                onAddEntry={onAddEntry}
+                onEditEntry={onEditEntry}
+                onDuplicateCard={onDuplicateCard}
+                onDeleteEntries={onDeleteEntries}
+                onCardDragStart={handleCardDragStart}
+                onCardDragEnd={handleCardDragEnd}
+                onSlotDragOver={handleSlotDragOver}
+                onSlotDrop={handleSlotDrop}
+                onTouchDragStart={handleTouchDragStart}
+                onTouchDragMove={handleTouchDragMove}
+                onTouchDragEnd={handleTouchDragEnd}
+                onTouchDragCancel={handleTouchDragCancel}
+              />
+            ))}
+          </div>
+        </div>
       </div>
 
-      {/* Meal type rows */}
-      <div
-        className="grid gap-y-2 mt-1 flex-1 min-h-0"
-        style={{ gridTemplateRows: "1fr 1fr 1fr 1fr" }}
-      >
-        {mealTypes.map((mealType) => (
-          <MealTypeRow
-            key={mealType}
-            mealType={mealType}
-            weeklyMeals={weeklyMeals}
-            todayIndex={currentDayIndex}
-            todayInCurrentWeek={todayInCurrentWeek}
-            dayCount={dayCount}
-            onSlotClick={onSlotClick}
-            onEmptySlotClick={onEmptySlotClick}
-          />
-        ))}
-      </div>
+      {touchDrag &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed z-[100]"
+            style={{
+              left: touchDrag.x,
+              top: touchDrag.y,
+              transform: "translate(-18px, -16px) rotate(1.5deg)",
+            }}
+          >
+            <div className="w-44 rounded-lg border border-primary/60 bg-card p-2 shadow-xl ring-1 ring-primary/20">
+              <p className="truncate text-[11px] font-semibold text-foreground">
+                {touchDrag.entries[0]?.title}
+              </p>
+              {touchDrag.entries.length > 1 && (
+                <p className="mt-0.5 text-[9px] font-medium text-muted-foreground">
+                  +{touchDrag.entries.length - 1} more in this card
+                </p>
+              )}
+              <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-primary">
+                <Flame className="h-2.5 w-2.5" />
+                {touchTotalCalories} kcal
+              </p>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 });

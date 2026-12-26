@@ -1,4 +1,5 @@
 import { Redis } from "@upstash/redis";
+import { logger } from "./logger";
 
 const OPERATION_TIMEOUT_MS = Math.max(
   100,
@@ -42,13 +43,9 @@ function createRedisClient(): Redis | null {
           : new AbortController().signal,
     });
   } catch (error) {
-    console.warn("Redis client init failed; caching disabled:", messageOf(error));
+    logger.warn("redis", "Client init failed; caching disabled", error);
     return null;
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 export const redis = createRedisClient();
@@ -65,9 +62,10 @@ function recordFailure(error: unknown): void {
   const now = Date.now();
   if (now - lastFailureLogAt > 30_000) {
     lastFailureLogAt = now;
-    console.warn(
-      `Redis unavailable; bypassing cache for ${Math.round(RETRY_COOLDOWN_MS / 1000)}s:`,
-      messageOf(error),
+    logger.warn(
+      "redis",
+      `Unavailable; bypassing cache for ${Math.round(RETRY_COOLDOWN_MS / 1000)}s`,
+      error,
     );
   }
 }

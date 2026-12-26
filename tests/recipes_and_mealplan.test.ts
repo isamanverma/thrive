@@ -260,3 +260,5 @@ describe("Meal plan persistence endpoints (basic)", () => {
    3) Type search -> server GET /api/recipes?query=term returns external results first then DB recipes
    4) Add a meal -> server persists via /api/meal-plans/update-meal and /api/meal-plans/current; restart server and reload page -> persisted meal present
  */
+
+export {};

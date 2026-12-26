@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from 'next/server';
 
 import { auth } from '@clerk/nextjs/server';
@@ -14,7 +15,7 @@ export async function POST(request: NextRequest) {
     try {
       await prisma.$connect();
     } catch (dbError) {
-      console.error('Database connection error:', dbError);
+      logger.error("legacy", 'Database connection error:', dbError);
       return NextResponse.json(
         { error: 'Database connection failed', details: dbError instanceof Error ? dbError.message : 'Unknown database error' },
         { status: 503 }
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     const body: UserRecipeRequest = await request.json();
     const { sourceId, status } = body;
 
-    console.log('Received request:', { userId, sourceId, status });
+    logger.debug("legacy", 'Received request:', { userId, sourceId, status });
 
     if (!sourceId || !status) {
       return NextResponse.json(
@@ -51,10 +52,10 @@ export async function POST(request: NextRequest) {
       select: { id: true },
     });
 
-    console.log('Found user:', user);
+    logger.debug("legacy", 'Found user:', user);
 
     if (!user) {
-      console.error('User not found in database:', { clerkId: userId });
+      logger.error("legacy", 'User not found in database:', { clerkId: userId });
       return NextResponse.json(
         { 
           error: 'User not found in database. Please complete the onboarding process first.',
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    console.log('Existing user recipe:', existingUserRecipe);
+    logger.debug("legacy", 'Existing user recipe:', existingUserRecipe);
 
     if (existingUserRecipe) {
       return NextResponse.json(
@@ -85,7 +86,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Create user recipe entry
-    console.log('Creating user recipe with data:', {
+    logger.debug("legacy", 'Creating user recipe with data:', {
       userId: user.id,
       sourceId: sourceId,
       status: status,
@@ -99,7 +100,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    console.log('Created user recipe:', userRecipe);
+    logger.debug("legacy", 'Created user recipe:', userRecipe);
 
     return NextResponse.json({
       id: userRecipe.id,
@@ -109,12 +110,12 @@ export async function POST(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Add user recipe error:', error);
+    logger.error("legacy", 'Add user recipe error:', error);
     
     // Log more detailed error information
     if (error instanceof Error) {
-      console.error('Error message:', error.message);
-      console.error('Error stack:', error.stack);
+      logger.error("legacy", 'Error message:', error.message);
+      logger.error("legacy", 'Error stack:', error.stack);
     }
     
     return NextResponse.json(
@@ -197,7 +198,7 @@ export async function GET(request: NextRequest) {
     });
 
   } catch (error) {
-    console.error('Get user recipes error:', error);
+    logger.error("legacy", 'Get user recipes error:', error);
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }
@@ -252,7 +253,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
 
   } catch (error) {
-    console.error('Delete user recipe error:', error);
+    logger.error("legacy", 'Delete user recipe error:', error);
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

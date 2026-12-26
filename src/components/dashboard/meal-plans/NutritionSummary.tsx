@@ -9,7 +9,10 @@ import {
   PolarRadiusAxis,
   Radar,
 } from "recharts";
+import { AlertTriangle, CheckCircle2, Lightbulb } from "lucide-react";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
+import { BlurFade } from "@/components/magicui/blur-fade";
+import { NumberTicker } from "@/components/magicui/number-ticker";
 import { WeeklyMacroChart } from "./WeeklyMacroChart";
 import { cn } from "@/lib/utils";
 
@@ -38,26 +41,121 @@ const statusConfig: Record<
   MacroStatus,
   { indicator: string; label: string; color: string }
 > = {
-  full: { indicator: "⚠", label: "full", color: "text-amber-500" },
-  good: { indicator: "✓", label: "good", color: "text-emerald-500" },
-  low: { indicator: "↓", label: "low", color: "text-sky-500" },
-  high: { indicator: "↑", label: "high", color: "text-amber-500" },
-  critical: { indicator: "↓↓", label: "very low", color: "text-red-500" },
+  full: {
+    indicator: "⚠",
+    label: "full",
+    color: "text-amber-500 dark:text-amber-400",
+  },
+  good: {
+    indicator: "✓",
+    label: "good",
+    color: "text-emerald-500 dark:text-emerald-400",
+  },
+  low: {
+    indicator: "↓",
+    label: "low",
+    color: "text-sky-500 dark:text-sky-400",
+  },
+  high: {
+    indicator: "↑",
+    label: "high",
+    color: "text-amber-500 dark:text-amber-400",
+  },
+  critical: {
+    indicator: "↓↓",
+    label: "very low",
+    color: "text-red-500 dark:text-red-400",
+  },
 };
 
-const barTrackColors: Record<string, string> = {
-  "bg-sky-500": "bg-sky-500/10",
-  "bg-orange-500": "bg-orange-500/10",
-  "bg-rose-500": "bg-rose-500/10",
-  "bg-amber-500": "bg-amber-500/10",
-};
+const headlineStyles = {
+  good: {
+    accent: "text-emerald-600 dark:text-emerald-400",
+    ring: "text-emerald-600 dark:text-emerald-400",
+  },
+  warning: {
+    accent: "text-amber-600 dark:text-amber-400",
+    ring: "text-amber-500 dark:text-amber-400",
+  },
+  over: {
+    accent: "text-red-600 dark:text-red-400",
+    ring: "text-red-500 dark:text-red-400",
+  },
+} as const;
+
+const insightStyles = {
+  warn: {
+    border: "border-amber-500/50",
+    title: "text-amber-700 dark:text-amber-300",
+    icon: "text-amber-600 dark:text-amber-400",
+    Icon: AlertTriangle,
+  },
+  good: {
+    border: "border-emerald-500/50",
+    title: "text-emerald-700 dark:text-emerald-300",
+    icon: "text-emerald-600 dark:text-emerald-400",
+    Icon: CheckCircle2,
+  },
+  info: {
+    border: "border-sky-500/50",
+    title: "text-sky-700 dark:text-sky-300",
+    icon: "text-sky-600 dark:text-sky-400",
+    Icon: Lightbulb,
+  },
+} as const;
 
 const radarChartConfig = {
   value: {
     label: "Intake",
-    color: "hsl(var(--primary))",
+    color: "var(--primary)",
   },
 } satisfies ChartConfig;
+
+function CalorieRing({
+  value,
+  colorClass,
+}: {
+  value: number;
+  colorClass: string;
+}) {
+  const radius = 28;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.min(100, Math.max(0, value));
+  const offset = circumference - (clamped / 100) * circumference;
+
+  return (
+    <div className="relative size-[68px] shrink-0">
+      <svg viewBox="0 0 68 68" className="size-full -rotate-90" aria-hidden="true">
+        <circle
+          cx="34"
+          cy="34"
+          r={radius}
+          fill="none"
+          strokeWidth="6"
+          className="stroke-muted"
+        />
+        <circle
+          cx="34"
+          cy="34"
+          r={radius}
+          fill="none"
+          strokeWidth="6"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          className={cn(
+            "stroke-current transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none",
+            colorClass,
+          )}
+        />
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums text-foreground">
+        {Math.round(clamped)}
+        <span className="text-[8px] font-medium text-muted-foreground">%</span>
+      </span>
+    </div>
+  );
+}
 
 function MacroBar({
   label,
@@ -81,27 +179,41 @@ function MacroBar({
   }, [pct]);
 
   return (
-    <div className="flex items-center gap-2 py-1 px-1.5 -mx-1.5 rounded-md transition-colors duration-150">
-      <span className="w-[52px] text-[11px] text-muted-foreground font-medium">
+    <div
+      className="flex items-center gap-2.5 py-1"
+      title={`${label}: ${value}g of ${target}g (${pct}%)`}
+    >
+      <span className="w-[52px] shrink-0 text-[11px] font-medium text-muted-foreground">
         {label}
       </span>
       <div
-        className={cn(
-          "flex-1 h-[8px] rounded-full overflow-hidden",
-          barTrackColors[color] ?? "bg-muted/60",
-        )}
+        className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label={`${label} intake`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.max(0, Math.min(100, pct))}
       >
         <div
           className={cn(
-            "h-full rounded-full transition-all duration-700 ease-out",
+            "h-full rounded-full transition-all duration-700 ease-out motion-reduce:transition-none",
             color,
           )}
           style={{ width: `${width}%` }}
         />
       </div>
-      <span className="w-[72px] text-right text-[11px] tabular-nums flex items-center justify-end gap-1">
-        <span className="text-foreground">{value}g</span>
-        <span className={cn("text-[10px]", config.color)}>
+      <span className="flex w-[74px] shrink-0 items-center justify-end gap-1 text-right text-[11px] tabular-nums">
+        <NumberTicker
+          value={value}
+          decimalPlaces={Number.isInteger(value) ? 0 : 1}
+          className="text-[11px] font-semibold tracking-normal text-foreground"
+        />
+        <span className="text-muted-foreground">g</span>
+        <span
+          className={cn("w-3 text-[10px] font-semibold", config.color)}
+          aria-label={config.label}
+          title={config.label}
+        >
           {config.indicator}
         </span>
       </span>
@@ -220,6 +332,8 @@ export function NutritionSummary({
 
   const headline = getStatusHeadline(stats);
   const insight = getInsight(stats);
+  const headlineStyle = headlineStyles[headline.variant];
+  const InsightIcon = insight ? insightStyles[insight.type].Icon : null;
 
   const radarData = [
     {
@@ -246,49 +360,53 @@ export function NutritionSummary({
     },
   ];
 
-  const radarFill =
-    headline.variant === "over"
-      ? "hsl(0 72% 51%)"
-      : headline.variant === "warning"
-        ? "hsl(38 92% 50%)"
-        : "currentColor";
-
-  const radarStroke =
-    headline.variant === "over"
-      ? "hsl(0 72% 51%)"
-      : headline.variant === "warning"
-        ? "hsl(38 92% 50%)"
-        : "currentColor";
-
   return (
-    <div className="sticky top-4 rounded-2xl bg-muted/30 p-5">
+    <aside className="sticky top-4 rounded-xl border border-border/60 bg-card p-4 sm:p-5">
       {/* Headline — the anchor */}
-      <div className="mb-4">
-        <h3
-          className={cn(
-            "text-sm font-semibold tracking-tight",
-            headline.variant === "good" &&
-              "text-emerald-600 dark:text-emerald-400",
-            headline.variant === "warning" &&
-              "text-amber-600 dark:text-amber-400",
-            headline.variant === "over" && "text-red-600 dark:text-red-400",
-          )}
-        >
-          {headline.text}
-        </h3>
-        <p className="text-[11px] text-muted-foreground mt-0.5 tabular-nums">
-          {isOver ? "+" : ""}
-          {Math.abs(remaining)} kcal {isOver ? "over" : "remaining"} ·{" "}
-          {caloriePct}% of daily goal
-        </p>
+      <div className="mb-4 flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p
+            className={cn(
+              "text-sm font-semibold tracking-tight",
+              headlineStyle.accent,
+            )}
+          >
+            {headline.text}
+          </p>
+          <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+            <span
+              className={cn(
+                "inline-flex items-baseline gap-0.5 font-semibold",
+                isOver ? "text-red-600 dark:text-red-400" : "text-foreground",
+              )}
+            >
+              {isOver ? "+" : ""}
+              <NumberTicker
+                value={Math.abs(remaining)}
+                className={cn(
+                  "text-[11px] font-semibold tracking-normal tabular-nums",
+                  isOver
+                    ? "text-red-600 dark:text-red-400"
+                    : "text-foreground",
+                )}
+              />
+              <span>kcal</span>
+            </span>{" "}
+            {isOver ? "over" : "remaining"} ·{" "}
+            <span className="font-medium text-foreground/70">
+              {caloriePct}% of daily goal
+            </span>
+          </p>
+        </div>
+        <CalorieRing value={caloriePct} colorClass={headlineStyle.ring} />
       </div>
 
-      {/* Radar — using ChartContainer for proper color injection */}
-      <div className="w-full max-w-[300px] mx-auto mb-4">
+      {/* Radar — flat primary fill */}
+      <div className="mx-auto mb-4 w-full max-w-[280px]">
         <ChartContainer
           config={radarChartConfig}
           className="aspect-square text-primary"
-          initialDimension={{ width: 300, height: 300 }}
+          initialDimension={{ width: 280, height: 280 }}
         >
           <RadarChart data={radarData} cx="50%" cy="50%" outerRadius="72%">
             <PolarGrid
@@ -306,16 +424,20 @@ export function NutritionSummary({
               }}
               className="text-muted-foreground"
             />
-            <PolarRadiusAxis tick={false} axisLine={false} domain={[0, 100]} />
+            <PolarRadiusAxis
+              tick={false}
+              axisLine={false}
+              domain={[0, 100]}
+            />
             <Radar
               dataKey="value"
-              stroke={radarStroke}
-              fill={radarFill}
+              stroke="currentColor"
+              fill="currentColor"
               fillOpacity={0.15}
               strokeWidth={2}
               dot={{
                 r: 3,
-                fill: radarStroke,
+                fill: "currentColor",
                 strokeWidth: 0,
               }}
               animationDuration={800}
@@ -326,67 +448,78 @@ export function NutritionSummary({
       </div>
 
       {/* Macro bars — with status indicators */}
-      <div className="space-y-1.5 mb-4">
-        <MacroBar
-          label="Protein"
-          value={stats.protein}
-          target={targets.protein}
-          color="bg-sky-500"
-        />
-        <MacroBar
-          label="Carbs"
-          value={stats.carbs}
-          target={targets.carbs}
-          color="bg-orange-500"
-        />
-        <MacroBar
-          label="Fat"
-          value={stats.fat}
-          target={targets.fat}
-          color="bg-rose-500"
-        />
-        <MacroBar
-          label="Calories"
-          value={stats.totalCalories}
-          target={targets.calories}
-          color="bg-amber-500"
-        />
+      <div className="mb-4 border-t border-border/40 pt-4">
+        <div className="mb-1">
+          <span className="text-xs font-medium text-muted-foreground">
+            Macros
+          </span>
+        </div>
+        <div className="space-y-1">
+          <MacroBar
+            label="Protein"
+            value={stats.protein}
+            target={targets.protein}
+            color="bg-sky-500"
+          />
+          <MacroBar
+            label="Carbs"
+            value={stats.carbs}
+            target={targets.carbs}
+            color="bg-orange-500"
+          />
+          <MacroBar
+            label="Fat"
+            value={stats.fat}
+            target={targets.fat}
+            color="bg-rose-500"
+          />
+          <MacroBar
+            label="Calories"
+            value={stats.totalCalories}
+            target={targets.calories}
+            color="bg-amber-500"
+          />
+        </div>
       </div>
 
       {/* Insight block — the brain */}
-      {insight && (
-        <div
-          className={cn(
-            "rounded-lg px-3 py-2.5",
-            insight.type === "warn" && "bg-amber-500/8 dark:bg-amber-500/10",
-            insight.type === "good" &&
-              "bg-emerald-500/8 dark:bg-emerald-500/10",
-            insight.type === "info" && "bg-sky-500/8 dark:bg-sky-500/10",
-          )}
+      {insight && InsightIcon && (
+        <BlurFade
+          key={`${insight.type}-${insight.title}`}
+          duration={0.35}
+          offset={4}
+          className="mb-4"
         >
-          <p
+          <div
             className={cn(
-              "text-[12px] font-semibold",
-              insight.type === "warn" && "text-amber-700 dark:text-amber-300",
-              insight.type === "good" &&
-                "text-emerald-700 dark:text-emerald-300",
-              insight.type === "info" && "text-sky-700 dark:text-sky-300",
+              "border-l-2 py-0.5 pl-3",
+              insightStyles[insight.type].border,
             )}
           >
-            {insight.type === "warn"
-              ? "⚠"
-              : insight.type === "good"
-                ? "✓"
-                : "ℹ"}{" "}
-            {insight.title}
-          </p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
-            {insight.body}
-          </p>
-          <p className="text-[11px] font-medium text-foreground/70 mt-1">
-            → {insight.action}
-          </p>
-        </div>
+            <div className="flex items-center gap-1.5">
+              <InsightIcon
+                className={cn(
+                  "h-3.5 w-3.5 shrink-0",
+                  insightStyles[insight.type].icon,
+                )}
+              />
+              <p
+                className={cn(
+                  "text-[12px] font-semibold",
+                  insightStyles[insight.type].title,
+                )}
+              >
+                {insight.title}
+              </p>
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {insight.body}
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-foreground/80">
+              → {insight.action}
+            </p>
+          </div>
+        </BlurFade>
       )}
 
       {/* Weekly macro comparison */}
@@ -394,6 +527,6 @@ export function NutritionSummary({
         weeklyMeals={weeklyMeals}
         currentDayIndex={currentDayIndex}
       />
-    </div>
+    </aside>
   );
 }

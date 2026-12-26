@@ -12,6 +12,11 @@ export interface WeeklyMeals {
   [dayIndex: number]: Partial<Record<MealType, MealEntryView[]>>;
 }
 
+export interface MealDropTarget {
+  dayIndex: number;
+  slot: MealType;
+}
+
 export interface WeeklyStats {
   avgCalories: number;
   avgProtein: number;

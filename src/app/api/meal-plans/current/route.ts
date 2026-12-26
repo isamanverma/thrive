@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -222,7 +223,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(responseData);
     }
   } catch (error) {
-    console.error("Error loading meal plan:", error);
+    logger.error("api/meal-plans", "Load failed", error);
     return NextResponse.json(
       { error: "Failed to load meal plan" },
       { status: 500 },
@@ -426,7 +427,7 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error("Error saving meal plan:", error);
+    logger.error("api/meal-plans", "Save failed", error);
     return NextResponse.json(
       { error: "Failed to save meal plan" },
       { status: 500 },

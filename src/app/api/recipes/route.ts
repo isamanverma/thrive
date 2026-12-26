@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 
@@ -79,7 +80,7 @@ async function externalSearchSpoonacular(
   const resp = await fetch(url);
   if (!resp.ok) {
     // Bubble up minimal info to logs but don't throw — allow DB results to be returned.
-    console.error("Spoonacular fetch failed:", resp.status, resp.statusText);
+    logger.error("legacy", `Spoonacular fetch failed: ${resp.status} ${resp.statusText}`);
     return [];
   }
 
@@ -414,7 +415,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ results: merged, page, pageSize });
   } catch (error) {
-    console.error("Error in /api/recipes:", error);
+    logger.error("legacy", "Error in /api/recipes:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 },

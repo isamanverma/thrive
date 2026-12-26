@@ -1,20 +1,38 @@
 "use client";
 
-import { Sun } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 
+import { AnimatedThemeToggler } from "@/components/magicui/animated-theme-toggler";
+
+const emptySubscribe = () => () => {};
+
 export function ModeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme } = useTheme();
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  if (!mounted) {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-flex size-9 items-center justify-center rounded-lg bg-transparent"
+      />
+    );
+  }
 
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-    >
-      <Sun className="h-[1.2rem] w-[1.2rem] transition-all dark:rotate-90" />
-      <span className="sr-only">Toggle theme</span>
-    </Button>
+    <AnimatedThemeToggler
+      theme={resolvedTheme === "dark" ? "dark" : "light"}
+      onThemeChange={(theme) => setTheme(theme)}
+      variant="circle"
+      duration={500}
+      aria-label="Toggle theme"
+      title="Toggle theme"
+      className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none [&_svg]:size-4"
+    />
   );
 }

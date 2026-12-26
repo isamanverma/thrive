@@ -1,6 +1,24 @@
+import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
+import { THEME_OPTIONS } from "@/lib/profileOptions";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function getOrCreateUser(clerkId: string) {
+  const existing = await prisma.user.findUnique({ where: { clerkId } });
+  if (existing) return existing;
+
+  return prisma.user.create({
+    data: {
+      clerkId,
+      email: `${clerkId}@placeholder.local`,
+    },
+  });
+}
 
 export async function GET() {
   const { userId: clerkId } = await auth();
@@ -8,30 +26,27 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  let user = await prisma.user.findUnique({
-    where: { clerkId },
-  });
+  try {
+    const user = await getOrCreateUser(clerkId);
 
-  if (!user) {
-    user = await prisma.user.create({
-      data: {
-        clerkId,
-        email: `${clerkId}@placeholder.local`,
-      },
+    let preferences = await prisma.userPreference.findUnique({
+      where: { userId: user.id },
     });
+
+    if (!preferences) {
+      preferences = await prisma.userPreference.create({
+        data: { userId: user.id },
+      });
+    }
+
+    return NextResponse.json(preferences);
+  } catch (error) {
+    logger.error("api/preferences", "GET failed", error);
+    return NextResponse.json(
+      { error: "Failed to load preferences" },
+      { status: 500 },
+    );
   }
-
-  let preferences = await prisma.userPreference.findUnique({
-    where: { userId: user.id },
-  });
-
-  if (!preferences) {
-    preferences = await prisma.userPreference.create({
-      data: { userId: user.id },
-    });
-  }
-
-  return NextResponse.json(preferences);
 }
 
 export async function PATCH(request: Request) {
@@ -40,36 +55,86 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await request.json();
-  const { weekStartDay, dayCount, theme } = body;
-
-  let user = await prisma.user.findUnique({
-    where: { clerkId },
-  });
-
-  if (!user) {
-    user = await prisma.user.create({
-      data: {
-        clerkId,
-        email: `${clerkId}@placeholder.local`,
-      },
-    });
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+  if (!isRecord(body)) {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const preferences = await prisma.userPreference.upsert({
-    where: { userId: user.id },
-    update: {
-      ...(weekStartDay !== undefined && { weekStartDay }),
-      ...(dayCount !== undefined && { dayCount }),
-      ...(theme !== undefined && { theme }),
-    },
-    create: {
-      userId: user.id,
-      weekStartDay: weekStartDay ?? 1,
-      dayCount: dayCount ?? 7,
-      theme: theme ?? "system",
-    },
-  });
+  const { weekStartDay, dayCount, theme } = body;
+  const updates: {
+    weekStartDay?: number;
+    dayCount?: number;
+    theme?: string;
+  } = {};
 
-  return NextResponse.json(preferences);
+  if (weekStartDay !== undefined) {
+    if (
+      typeof weekStartDay !== "number" ||
+      !Number.isInteger(weekStartDay) ||
+      weekStartDay < 0 ||
+      weekStartDay > 6
+    ) {
+      return NextResponse.json(
+        { error: "Week start day must be an integer from 0 (Sunday) to 6 (Saturday)." },
+        { status: 400 },
+      );
+    }
+    updates.weekStartDay = weekStartDay;
+  }
+
+  if (dayCount !== undefined) {
+    if (
+      typeof dayCount !== "number" ||
+      !Number.isInteger(dayCount) ||
+      dayCount < 1 ||
+      dayCount > 7
+    ) {
+      return NextResponse.json(
+        { error: "Planner length must be between 1 and 7 days." },
+        { status: 400 },
+      );
+    }
+    updates.dayCount = dayCount;
+  }
+
+  if (theme !== undefined) {
+    if (
+      typeof theme !== "string" ||
+      !(THEME_OPTIONS as readonly string[]).includes(theme)
+    ) {
+      return NextResponse.json(
+        { error: "Theme must be one of: light, dark, system." },
+        { status: 400 },
+      );
+    }
+    updates.theme = theme;
+  }
+
+  try {
+    const user = await getOrCreateUser(clerkId);
+
+    const preferences = await prisma.userPreference.upsert({
+      where: { userId: user.id },
+      update: updates,
+      create: {
+        userId: user.id,
+        weekStartDay: updates.weekStartDay ?? 1,
+        dayCount: updates.dayCount ?? 7,
+        theme: updates.theme ?? "system",
+      },
+    });
+
+    return NextResponse.json(preferences);
+  } catch (error) {
+    logger.error("api/preferences", "PATCH failed", error);
+    return NextResponse.json(
+      { error: "Failed to save preferences" },
+      { status: 500 },
+    );
+  }
 }

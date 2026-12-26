@@ -35,6 +35,12 @@ jest.mock("@clerk/nextjs/server", () => ({
   auth: () => mockAuth(),
 }));
 
+const mockResolveMealVisualUrl = jest.fn();
+jest.mock("../src/lib/mealVisual", () => ({
+  resolveMealVisualUrl: (...args: unknown[]) =>
+    mockResolveMealVisualUrl(...args),
+}));
+
 const {
   GET: listMeals,
   POST: createMeal,
@@ -44,6 +50,12 @@ const {
   PATCH: patchMeal,
   DELETE: deleteMeal,
 } = require("../src/app/api/meals/[id]/route");
+const {
+  POST: duplicateMealRoute,
+} = require("../src/app/api/meals/[id]/duplicate/route");
+const {
+  POST: resolveMealVisualRoute,
+} = require("../src/app/api/meals/[id]/visual/route");
 
 const profile = {
   id: "user-1",
@@ -424,5 +436,177 @@ describe("/api/meals/[id]", () => {
     expect(deleted.status).toBe(200);
     expect(await deleted.json()).toEqual({ success: true });
     expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+  });
+});
+
+describe("POST /api/meals/[id]/duplicate", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(profile);
+    mockPrisma.mealEntry.findFirst.mockResolvedValue(entryRow());
+    mockPrisma.mealEntry.create.mockImplementation(async ({ data }: any) =>
+      entryRow({ ...data, id: "entry-copy" }),
+    );
+    mockInvalidateUserCache.mockResolvedValue(undefined);
+  });
+
+  it("returns 401 when unauthenticated and 404 when the entry is missing", async () => {
+    mockAuth.mockResolvedValueOnce({ userId: null });
+    const unauthorized = await duplicateMealRoute(
+      new Request("http://localhost/api/meals/entry-1/duplicate", {
+        method: "POST",
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(unauthorized.status).toBe(401);
+
+    mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(null);
+    const missing = await duplicateMealRoute(
+      new Request("http://localhost/api/meals/missing/duplicate", {
+        method: "POST",
+      }) as any,
+      { params: Promise.resolve({ id: "missing" }) },
+    );
+    expect(missing.status).toBe(404);
+  });
+
+  it("copies the full entry into the same day/slot and invalidates cache", async () => {
+    const res = await duplicateMealRoute(
+      new Request("http://localhost/api/meals/entry-1/duplicate", {
+        method: "POST",
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json).toMatchObject({
+      id: "entry-copy",
+      date: "2026-12-24",
+      slot: "breakfast",
+      title: "Oats with banana",
+      completed: true,
+      sourceEntryId: "entry-1",
+      visualUrl: null,
+    });
+    expect(json.macros).toEqual({
+      calories: 410,
+      protein: 18,
+      carbs: 62,
+      fat: 10,
+    });
+    expect(json.ingredients).toEqual([
+      { name: "oats", amount: 40, unit: "g", calories: 150 },
+    ]);
+    expect(json.assumptions).toEqual([
+      { label: "ghee", value: "1 tsp", confidence: "low" },
+    ]);
+
+    const data = mockPrisma.mealEntry.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({
+      userId: "user-1",
+      date: "2026-12-24",
+      slot: "breakfast",
+      title: "Oats with banana",
+      completed: true,
+      sourceEntryId: "entry-1",
+    });
+    expect(data.timestamp).toBeInstanceOf(Date);
+    expect(data.timestamp.getTime()).toBeGreaterThanOrEqual(
+      new Date("2026-12-24T08:15:00.000Z").getTime(),
+    );
+    expect(data.transcript).toBeUndefined();
+    expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+  });
+});
+
+describe("POST /api/meals/[id]/visual", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(profile);
+    mockPrisma.mealEntry.findFirst.mockResolvedValue(entryRow());
+    mockPrisma.mealEntry.update.mockImplementation(async ({ data }: any) =>
+      entryRow(data),
+    );
+    mockInvalidateUserCache.mockResolvedValue(undefined);
+    mockResolveMealVisualUrl.mockResolvedValue(null);
+  });
+
+  it("returns 401 when unauthenticated and 404 when the entry is missing", async () => {
+    mockAuth.mockResolvedValueOnce({ userId: null });
+    const unauthorized = await resolveMealVisualRoute(
+      new Request("http://localhost/api/meals/entry-1/visual", {
+        method: "POST",
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(unauthorized.status).toBe(401);
+
+    mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(null);
+    const missing = await resolveMealVisualRoute(
+      new Request("http://localhost/api/meals/missing/visual", {
+        method: "POST",
+      }) as any,
+      { params: Promise.resolve({ id: "missing" }) },
+    );
+    expect(missing.status).toBe(404);
+  });
+
+  it("returns an existing visual without performing a lookup", async () => {
+    mockPrisma.mealEntry.findFirst.mockResolvedValue(
+      entryRow({ visualUrl: "https://upload.wikimedia.org/existing.jpg" }),
+    );
+    const res = await resolveMealVisualRoute(
+      new Request("http://localhost/api/meals/entry-1/visual", {
+        method: "POST",
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      visualUrl: "https://upload.wikimedia.org/existing.jpg",
+    });
+    expect(mockResolveMealVisualUrl).not.toHaveBeenCalled();
+    expect(mockPrisma.mealEntry.update).not.toHaveBeenCalled();
+  });
+
+  it("resolves a food image, persists it, and invalidates cache", async () => {
+    const imageUrl =
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dosa.jpg/640px-dosa.jpg";
+    mockResolveMealVisualUrl.mockResolvedValueOnce(imageUrl);
+
+    const res = await resolveMealVisualRoute(
+      new Request("http://localhost/api/meals/entry-1/visual", {
+        method: "POST",
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ visualUrl: imageUrl });
+    expect(mockResolveMealVisualUrl).toHaveBeenCalledWith("Oats with banana");
+    expect(mockPrisma.mealEntry.update).toHaveBeenCalledWith({
+      where: { id: "entry-1" },
+      data: { visualUrl: imageUrl },
+    });
+    expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+  });
+
+  it("returns null and does not persist when no image is found", async () => {
+    mockResolveMealVisualUrl.mockResolvedValueOnce(null);
+    const res = await resolveMealVisualRoute(
+      new Request("http://localhost/api/meals/entry-1/visual", {
+        method: "POST",
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ visualUrl: null });
+    expect(mockPrisma.mealEntry.update).not.toHaveBeenCalled();
+    expect(mockInvalidateUserCache).not.toHaveBeenCalled();
   });
 });

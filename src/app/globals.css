@@ -98,6 +98,24 @@ body {
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+  @keyframes marquee {
+  from {
+    transform: translateX(0);
+    }
+  to {
+    transform: translateX(calc(-100% - var(--gap)));
+    }
+  }
+  @keyframes marquee-vertical {
+  from {
+    transform: translateY(0);
+    }
+  to {
+    transform: translateY(calc(-100% - var(--gap)));
+    }
+  }
 }
 
 :root {
@@ -143,41 +161,6 @@ body {
   --text-secondary: var(--muted-foreground, #4a4a4a);
   --accent-color: #fed7aa;
   --font-plus-jakarta-sans: "Plus Jakarta Sans", sans-serif;
-}
-
-.button_primary {
-  background-color: var(--primary-color);
-  color: white;
-  padding: 0.5rem 1rem;
-  border-radius: 0.375rem;
-  transition: background-color 0.15s ease-in-out;
-}
-.button_primary:hover {
-  background-color: #ea580c;
-}
-.button_primary:focus {
-  outline: none;
-  box-shadow:
-    0 0 0 2px var(--primary-color),
-    0 0 0 4px rgba(249, 115, 22, 0.45);
-}
-.button_secondary {
-  background-color: var(--secondary-color);
-  color: var(--primary-color);
-  border: 1px solid var(--primary-color);
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.375rem;
-  transition: all 0.15s ease-in-out;
-}
-.button_secondary:hover {
-  background-color: var(--primary-color);
-  color: white;
-}
-.button_secondary:focus {
-  outline: none;
-  box-shadow:
-    0 0 0 2px var(--primary-color),
-    0 0 0 4px rgba(249, 115, 22, 0.45);
 }
 
 .dark {
@@ -230,11 +213,6 @@ body {
   --text-secondary: var(--muted-foreground);
 }
 
-/* Landing page background gradients — boost visibility in dark mode */
-.dark .dark\:bg-gradient-boost {
-  opacity: 0.35;
-}
-
 /* Ensure focus rings remain visible on dark surfaces */
 .dark *:focus-visible {
   outline: 2px solid oklch(0.7 0.12 55 / 0.6);
@@ -254,353 +232,15 @@ body {
   }
 }
 
-/* Recipe Explorer Animations */
-.card-hover-animation {
-  transition: all 0.3s ease-in-out;
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-magicui-theme-vt="active"]::view-transition-group(root) {
+  animation-duration: var(--magicui-theme-toggle-vt-duration);
+}
+html[data-magicui-theme-vt="active"]::view-transition-new(root) {
+  clip-path: var(--magicui-theme-vt-clip-from);
 }
 
-.card-hover-animation:hover {
-  transform: translateY(-4px);
-  box-shadow:
-    0 10px 25px -5px rgba(0, 0, 0, 0.1),
-    0 10px 10px -5px rgba(0, 0, 0, 0.04);
-}
-
-.dark .card-hover-animation:hover {
-  box-shadow:
-    0 10px 25px -5px rgba(0, 0, 0, 0.4),
-    0 10px 10px -5px rgba(0, 0, 0, 0.3);
-}
-
-.stagger-animation {
-  animation-delay: calc(var(--animation-delay, 0) * 100ms);
-}
-
-/* Line clamp utilities */
-.line-clamp-1 {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-}
-
-.line-clamp-2 {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.line-clamp-1 {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-}
-
-.line-clamp-3 {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-}
-
-/* Meal Plans — minimal Kanban card styles */
-.meal-card {
-  @apply bg-card rounded-xl border border-border overflow-hidden transition-all duration-200;
-  min-height: 160px;
-  display: flex;
-  flex-direction: column;
-  box-shadow:
-    0 1px 3px oklch(from var(--foreground) l c h / 0.06),
-    0 1px 2px oklch(from var(--foreground) l c h / 0.04);
-}
-.dark .meal-card {
-  @apply bg-card text-card-foreground border-border;
-}
-
-/* Card outline override: force card borders to the border token */
-[data-slot="card"],
-.meal-card,
-.meal-modal {
-  border-color: var(--border);
-}
-/* Reusable surface helper using theme tokens for visual depth */
-.surface-depth {
-  background-color: var(--card);
-  box-shadow:
-    0 4px 12px oklch(from var(--foreground) l c h / 0.08),
-    0 2px 4px oklch(from var(--foreground) l c h / 0.04);
-  border-color: var(--border);
-}
-
-/* Force dashboard/card foreground to card-foreground token (dark mode only) */
-.dark .bg-card,
-.dark [data-slot="card"],
-.dark .meal-card,
-.dark .meal-modal {
-  color: var(--card-foreground);
-}
-
-/* modal tweaks for minimal look */
-.meal-modal {
-  @apply bg-card rounded-lg shadow-lg p-4;
-  box-shadow: 0 4px 12px oklch(from var(--foreground) l c h / 0.08);
-  border-color: var(--border);
-}
-
-/* Ensure popovers/sheet/drawer components use theme tokens */
-.popover.surface-depth,
-.sheet.surface-depth,
-.drawer.surface-depth,
-.bg-popover.surface-depth {
-  background-color: var(--popover);
-  box-shadow: 0 4px 12px oklch(from var(--foreground) l c h / 0.08);
-  border-color: var(--border);
-}
-
-/* Image container enforces a consistent aspect ratio (4:3) and lets the img fill */
-.meal-card__image {
-  position: relative;
-  width: 100%;
-  /* padding-top used where components set inline style for aspect ratio; keep this as safety fallback */
-  padding-top: 75%;
-  overflow: hidden;
-}
-.meal-card__image > .relative {
-  /* inner wrapper used by components */
-  position: absolute;
-  inset: 0;
-}
-
-/* Name and calories */
-.meal-card__name {
-  @apply font-semibold text-sm text-foreground;
-}
-.meal-card__calories {
-  @apply text-2xl sm:text-3xl font-extrabold text-foreground;
-  line-height: 1;
-}
-
-/* Macro tags (small minimalist pills) */
-.macro-tags {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-  margin-top: 0.5rem;
-}
-.macro-tag {
-  @apply inline-flex items-center text-sm text-foreground bg-muted px-2 py-0.5 rounded-full border border-border;
-  white-space: nowrap;
-}
-.dark .macro-tag {
-  @apply text-muted-foreground bg-muted border-border;
-}
-
-/* Dark-mode compatibility mappings */
-.dark .bg-card {
-  background-color: var(--card);
-  color: var(--card-foreground);
-}
-.dark .bg-muted {
-  background-color: var(--muted);
-  color: var(--muted-foreground);
-}
-.dark .bg-input {
-  background-color: var(--input);
-  color: var(--muted-foreground);
-}
-
-.dark .text-foreground {
-  color: var(--foreground);
-}
-
-.dark .text-muted-foreground {
-  color: var(--muted-foreground);
-}
-
-.dark .border-border {
-  border-color: var(--border);
-}
-
-/* Hover utility overrides */
-.dark .hover\:bg-muted:hover {
-  background-color: var(--muted);
-}
-
-/* Fraction opacity overlays in dark mode */
-.dark [class*="bg-card/"] {
-  background-color: oklch(from var(--card) l c h / 0.06);
-  color: inherit;
-}
-
-/* Ensure meal cards use card token in dark mode */
-.dark .meal-card {
-  background-color: var(--card);
-  color: var(--card-foreground);
-}
-
-/* Desaturate horizontal Kanban row colors in dark mode:
-   Use semantic row/indicator classes (added in components) so we can tune
-   the visible color while keeping the original light-mode utility classes.
-   Adjust the mix percentages to taste (increase second color for stronger tint).
-*/
-.dark .meal-row--breakfast {
-  background-color: color-mix(in srgb, var(--card) 88%, #fb923c 6%) !important;
-}
-.dark .meal-row--lunch {
-  background-color: color-mix(in srgb, var(--card) 88%, #60a5fa 6%) !important;
-}
-.dark .meal-row--snack {
-  background-color: color-mix(in srgb, var(--card) 88%, #fdba74 6%) !important;
-}
-.dark .meal-row--dinner {
-  background-color: color-mix(in srgb, var(--card) 88%, #f87171 6%) !important;
-}
-
-/* Indicator panels (left column) — slightly lighter than row so labels remain readable */
-.dark .meal-indicator--breakfast {
-  background-color: color-mix(in srgb, var(--card) 82%, #fb923c 8%) !important;
-}
-.dark .meal-indicator--lunch {
-  background-color: color-mix(in srgb, var(--card) 82%, #60a5fa 8%) !important;
-}
-.dark .meal-indicator--snack {
-  background-color: color-mix(in srgb, var(--card) 82%, #fdba74 8%) !important;
-}
-.dark .meal-indicator--dinner {
-  background-color: color-mix(in srgb, var(--card) 82%, #f87171 8%) !important;
-}
-
-/* Small indicator dot — use a muted foreground mix so dots remain visible but desaturated */
-.dark .meal-indicator-dot--breakfast {
-  background-color: color-mix(
-    in srgb,
-    var(--card-foreground) 78%,
-    #fb923c 12%
-  ) !important;
-}
-.dark .meal-indicator-dot--lunch {
-  background-color: color-mix(
-    in srgb,
-    var(--card-foreground) 78%,
-    #60a5fa 12%
-  ) !important;
-}
-.dark .meal-indicator-dot--snack {
-  background-color: color-mix(
-    in srgb,
-    var(--card-foreground) 78%,
-    #fdba74 12%
-  ) !important;
-}
-.dark .meal-indicator-dot--dinner {
-  background-color: color-mix(
-    in srgb,
-    var(--card-foreground) 78%,
-    #f87171 12%
-  ) !important;
-}
-
-/* Keep dropzone gradient readable but slightly toned down in dark mode */
-.dark .meal-row--breakfast [class*="from-"],
-.dark .meal-row--breakfast [class*="to-"] {
-  /* no-op here, but available for per-row dropzone overrides if needed */
-}
-
-/* Desaturated meal type accents in dark mode */
-.dark .text-orange-600 {
-  color: oklch(0.7 0.12 55) !important;
-}
-.dark .text-blue-600 {
-  color: oklch(0.7 0.1 250) !important;
-}
-.dark .text-red-600 {
-  color: oklch(0.7 0.12 25) !important;
-}
-.dark .bg-orange-500\/5 {
-  background-color: oklch(0.7 0.12 55 / 0.06) !important;
-}
-.dark .bg-orange-500\/10 {
-  background-color: oklch(0.7 0.12 55 / 0.1) !important;
-}
-.dark .bg-blue-500\/5 {
-  background-color: oklch(0.7 0.1 250 / 0.06) !important;
-}
-.dark .bg-blue-500\/10 {
-  background-color: oklch(0.7 0.1 250 / 0.1) !important;
-}
-.dark .bg-red-500\/5 {
-  background-color: oklch(0.7 0.12 25 / 0.06) !important;
-}
-.dark .bg-red-500\/10 {
-  background-color: oklch(0.7 0.12 25 / 0.1) !important;
-}
-.dark .border-orange-500\/20 {
-  border-color: oklch(0.7 0.12 55 / 0.15) !important;
-}
-.dark .border-blue-500\/20 {
-  border-color: oklch(0.7 0.1 250 / 0.15) !important;
-}
-.dark .border-red-500\/20 {
-  border-color: oklch(0.7 0.12 25 / 0.15) !important;
-}
-.dark .bg-orange-400 {
-  background-color: oklch(0.7 0.12 55) !important;
-}
-.dark .bg-blue-400 {
-  background-color: oklch(0.7 0.1 250) !important;
-}
-.dark .bg-red-400 {
-  background-color: oklch(0.7 0.12 25) !important;
-}
-
-/* ── Problem section floating cards ──────────────────── */
-@keyframes float-1 {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-1.5deg);
-  }
-  50% {
-    transform: translateY(-8px) rotate(1deg);
-  }
-}
-@keyframes float-2 {
-  0%,
-  100% {
-    transform: translateY(0) rotate(1deg);
-  }
-  50% {
-    transform: translateY(-6px) rotate(-1.5deg);
-  }
-}
-@keyframes float-3 {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0.5deg);
-  }
-  50% {
-    transform: translateY(-10px) rotate(-0.5deg);
-  }
-}
-.problem-float-1 {
-  animation: float-1 3.2s ease-in-out infinite;
-}
-.problem-float-2 {
-  animation: float-2 3.8s ease-in-out infinite 0.4s;
-}
-.problem-float-3 {
-  animation: float-3 4.2s ease-in-out infinite 0.8s;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .problem-float-1,
-  .problem-float-2,
-  .problem-float-3 {
-    animation: none;
-  }
-}

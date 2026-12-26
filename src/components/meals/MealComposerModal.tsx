@@ -2,15 +2,19 @@
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
+  AlertCircle,
   ArrowLeft,
   Camera,
   Check,
+  CheckCircle2,
   Loader2,
   Mic,
   Send,
-  Sparkles,
+  Bot,
 } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 
+import { BlurFade } from "@/components/magicui/blur-fade";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +29,7 @@ import { ComposerPreviewCard } from "./ComposerPreviewCard";
 import {
   SLOTS,
   SLOT_LABELS,
+  type ClarifyQuestion,
   type MealComposerModalProps,
 } from "./types";
 import { useMealComposer } from "./useMealComposer";
@@ -39,9 +44,10 @@ function MealComposerContent({
   onCommitted,
 }: Omit<MealComposerModalProps, "open">) {
   const composer = useMealComposer({ date, slot, initialDraft, editingId });
+  const prefersReducedMotion = useReducedMotion();
   const [input, setInput] = useState("");
   const [speechUnsupported, setSpeechUnsupported] = useState(false);
-  const [answerSelection, setAnswerSelection] = useState<{
+  const [answerProgress, setAnswerProgress] = useState<{
     messageId: string;
     answers: Record<string, string>;
   }>({ messageId: "", answers: {} });
@@ -50,7 +56,7 @@ function MealComposerContent({
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ block: "end" });
-  }, [composer.messages.length, composer.isParsing]);
+  }, [composer.messages.length, composer.isParsing, answerProgress]);
 
   const speech = useSpeechToText(
     (text) => setInput((prev) => (prev ? `${prev} ${text}` : text)),
@@ -63,9 +69,42 @@ function MealComposerContent({
       const text = input.trim();
       if (!text || composer.isParsing) return;
       setInput("");
+      setAnswerProgress({ messageId: "", answers: {} });
       await composer.sendMessage(text);
     },
     [input, composer],
+  );
+
+  const handleSelectOption = useCallback(
+    (messageId: string, question: ClarifyQuestion, label: string) => {
+      if (composer.isParsing) return;
+      const base =
+        answerProgress.messageId === messageId ? answerProgress.answers : {};
+      const nextAnswers = { ...base, [question.id]: label };
+      const questions =
+        composer.messages.find((message) => message.id === messageId)
+          ?.questions ?? [];
+      if (questions.length === 0) return;
+
+      const allAnswered = questions.every((item) => nextAnswers[item.id]);
+      if (!allAnswered) {
+        setAnswerProgress({ messageId, answers: nextAnswers });
+        return;
+      }
+
+      const parts = questions.map(
+        (item) => `For "${item.question}": ${nextAnswers[item.id]}.`,
+      );
+      const summary = questions
+        .map((item) => nextAnswers[item.id])
+        .filter(Boolean)
+        .join(" · ");
+      setAnswerProgress({ messageId: "", answers: {} });
+      void composer.sendMessage(`My answers: ${parts.join(" ")}`, {
+        displayContent: `My answers: ${summary}`,
+      });
+    },
+    [answerProgress, composer],
   );
 
   const handleCommit = useCallback(async () => {
@@ -83,25 +122,32 @@ function MealComposerContent({
 
   const lastMessageIndex = composer.messages.length - 1;
 
+  const tabTransition = prefersReducedMotion
+    ? { duration: 0 }
+    : { type: "spring" as const, stiffness: 380, damping: 32 };
+
   return (
     <DialogContent
       showCloseButton={false}
-      className="flex max-h-[92dvh] w-full flex-col gap-0 overflow-hidden rounded-3xl p-0 sm:max-w-lg"
+      className="flex max-h-[92dvh] w-full flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-popover p-0 shadow-lg sm:max-w-lg"
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      <div className="flex items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
           onClick={onClose}
           aria-label="Close composer"
+          className="rounded-full text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
         </Button>
-        <DialogTitle className="text-base font-semibold">
-          {editingId ? "Edit meal" : "Log meal"}
-        </DialogTitle>
+        <div className="flex flex-col items-center text-center">
+          <DialogTitle className="text-base font-semibold tracking-tight">
+            {editingId ? "Edit meal" : "Log meal"}
+          </DialogTitle>
+        </div>
         <Button
           type="button"
           variant="ghost"
@@ -109,6 +155,7 @@ function MealComposerContent({
           disabled
           title="Photo logging coming soon"
           aria-label="Add photo (coming soon)"
+          className="rounded-full text-muted-foreground"
         >
           <Camera className="h-4 w-4" />
         </Button>
@@ -119,51 +166,68 @@ function MealComposerContent({
       </DialogDescription>
 
       {/* Slot tabs */}
-      <div className="flex items-center justify-around border-b border-border px-2">
-        {SLOTS.map((slotOption) => {
-          const isActive = composer.draft.slot === slotOption;
-          return (
-            <button
-              key={slotOption}
-              type="button"
-              onClick={() => composer.updateDraft({ slot: slotOption })}
-              className={cn(
-                "relative px-3 py-2.5 text-sm font-medium transition-colors",
-                isActive
-                  ? "text-primary"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {SLOT_LABELS[slotOption]}
-              {isActive && (
-                <span className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary" />
-              )}
-            </button>
-          );
-        })}
+      <div className="px-4 pt-3">
+        <div
+          role="tablist"
+          aria-label="Meal slot"
+          className="flex items-center gap-5 border-b border-border/50"
+        >
+          {SLOTS.map((slotOption) => {
+            const isActive = composer.draft.slot === slotOption;
+            return (
+              <button
+                key={slotOption}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => composer.updateDraft({ slot: slotOption })}
+                className={cn(
+                  "relative -mb-px pb-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:text-primary sm:text-sm",
+                  isActive
+                    ? "text-primary"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {SLOT_LABELS[slotOption]}
+                {isActive && (
+                  <motion.span
+                    layoutId="composer-slot-tab"
+                    className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary"
+                    transition={tabTransition}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Scrollable body */}
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
         {composer.messages.length === 0 &&
           composer.recentEntries.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Recent meals
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {composer.recentEntries.slice(0, 6).map((entry) => (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    onClick={() => composer.chooseRecent(entry)}
-                    className="max-w-full truncate rounded-full border border-border bg-muted/40 px-3 py-1 text-xs text-foreground transition-colors hover:bg-muted"
-                  >
-                    {entry.title} · {entry.macros.calories} kcal
-                  </button>
-                ))}
+            <BlurFade duration={0.35} offset={4}>
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Recent meals
+                </p>
+                <div className="flex flex-wrap gap-x-1 gap-y-1">
+                  {composer.recentEntries.slice(0, 6).map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => composer.chooseRecent(entry)}
+                      className="max-w-full truncate rounded-full px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                    >
+                      {entry.title} ·{" "}
+                      <span className="tabular-nums">
+                        {entry.macros.calories} kcal
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            </BlurFade>
           )}
 
         <ComposerPreviewCard draft={composer.draft} />
@@ -174,85 +238,93 @@ function MealComposerContent({
             {composer.messages.map((message, index) => {
               const isUser = message.role === "user";
               const selectedForMessage =
-                answerSelection.messageId === message.id
-                  ? answerSelection.answers
+                answerProgress.messageId === message.id
+                  ? answerProgress.answers
                   : {};
-              const answeredCount = (message.questions ?? []).filter(
+              const questions = message.questions ?? [];
+              const answeredQuestions = questions.filter(
                 (question) => selectedForMessage[question.id],
-              ).length;
+              );
+              const currentQuestion = questions.find(
+                (question) => !selectedForMessage[question.id],
+              );
               return (
-                <div key={message.id} className="space-y-2">
-                  <div
-                    className={cn(
-                      "flex items-start gap-2",
-                      isUser ? "justify-end" : "justify-start",
-                    )}
-                  >
-                    {!isUser && (
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
-                        <Sparkles className="h-3.5 w-3.5" />
-                      </span>
-                    )}
+                <BlurFade key={message.id} duration={0.3} offset={6}>
+                  <div className="space-y-2">
                     <div
                       className={cn(
-                        "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
-                        isUser
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted text-foreground",
+                        "flex items-start gap-2",
+                        isUser ? "justify-end" : "justify-start",
                       )}
                     >
-                      {message.content}
+                      {!isUser && (
+                        <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                          <Bot className="h-3 w-3" />
+                        </span>
+                      )}
+                      {isUser ? (
+                        <div className="max-w-[85%] rounded-2xl bg-primary/10 px-3.5 py-2 text-sm leading-relaxed text-foreground">
+                          {message.displayContent ?? message.content}
+                        </div>
+                      ) : (
+                        <p className="max-w-[90%] pt-0.5 text-sm leading-relaxed text-foreground">
+                          {message.content}
+                        </p>
+                      )}
                     </div>
-                  </div>
 
-                  {!isUser &&
-                    index === lastMessageIndex &&
-                    message.questions &&
-                    message.questions.length > 0 && (
-                      <div className="space-y-2 pl-8">
-                        {message.questions.map((question) => {
-                          const selected = selectedForMessage[question.id];
-                          return (
-                            <div
-                              key={question.id}
-                              className="rounded-xl border border-border bg-background p-2.5"
-                            >
-                              <p className="text-xs font-medium text-foreground">
-                                {question.question}
-                              </p>
-                              {question.options.length > 0 && (
-                                <div className="mt-2 flex flex-wrap gap-1.5">
-                                  {question.options.map((option) => {
-                                    const active = selected === option.label;
-                                    return (
+                    {!isUser &&
+                      index === lastMessageIndex &&
+                      currentQuestion && (
+                        <div className="space-y-2.5 pl-8">
+                          {answeredQuestions.length > 0 && (
+                            <ul className="space-y-1">
+                              {answeredQuestions.map((question) => (
+                                <li
+                                  key={question.id}
+                                  className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted-foreground"
+                                >
+                                  <Check className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
+                                  <span className="min-w-0">
+                                    {question.question}{" "}
+                                    <span className="font-medium text-foreground">
+                                      {selectedForMessage[question.id]}
+                                    </span>
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <div className="space-y-1.5">
+                            <p className="text-[11px] font-medium text-muted-foreground">
+                              Question {answeredQuestions.length + 1} of{" "}
+                              {questions.length}
+                            </p>
+                            <p className="text-xs font-medium text-foreground">
+                              {currentQuestion.question}
+                            </p>
+                            {currentQuestion.options.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {currentQuestion.options.map(
+                                  (option, optionIndex) => (
+                                    <BlurFade
+                                      key={`${message.id}-${currentQuestion.id}-${option.label}`}
+                                      delay={0.03 * optionIndex}
+                                      duration={0.25}
+                                      offset={4}
+                                      className="inline-flex"
+                                    >
                                       <button
-                                        key={`${question.id}-${option.label}`}
                                         type="button"
                                         disabled={composer.isParsing}
                                         onClick={() =>
-                                          setAnswerSelection((prev) => {
-                                            const base =
-                                              prev.messageId === message.id
-                                                ? prev.answers
-                                                : {};
-                                            const next = { ...base };
-                                            if (next[question.id] === option.label) {
-                                              delete next[question.id];
-                                            } else {
-                                              next[question.id] = option.label;
-                                            }
-                                            return {
-                                              messageId: message.id,
-                                              answers: next,
-                                            };
-                                          })
+                                          handleSelectOption(
+                                            message.id,
+                                            currentQuestion,
+                                            option.label,
+                                          )
                                         }
-                                        className={cn(
-                                          "flex flex-col items-start rounded-lg border px-2.5 py-1.5 text-left text-xs font-medium transition-colors disabled:opacity-50",
-                                          active
-                                            ? "border-primary bg-primary/10 text-foreground"
-                                            : "border-border bg-muted/30 text-foreground hover:bg-muted",
-                                        )}
+                                        className="inline-flex items-center gap-1.5 rounded-full bg-muted/50 px-3 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-primary/15 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
                                       >
                                         <span>{option.label}</span>
                                         {typeof option.caloriesDelta ===
@@ -265,43 +337,20 @@ function MealComposerContent({
                                           </span>
                                         )}
                                       </button>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-
-                        {answeredCount > 0 && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={composer.isParsing}
-                            onClick={() => {
-                              const parts = message.questions
-                                ?.filter((question) => selectedForMessage[question.id])
-                                .map(
-                                  (question) =>
-                                    `For "${question.question}": ${selectedForMessage[question.id]}.`,
-                                );
-                              if (!parts || parts.length === 0) return;
-                              setAnswerSelection({
-                                messageId: "",
-                                answers: {},
-                              });
-                              void composer.sendMessage(
-                                `My answers: ${parts.join(" ")}`,
-                              );
-                            }}
-                          >
-                            Apply answers ({answeredCount})
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                </div>
+                                    </BlurFade>
+                                  ),
+                                )}
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-muted-foreground">
+                                Type your answer below to continue.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                  </div>
+                </BlurFade>
               );
             })}
             <div ref={messagesEndRef} />
@@ -309,23 +358,31 @@ function MealComposerContent({
         )}
 
         {composer.isParsing && (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Thinking…
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 pl-8 text-xs"
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+            <span className="text-xs font-medium text-muted-foreground">
+              Thinking…
+            </span>
           </div>
         )}
 
         {composer.error && (
           <p
             role="alert"
-            className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            className="flex items-start gap-2 px-1 text-xs text-destructive"
           >
-            {composer.error}
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{composer.error}</span>
           </p>
         )}
 
         {composer.messages.length === 0 && (
-          <p className="text-center text-xs text-muted-foreground">
+          <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+            <Bot className="h-3 w-3 shrink-0 text-primary/70" />
             Type what you ate below, or tap a recent meal. Voice works in
             supported browsers.
           </p>
@@ -333,7 +390,7 @@ function MealComposerContent({
       </div>
 
       {/* Footer */}
-      <div className="space-y-2.5 border-t border-border px-4 py-3">
+      <div className="space-y-2.5 border-t border-border/50 px-4 py-3">
         {speechUnsupported && (
           <p className="text-[11px] text-muted-foreground">
             Voice input is not supported in this browser.
@@ -341,12 +398,13 @@ function MealComposerContent({
         )}
 
         {composer.readyToCommit && composer.messages.length > 0 && (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
             Looks good — tap Save below, or keep refining in chat.
           </p>
         )}
 
-        <form onSubmit={handleSubmit} className="flex items-center gap-2">
+        <form onSubmit={handleSubmit} className="flex items-center gap-1.5">
           <Input
             value={input}
             onChange={(event) => setInput(event.target.value)}
@@ -355,7 +413,7 @@ function MealComposerContent({
                 ? "Describe your meal (e.g. '2 eggs and toast')"
                 : "Refine (e.g. 'plus coffee')"
             }
-            className="h-10 flex-1 rounded-full"
+            className="h-11 flex-1 rounded-full border-border/60 bg-muted/40 px-4 text-sm focus-visible:bg-background"
             aria-label="Describe or refine your meal"
             disabled={composer.isParsing}
           />
@@ -364,9 +422,11 @@ function MealComposerContent({
             variant="ghost"
             size="icon-lg"
             onClick={speech.toggleListening}
+            aria-pressed={speech.isListening}
             className={cn(
-              "rounded-full",
-              speech.isListening && "bg-primary/15 text-primary",
+              "h-10 w-10 shrink-0 rounded-full text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+              speech.isListening &&
+                "animate-pulse bg-primary/15 text-primary motion-reduce:animate-none",
             )}
             aria-label={
               speech.isListening ? "Stop voice input" : "Start voice input"
@@ -379,7 +439,7 @@ function MealComposerContent({
             type="submit"
             size="icon-lg"
             disabled={!input.trim() || composer.isParsing}
-            className="rounded-full"
+            className="h-10 w-10 shrink-0 rounded-full"
             aria-label="Send message"
           >
             {composer.isParsing ? (
@@ -392,10 +452,9 @@ function MealComposerContent({
 
         <Button
           type="button"
-          size="lg"
           onClick={handleCommit}
           disabled={!canCommit}
-          className="w-full rounded-full"
+          className="h-11 w-full gap-2 rounded-full px-4 text-sm font-semibold"
         >
           {composer.isSaving ? (
             <Loader2 className="h-4 w-4 animate-spin" />

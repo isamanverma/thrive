@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { AnimatedCircularProgressBar } from "@/components/magicui/animated-circular-progress-bar";
+import { NumberTicker } from "@/components/magicui/number-ticker";
 
 interface CircularProgressProps {
   percentage: number;
@@ -15,50 +16,33 @@ export function CircularProgress({
   label,
   size = 128,
 }: CircularProgressProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const centerX = size / 2;
-    const centerY = size / 2;
-    const radius = (size - 20) / 2;
-
-    // Clear canvas
-    ctx.clearRect(0, 0, size, size);
-
-    // Background circle
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
-    ctx.strokeStyle = "#e5e7eb";
-    ctx.lineWidth = 8;
-    ctx.stroke();
-
-    // Progress circle
-    const startAngle = -Math.PI / 2;
-    const endAngle = startAngle + (percentage / 100) * 2 * Math.PI;
-
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, radius, startAngle, endAngle);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 8;
-    ctx.lineCap = "round";
-    ctx.stroke();
-  }, [percentage, color, size]);
+  const clampedPercentage = Math.max(0, Math.min(100, percentage));
+  const decimalPlaces = Number.isInteger(percentage) ? 0 : 1;
 
   return (
     <div className="relative flex flex-col items-center justify-center gap-4">
-      <div className="relative">
-        <canvas ref={canvasRef} width={size} height={size} className="block" />
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-2xl font-bold" style={{ color }}>
-            {percentage}%
+      <div className="relative" style={{ width: size, height: size }}>
+        <AnimatedCircularProgressBar
+          min={0}
+          max={100}
+          value={clampedPercentage}
+          gaugePrimaryColor={color}
+          gaugeSecondaryColor="color-mix(in oklab, var(--muted-foreground) 16%, transparent)"
+          className="size-full! [&>span]:hidden"
+        />
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-0.5">
+          <span className="text-2xl font-bold tabular-nums" style={{ color }}>
+            <NumberTicker
+              value={percentage}
+              decimalPlaces={decimalPlaces}
+              className="text-2xl font-bold"
+              style={{ color }}
+            />
+            <span>%</span>
           </span>
-          <span className="text-xs text-muted-foreground">{label}</span>
+          <span className="px-4 text-center text-xs text-muted-foreground">
+            {label}
+          </span>
         </div>
       </div>
     </div>

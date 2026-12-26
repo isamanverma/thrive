@@ -4,12 +4,13 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 
-import { AppSidebar } from "@/components/app-sidebar";
-import BreadcrumbWrapper from "../breadcrumb-wrapper";
 import Image from "next/image";
 import Link from "next/link";
-import { Separator } from "@/components/ui/separator";
+import { AppSidebar } from "@/components/app-sidebar";
+import { NotificationsPopover } from "@/components/dashboard/NotificationsPopover";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import UserCheck from "@/components/UserCheck";
+import { PreferencesSync } from "@/components/preferences-sync";
 
 export default function DashboardLayout({
   children,
@@ -18,38 +19,44 @@ export default function DashboardLayout({
 }) {
   return (
     <UserCheck>
-      <SidebarProvider>
-        <AppSidebar />
-        <SidebarInset>
-          <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12 bg-background border-b border-border">
-            <div className="flex items-center justify-between w-full px-4">
-              <div className="flex items-center gap-2">
-                <SidebarTrigger className="-ml-1" />
-                <Separator orientation="vertical" className="mr-2 h-4" />
-                <BreadcrumbWrapper />
-              </div>
-
-              {/* Logo in header for when sidebar is collapsed */}
-              <Link
-                href="/"
-                className="flex items-center gap-2 text-foreground md:hidden group-has-[[data-collapsible=icon]]/sidebar-wrapper:flex"
-              >
-                <Image
-                  src="/logo.png"
-                  alt="Thrive Logo"
-                  width={32}
-                  height={32}
-                  className="rounded-full"
+      <PreferencesSync />
+      <TooltipProvider>
+        <SidebarProvider>
+          <AppSidebar />
+          <SidebarInset className="bg-background">
+            <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 md:h-16 md:px-6">
+              <div className="flex min-w-0 items-center gap-2">
+                <SidebarTrigger
+                  title="Open menu"
+                  aria-label="Open menu"
+                  className="-ml-1 size-8 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
                 />
-                <span className="text-lg font-bold">Thrive</span>
-              </Link>
+                <Link
+                  href="/dashboard"
+                  className="flex shrink-0 items-center gap-2 md:hidden"
+                >
+                  <Image
+                    src="/logo.png"
+                    alt="Thrive Logo"
+                    width={28}
+                    height={28}
+                    className="size-7 rounded-lg object-cover"
+                  />
+                  <span className="font-heading text-base font-semibold tracking-tight">
+                    Thrive
+                  </span>
+                </Link>
+              </div>
+              <div className="flex items-center gap-1">
+                <NotificationsPopover />
+              </div>
+            </header>
+            <div className="relative mx-auto flex min-h-0 w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-4 overflow-hidden p-4 md:p-6">
+              {children}
             </div>
-          </header>
-          <div className="flex flex-1 flex-col gap-4 p-4 pt-2 overflow-hidden">
-            {children}
-          </div>
-        </SidebarInset>
-      </SidebarProvider>
+          </SidebarInset>
+        </SidebarProvider>
+      </TooltipProvider>
     </UserCheck>
   );
 }

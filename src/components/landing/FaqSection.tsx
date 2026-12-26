@@ -1,0 +1,69 @@
+import { ChevronDown } from "lucide-react";
+
+import Reveal from "@/components/landing/Reveal";
+
+const faqs = [
+  {
+    question: "Do I have to weigh my food?",
+    answer:
+      "No. Describe the meal in words or amounts you know. Thrive estimates the rest, asks a short follow-up only when it matters, and saves the ingredients with the entry.",
+  },
+  {
+    question: "Can I change a meal after logging it?",
+    answer:
+      "Yes. Edit a meal or delete it from the day. The daily balance and macro totals follow the change.",
+  },
+  {
+    question: "Where do workout plans come from?",
+    answer:
+      "Start with a template such as Full Body Strength, Morning Cardio Blast or Yoga Flow, or build your own plan and choose which days you train.",
+  },
+  {
+    question: "Does Thrive work on my phone?",
+    answer:
+      "Yes. Thrive runs in the browser and the layout adapts to phone, tablet and desktop.",
+  },
+];
+
+export default function FaqSection() {
+  return (
+    <section
+      className="scroll-mt-20 py-16 sm:py-20 lg:py-24"
+      aria-labelledby="faq-title"
+    >
+      <div className="mx-auto grid w-full max-w-6xl gap-8 px-5 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+        <Reveal className="lg:col-span-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            FAQ
+          </p>
+          <h2
+            id="faq-title"
+            className="mt-2 max-w-[12ch] font-heading text-3xl font-semibold tracking-[-0.02em] sm:text-4xl"
+          >
+            Common questions.
+          </h2>
+        </Reveal>
+
+        <Reveal className="space-y-2.5 lg:col-span-8" delay={0.06}>
+          {faqs.map((faq) => (
+            <details
+              key={faq.question}
+              className="faq-item rounded-2xl border border-border/70 bg-card px-5 py-4 transition-colors open:border-border"
+            >
+              <summary className="flex items-center justify-between gap-4 text-left text-[15px] font-medium">
+                {faq.question}
+                <ChevronDown
+                  className="faq-chevron size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </summary>
+              <p className="mt-3 max-w-[62ch] text-sm leading-relaxed text-muted-foreground">
+                {faq.answer}
+              </p>
+            </details>
+          ))}
+        </Reveal>
+      </div>
+    </section>
+  );
+}

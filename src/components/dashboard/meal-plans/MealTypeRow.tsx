@@ -1,55 +1,79 @@
+"use client";
+
 import type {
+  MealDropTarget,
   MealEntryView,
   MealType,
   MealTypeCapitalized,
   WeeklyMeals,
 } from "./types";
 
-import { MealSlotCard } from "./MealSlotCard";
-import { Plus, Coffee, UtensilsCrossed, Cookie, Utensils } from "lucide-react";
+import { Cookie, Coffee, Utensils, UtensilsCrossed } from "lucide-react";
 import React from "react";
+
+import { cn } from "@/lib/utils";
+import { MealSlotCard } from "./MealSlotCard";
 
 interface MealTypeRowProps {
   mealType: MealTypeCapitalized;
   weeklyMeals: WeeklyMeals;
-  todayIndex: number;
   todayInCurrentWeek: number | null;
   dayCount: number;
-  onSlotClick: (mealType: string, dayIndex: number) => void;
-  onEmptySlotClick: (mealType: string, dayIndex: number) => void;
+  dropTarget: MealDropTarget | null;
+  draggingCell: MealDropTarget | null;
+  disabled?: boolean;
+  onAddEntry: (mealType: string, dayIndex: number) => void;
+  onEditEntry: (entry: MealEntryView) => void;
+  onDuplicateCard: (dayIndex: number, slot: MealType) => void;
+  onDeleteEntries: (entries: MealEntryView[]) => void;
+  onCardDragStart: (
+    dayIndex: number,
+    slot: MealType,
+    event: React.DragEvent,
+  ) => void;
+  onCardDragEnd: () => void;
+  onSlotDragOver: (
+    dayIndex: number,
+    slot: MealType,
+    event: React.DragEvent<HTMLDivElement>,
+  ) => void;
+  onSlotDrop: (
+    dayIndex: number,
+    slot: MealType,
+    event: React.DragEvent<HTMLDivElement>,
+  ) => void;
+  onTouchDragStart: (
+    dayIndex: number,
+    slot: MealType,
+    clientX: number,
+    clientY: number,
+  ) => void;
+  onTouchDragMove: (clientX: number, clientY: number) => void;
+  onTouchDragEnd: (clientX: number, clientY: number) => void;
+  onTouchDragCancel: () => void;
 }
 
-const mealTypeStyles: Record<
+const mealTypeConfig: Record<
   MealTypeCapitalized,
   {
-    bg: string;
     accentText: string;
-    accentBorder: string;
     icon: React.ElementType;
   }
 > = {
   Breakfast: {
-    bg: "bg-orange-500/5",
-    accentText: "text-orange-600",
-    accentBorder: "border-orange-500/20",
+    accentText: "text-orange-600 dark:text-orange-400",
     icon: Coffee,
   },
   Lunch: {
-    bg: "bg-blue-500/5",
-    accentText: "text-blue-600",
-    accentBorder: "border-blue-500/20",
+    accentText: "text-sky-600 dark:text-sky-400",
     icon: UtensilsCrossed,
   },
   Snack: {
-    bg: "bg-orange-500/5",
-    accentText: "text-orange-600",
-    accentBorder: "border-orange-500/20",
+    accentText: "text-amber-600 dark:text-amber-400",
     icon: Cookie,
   },
   Dinner: {
-    bg: "bg-red-500/5",
-    accentText: "text-red-600",
-    accentBorder: "border-red-500/20",
+    accentText: "text-rose-600 dark:text-rose-400",
     icon: Utensils,
   },
 };
@@ -59,52 +83,75 @@ function MealTypeRowInner({
   weeklyMeals,
   todayInCurrentWeek,
   dayCount,
-  onSlotClick,
-  onEmptySlotClick,
+  dropTarget,
+  draggingCell,
+  disabled = false,
+  onAddEntry,
+  onEditEntry,
+  onDuplicateCard,
+  onDeleteEntries,
+  onCardDragStart,
+  onCardDragEnd,
+  onSlotDragOver,
+  onSlotDrop,
+  onTouchDragStart,
+  onTouchDragMove,
+  onTouchDragEnd,
+  onTouchDragCancel,
 }: MealTypeRowProps) {
-  const styles = mealTypeStyles[mealType];
+  const styles = mealTypeConfig[mealType];
   const Icon = styles.icon;
   const mealKey = mealType.toLowerCase() as MealType;
 
   return (
     <div
-      className={`grid gap-x-2 ${styles.bg} rounded-xl h-full min-h-0 py-1.5 items-stretch`}
-      style={{ gridTemplateColumns: `40px repeat(${dayCount}, 1fr)` }}
+      className="grid h-full min-h-0 items-stretch gap-x-1.5"
+      style={{
+        gridTemplateColumns: `40px repeat(${dayCount}, minmax(0, 1fr))`,
+      }}
     >
-      <div className="flex items-center justify-center h-full">
-        <Icon className={`w-4 h-4 ${styles.accentText}`} />
+      <div className="flex h-full items-center justify-center">
+        <Icon className={cn("h-4 w-4", styles.accentText)} />
       </div>
 
       {Array.from({ length: dayCount }, (_, index) => {
-        const entries: MealEntryView[] =
-          weeklyMeals[index]?.[mealKey] ?? [];
+        const entries: MealEntryView[] = weeklyMeals[index]?.[mealKey] ?? [];
         const isToday =
           todayInCurrentWeek !== null && index === todayInCurrentWeek;
+        const isDropTarget =
+          dropTarget?.dayIndex === index && dropTarget.slot === mealKey;
+        const isDragging =
+          draggingCell?.dayIndex === index && draggingCell.slot === mealKey;
 
         return (
           <div
             key={`${mealType.toLowerCase()}-${index}`}
-            className={`h-full min-h-0 overflow-hidden rounded-xl ${
-              isToday ? "ring-1 ring-primary/20" : ""
-            }`}
+            className="relative h-full min-h-0 overflow-hidden rounded-2xl"
           >
-            {entries.length > 0 ? (
-              <MealSlotCard
-                entries={entries}
-                mealType={mealType}
-                onClick={() => onSlotClick(mealType, index)}
-                isSquare
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => onEmptySlotClick(mealType, index)}
-                className={`w-full h-full min-h-0 rounded-xl border-2 border-dashed ${styles.accentBorder} flex items-center justify-center p-3 text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground/70`}
-                aria-label={`Add ${mealType.toLowerCase()} for day ${index + 1}`}
-              >
-                <Plus className="w-4 h-4" />
-              </button>
-            )}
+            <MealSlotCard
+              entries={entries}
+              mealType={mealType}
+              mealKey={mealKey}
+              dayIndex={index}
+              isToday={isToday}
+              isDropTarget={isDropTarget}
+              isDragging={isDragging}
+              disabled={disabled}
+              onAdd={() => onAddEntry(mealType, index)}
+              onEditEntry={onEditEntry}
+              onDuplicateCard={() => onDuplicateCard(index, mealKey)}
+              onDeleteEntries={onDeleteEntries}
+              onDragStart={(event) => onCardDragStart(index, mealKey, event)}
+              onDragEnd={onCardDragEnd}
+              onTouchDragStart={(clientX, clientY) =>
+                onTouchDragStart(index, mealKey, clientX, clientY)
+              }
+              onTouchDragMove={onTouchDragMove}
+              onTouchDragEnd={onTouchDragEnd}
+              onTouchDragCancel={onTouchDragCancel}
+              onDragOver={(event) => onSlotDragOver(index, mealKey, event)}
+              onDrop={(event) => onSlotDrop(index, mealKey, event)}
+            />
           </div>
         );
       })}

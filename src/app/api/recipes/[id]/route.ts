@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from 'next/server';
 
 import { auth } from '@clerk/nextjs/server';
@@ -103,7 +104,7 @@ export async function GET(
   try {
     // Allow public access to recipes - authentication is optional
     const { userId } = await auth();
-    console.log('Auth userId:', userId || 'Anonymous user');
+    logger.debug("legacy", 'Auth userId:', userId || 'Anonymous user');
 
     const { id } = await params;
     const recipeId = id;
@@ -174,7 +175,7 @@ export async function GET(
     const response = await fetch(spoonacularUrl);
     
     if (!response.ok) {
-      console.error('Spoonacular API error:', response.status, response.statusText);
+      logger.error("legacy", `Spoonacular API error: ${response.status} ${response.statusText}`);
       
       if (response.status === 404) {
         return NextResponse.json(
@@ -269,7 +270,7 @@ export async function GET(
     return NextResponse.json(transformedRecipe);
 
   } catch (error) {
-    console.error('Recipe details error:', error);
+    logger.error("legacy", 'Recipe details error:', error);
     return NextResponse.json(
       { error: 'Internal server error' },
       { status: 500 }

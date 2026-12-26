@@ -35,6 +35,9 @@ interface DateRangePickerProps {
   value: DateRange;
   onChange: (range: DateRange, dayCount: number) => void;
   dayCount?: number;
+  mode?: "single" | "range";
+  triggerClassName?: string;
+  triggerContent?: React.ReactNode;
 }
 
 function isSameDate(a: Date, b: Date) {
@@ -61,6 +64,8 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
   const [dragStart, setDragStart] = React.useState<Date | null>(null);
   const [dragHover, setDragHover] = React.useState<Date | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
+  const [tapStart, setTapStart] = React.useState<Date | null>(null);
+  const lastTouchAtRef = React.useRef(-1_000_000);
 
   const onSelectRef = React.useRef(onSelect);
   React.useEffect(() => {
@@ -92,19 +97,27 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
   }, [isDragging, dragStart, dragHover]);
 
   const handleDayMouseDown = (date: Date, e: React.MouseEvent) => {
+    // Touch input is handled as two taps on pointer events; ignore any
+    // compatibility mouse events browsers emit afterwards.
+    if (e.timeStamp - lastTouchAtRef.current < 700) {
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
     setDragStart(date);
     setDragHover(date);
     setIsDragging(true);
   };
 
-  const handleDayMouseEnter = (date: Date) => {
+  const handleDayMouseEnter = (date: Date, e: React.MouseEvent) => {
+    if (e.timeStamp - lastTouchAtRef.current < 700) return;
     if (isDragging) {
       setDragHover(date);
     }
   };
 
-  const handleDayMouseUp = (date: Date) => {
+  const handleDayMouseUp = (date: Date, e: React.MouseEvent) => {
+    if (e.timeStamp - lastTouchAtRef.current < 700) return;
     if (isDragging && dragStart) {
       const from = min([dragStart, date]);
       const to = max([dragStart, date]);
@@ -113,6 +126,26 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
       setDragHover(null);
       setIsDragging(false);
     }
+  };
+
+  const handleTouchTap = (date: Date, timeStamp: number) => {
+    lastTouchAtRef.current = timeStamp;
+
+    if (mode === "single") {
+      onSelect({ from: date, to: date });
+      return;
+    }
+
+    if (!tapStart) {
+      // First tap: mark the range start and wait for the end date.
+      setTapStart(date);
+      return;
+    }
+
+    const from = min([tapStart, date]);
+    const to = max([tapStart, date]);
+    setTapStart(null);
+    onSelect({ from, to });
   };
 
   const monthStart = startOfMonth(displayMonth);
@@ -133,26 +166,31 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
 
   const dayNames = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
-  const getRangeInfo = (date: Date) => {
-    let from: Date | null = null;
-    let to: Date | null = null;
-
-    if (isDragging && dragStart && dragHover) {
-      from = min([dragStart, dragHover]);
-      to = max([dragStart, dragHover]);
-    } else if (value.from && value.to) {
-      from = value.from;
-      to = value.to;
+  const activeRange = (() => {
+    if (isDragging && dragStart) {
+      const to = dragHover ?? dragStart;
+      return { from: min([dragStart, to]), to: max([dragStart, to]) };
     }
+    if (tapStart) {
+      return { from: tapStart, to: tapStart };
+    }
+    if (value.from && value.to) {
+      return { from: value.from, to: value.to };
+    }
+    return null;
+  })();
 
-    if (!from || !to)
+  const getRangeInfo = (date: Date) => {
+    if (!activeRange) {
       return {
         isRangeStart: false,
         isRangeMiddle: false,
         isRangeEnd: false,
         inRange: false,
       };
+    }
 
+    const { from, to } = activeRange;
     const inRange = isDateInRange(date, from, to);
     const isRangeStart = isSameDate(date, from);
     const isRangeEnd = isSameDate(date, to);
@@ -161,20 +199,8 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
     return { isRangeStart, isRangeMiddle, isRangeEnd, inRange };
   };
 
-  const isSingleDayRange = () => {
-    let from: Date | null = null;
-    let to: Date | null = null;
-
-    if (isDragging && dragStart && dragHover) {
-      from = min([dragStart, dragHover]);
-      to = max([dragStart, dragHover]);
-    } else if (value.from && value.to) {
-      from = value.from;
-      to = value.to;
-    }
-
-    return from && to && isSameDate(from, to);
-  };
+  const isSingleDayRange = () =>
+    Boolean(activeRange && isSameDate(activeRange.from, activeRange.to));
 
   return (
     <div className="p-3 w-[280px]" style={{ userSelect: "none" }}>
@@ -198,6 +224,12 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
           <IconChevronRight className="w-4 h-4" />
         </button>
       </div>
+
+      {tapStart && mode === "range" && (
+        <p className="mb-2 text-center text-[11px] font-medium text-primary">
+          Start selected — tap an end date
+        </p>
+      )}
 
       {/* Day names */}
       <div className="grid grid-cols-7 mb-2">
@@ -229,17 +261,19 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
               // Check if the adjacent cell in the same week is also in range
               const prevInRange =
                 di > 0 &&
+                activeRange !== null &&
                 isDateInRange(
                   week[di - 1],
-                  dragStart || value.from,
-                  dragHover || value.to,
+                  activeRange.from,
+                  activeRange.to,
                 );
               const nextInRange =
                 di < 6 &&
+                activeRange !== null &&
                 isDateInRange(
                   week[di + 1],
-                  dragStart || value.from,
-                  dragHover || value.to,
+                  activeRange.from,
+                  activeRange.to,
                 );
 
               let cellClass = cn(
@@ -327,9 +361,21 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
                     type="button"
                     tabIndex={-1}
                     className={cellClass}
+                    onPointerDown={(e) => {
+                      if (e.pointerType === "touch" || e.pointerType === "pen") {
+                        e.preventDefault();
+                        lastTouchAtRef.current = e.timeStamp;
+                      }
+                    }}
+                    onPointerUp={(e) => {
+                      if (e.pointerType === "touch" || e.pointerType === "pen") {
+                        e.preventDefault();
+                        handleTouchTap(date, e.timeStamp);
+                      }
+                    }}
                     onMouseDown={(e) => handleDayMouseDown(date, e)}
-                    onMouseEnter={() => handleDayMouseEnter(date)}
-                    onMouseUp={() => handleDayMouseUp(date)}
+                    onMouseEnter={(e) => handleDayMouseEnter(date, e)}
+                    onMouseUp={(e) => handleDayMouseUp(date, e)}
                   >
                     <span className="relative z-10">{format(date, "d")}</span>
                   </button>
@@ -347,9 +393,12 @@ export function DateRangePicker({
   value,
   onChange,
   dayCount = 7,
+  mode,
+  triggerClassName,
+  triggerContent,
 }: DateRangePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const isDaily = dayCount === 1;
+  const isDaily = mode ? mode === "single" : dayCount === 1;
 
   const formatDisplay = (range: DateRange) => {
     if (!range.from) return "Select date";
@@ -357,6 +406,9 @@ export function DateRangePicker({
       return format(range.from, "EEEE, MMM d");
     }
     const days = differenceInDays(range.to, range.from) + 1;
+    if (days === 1) {
+      return `${format(range.from, "MMM d")} (1 day)`;
+    }
     return `${format(range.from, "MMM d")} — ${format(range.to, "MMM d")} (${days} days)`;
   };
 
@@ -368,10 +420,12 @@ export function DateRangePicker({
 
   const handleRangeSelect = (range: DateRange) => {
     if (!range?.from) return;
-    const days = differenceInDays(range.to, range.from) + 1;
-    const clampedDays = Math.max(3, Math.min(7, days));
-    const adjustedTo = addDays(range.from, clampedDays - 1);
-    onChange({ from: range.from, to: adjustedTo }, clampedDays);
+    const from = min([range.from, range.to ?? range.from]);
+    const to = max([range.from, range.to ?? range.from]);
+    const rawDays = differenceInDays(to, from) + 1;
+    const days = Math.min(7, rawDays);
+    const clampedTo = days < rawDays ? addDays(from, days - 1) : to;
+    onChange({ from, to: clampedTo }, days);
     setIsOpen(false);
   };
 
@@ -380,11 +434,18 @@ export function DateRangePicker({
       <PopoverTrigger asChild>
         <Button
           variant="outline"
-          className="justify-center text-center font-normal gap-2"
+          className={cn(
+            "justify-center gap-2 text-center font-normal",
+            triggerClassName,
+          )}
         >
-          <CalendarIcon className="h-4 w-4" />
-          {formatDisplay(value)}
-          <ChevronDown className="h-4 w-4 opacity-50" />
+          {triggerContent ?? (
+            <>
+              <CalendarIcon className="h-4 w-4" />
+              {formatDisplay(value)}
+              <ChevronDown className="h-4 w-4 opacity-50" />
+            </>
+          )}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="center">
@@ -392,7 +453,7 @@ export function DateRangePicker({
           {!isDaily && (
             <div className="px-3 py-2 border-b">
               <span className="text-sm font-medium">
-                Drag to select range (3-7 days)
+                Tap start then end — or drag (up to 7 days)
               </span>
             </div>
           )}

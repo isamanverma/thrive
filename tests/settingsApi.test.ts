@@ -1,0 +1,254 @@
+const mockPrisma: Record<string, any> = {
+  user: {
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+  },
+  userPreference: {
+    findUnique: jest.fn(),
+    create: jest.fn(),
+    upsert: jest.fn(),
+  },
+  progress: { findMany: jest.fn() },
+  mealEntry: { findMany: jest.fn() },
+  userRecipe: { findMany: jest.fn() },
+};
+
+jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
+
+const mockAuth = jest.fn();
+jest.mock("@clerk/nextjs/server", () => ({ auth: () => mockAuth() }));
+
+const { GET: getUser, PATCH: patchUser } = require("../src/app/api/user/route");
+const {
+  GET: getPreferences,
+  PATCH: patchPreferences,
+} = require("../src/app/api/user/preferences/route");
+const { GET: exportUserData } = require("../src/app/api/user/export/route");
+
+const baseUser = {
+  id: "user-1",
+  clerkId: "test-user",
+  email: "test@example.com",
+  name: "Test User",
+  age: 30,
+  weight: 80,
+  height: 180,
+  sex: "Male",
+  activityLevel: "Moderately Active",
+  goals: "Lose Weight",
+  diet_preference: "None",
+  createdAt: new Date("2026-01-01T00:00:00.000Z"),
+  updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+};
+
+function jsonRequest(body: unknown, url = "http://localhost/api/user") {
+  return new Request(url, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("GET/PATCH /api/user", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(baseUser);
+  });
+
+  it("returns 401 when unauthenticated", async () => {
+    mockAuth.mockResolvedValueOnce({ userId: null });
+    const res = await getUser();
+    expect(res.status).toBe(401);
+  });
+
+  it("returns the profile and computed targets", async () => {
+    const res = await getUser();
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.user.email).toBe("test@example.com");
+    expect(data.user.clerkId).toBeUndefined();
+    expect(data.targets.calories).toBeGreaterThan(0);
+  });
+
+  it("updates valid profile fields and returns fresh targets", async () => {
+    mockPrisma.user.update.mockImplementation(async ({ data }: any) => ({
+      ...baseUser,
+      ...data,
+    }));
+
+    const res = await patchUser(
+      jsonRequest({
+        name: "Updated Name",
+        age: 35,
+        weight: 72.5,
+        height: 178,
+        sex: "Female",
+        activityLevel: "Very Active",
+        goals: ["Build Muscle", "Gain Strength"],
+        diet_preference: ["Vegetarian", "Gluten-Free"],
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: expect.objectContaining({
+        name: "Updated Name",
+        age: 35,
+        weight: 72.5,
+        height: 178,
+        sex: "Female",
+        activityLevel: "Very Active",
+        goals: "Build Muscle, Gain Strength",
+        diet_preference: "Vegetarian, Gluten-Free",
+      }),
+    });
+    const data = await res.json();
+    expect(data.user.name).toBe("Updated Name");
+    expect(data.targets.calories).toBeGreaterThan(0);
+  });
+
+  it("rejects invalid age, email changes, and unknown preferences", async () => {
+    const badAge = await patchUser(jsonRequest({ age: 200 }));
+    expect(badAge.status).toBe(400);
+
+    const emailChange = await patchUser(
+      jsonRequest({ email: "other@example.com" }),
+    );
+    expect(emailChange.status).toBe(400);
+
+    const badGoal = await patchUser(jsonRequest({ goals: "Become a wizard" }));
+    expect(badGoal.status).toBe(400);
+
+    const badDiet = await patchUser(
+      jsonRequest({ diet_preference: "None, Vegan" }),
+    );
+    expect(badDiet.status).toBe(400);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("GET/PATCH /api/user/preferences", () => {
+  const prefs = {
+    id: "pref-1",
+    userId: "user-1",
+    weekStartDay: 1,
+    dayCount: 7,
+    theme: "system",
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(baseUser);
+    mockPrisma.userPreference.findUnique.mockResolvedValue(prefs);
+    mockPrisma.userPreference.upsert.mockImplementation(async ({ update, create }: any) => ({
+      ...prefs,
+      ...create,
+      ...update,
+    }));
+  });
+
+  it("returns preferences for the current user", async () => {
+    const res = await getPreferences();
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.weekStartDay).toBe(1);
+    expect(data.theme).toBe("system");
+  });
+
+  it("rejects invalid preference values", async () => {
+    const badWeek = await patchPreferences(jsonRequest({ weekStartDay: 9 }));
+    expect(badWeek.status).toBe(400);
+
+    const badDays = await patchPreferences(jsonRequest({ dayCount: 30 }));
+    expect(badDays.status).toBe(400);
+
+    const badTheme = await patchPreferences(jsonRequest({ theme: "neon" }));
+    expect(badTheme.status).toBe(400);
+    expect(mockPrisma.userPreference.upsert).not.toHaveBeenCalled();
+  });
+
+  it("saves valid preferences", async () => {
+    const res = await patchPreferences(
+      jsonRequest({ weekStartDay: 0, dayCount: 5, theme: "dark" }),
+    );
+    expect(res.status).toBe(200);
+    expect(mockPrisma.userPreference.upsert).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      update: { weekStartDay: 0, dayCount: 5, theme: "dark" },
+      create: {
+        userId: "user-1",
+        weekStartDay: 0,
+        dayCount: 5,
+        theme: "dark",
+      },
+    });
+    const data = await res.json();
+    expect(data.weekStartDay).toBe(0);
+    expect(data.dayCount).toBe(5);
+    expect(data.theme).toBe("dark");
+  });
+});
+
+describe("GET /api/user/export", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(baseUser);
+    mockPrisma.userPreference.findUnique.mockResolvedValue({
+      weekStartDay: 1,
+      dayCount: 7,
+      theme: "dark",
+    });
+    mockPrisma.progress.findMany.mockResolvedValue([]);
+    mockPrisma.mealEntry.findMany.mockResolvedValue([
+      {
+        date: "2026-12-25",
+        timestamp: new Date("2026-12-25T08:00:00.000Z"),
+        slot: "breakfast",
+        title: "Oats",
+        ingredients: [{ name: "oats", amount: 40, unit: "g" }],
+        macros: { calories: 300, protein: 12, carbs: 50, fat: 6 },
+        assumptions: [],
+        visualUrl: null,
+        visualMode: "none",
+        chatNote: null,
+        transcript: null,
+        completed: true,
+        sourceEntryId: null,
+      },
+    ]);
+    mockPrisma.userRecipe.findMany.mockResolvedValue([]);
+  });
+
+  it("requires authentication and an existing user", async () => {
+    mockAuth.mockResolvedValueOnce({ userId: null });
+    expect((await exportUserData()).status).toBe(401);
+
+    mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+    expect((await exportUserData()).status).toBe(404);
+  });
+
+  it("returns the user's data as a JSON attachment", async () => {
+    const res = await exportUserData();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Disposition")).toContain(
+      "attachment; filename=\"thrive-data-",
+    );
+    const data = await res.json();
+    expect(data.profile.email).toBe("test@example.com");
+    expect(data.preferences).toEqual({
+      weekStartDay: 1,
+      dayCount: 7,
+      theme: "dark",
+    });
+    expect(data.mealEntries).toHaveLength(1);
+    expect(data.mealEntries[0].title).toBe("Oats");
+    expect(data.mealEntries[0].userId).toBeUndefined();
+  });
+});
+
+export {};

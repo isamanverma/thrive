@@ -1,8 +1,8 @@
 "use client";
 
+import { logger } from "@/lib/logger";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarPlus, Clock, Heart, Users, X } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -85,9 +85,9 @@ export function RecipeModal({ recipeId, isOpen, onClose }: RecipeModalProps) {
         const data = await response.json();
         setRecipe(data);
       } catch (error) {
-        console.error("Error fetching recipe:", error);
+        logger.error("legacy", "Error fetching recipe:", error);
         setError(
-          error instanceof Error ? error.message : "Failed to fetch recipe",
+          error instanceof Error ? error.message : "Failed to fetch recipe"
         );
       } finally {
         setLoading(false);
@@ -147,11 +147,11 @@ export function RecipeModal({ recipeId, isOpen, onClose }: RecipeModalProps) {
   };
 
   const handleSaveToFavorites = async () => {
-    console.log("Save to favorites:", recipeId);
+    logger.debug("legacy", "Save to favorites:", recipeId);
   };
 
   const handleAddToMealPlan = async () => {
-    console.log("Add to meal plan:", recipeId);
+    logger.debug("legacy", "Add to meal plan:", recipeId);
   };
 
   const calories = recipe ? getNutrient("Calories") : null;
@@ -168,7 +168,7 @@ export function RecipeModal({ recipeId, isOpen, onClose }: RecipeModalProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
-            className="fixed inset-0 bg-black/50 backdrop-blur-md z-40"
+            className="fixed inset-0 z-40 bg-black/50"
             onClick={handleClose}
           />
 
@@ -184,15 +184,24 @@ export function RecipeModal({ recipeId, isOpen, onClose }: RecipeModalProps) {
             className="fixed inset-0 z-50 flex items-center justify-center p-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-card text-foreground rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={
+                recipe?.title
+                  ? `${recipe.title} recipe details`
+                  : "Recipe details"
+              }
+              className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border bg-card text-foreground"
+            >
               {loading ? (
                 <RecipeModalSkeleton onClose={handleClose} />
               ) : error || !recipe ? (
                 <div className="p-8 text-center">
-                  <h2 className="text-2xl font-bold text-foreground mb-4">
+                  <h2 className="mb-4 text-2xl font-bold text-foreground">
                     Recipe Not Found
                   </h2>
-                  <p className="text-muted-foreground mb-6">
+                  <p className="mb-6 text-muted-foreground">
                     {error || "The recipe you're looking for doesn't exist."}
                   </p>
                   <Button onClick={handleClose} variant="outline">
@@ -200,10 +209,10 @@ export function RecipeModal({ recipeId, isOpen, onClose }: RecipeModalProps) {
                   </Button>
                 </div>
               ) : (
-                <div className="flex flex-col h-full min-h-0">
-                  {/* Header with Back Button - Fixed */}
+                <div className="flex min-h-0 flex-1 flex-col">
+                  {/* Header with image and title - Fixed */}
                   <div className="relative flex-shrink-0">
-                    <div className="aspect-[2/1] relative overflow-hidden">
+                    <div className="relative aspect-[2/1] overflow-hidden">
                       <Image
                         src={recipe.image}
                         alt={recipe.title}
@@ -216,154 +225,148 @@ export function RecipeModal({ recipeId, isOpen, onClose }: RecipeModalProps) {
                             "https://via.placeholder.com/800x400?text=Recipe+Image";
                         }}
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
 
                       {/* Close button in top right */}
                       <button
                         onClick={handleClose}
-                        className="absolute top-4 right-4 p-2 bg-card/10 backdrop-blur-sm rounded-full hover:bg-card/20 transition-colors"
+                        aria-label="Close recipe details"
+                        className="absolute right-4 top-4 rounded-full border border-border bg-background/90 p-2 text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                       >
-                        <X className="w-5 h-5 text-white" />
+                        <X className="h-5 w-5" />
                       </button>
+                    </div>
 
-                      {/* Title */}
-                      <div className="absolute bottom-6 left-6 right-6">
-                        <h1 className="text-3xl font-bold text-white mb-2">
-                          {recipe.title}
-                        </h1>
-                        <div className="flex items-center gap-6 text-white/90">
-                          <div className="flex items-center gap-2">
-                            <Clock className="w-4 h-4" />
-                            <span className="text-sm">
-                              {recipe.readyInMinutes} min
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <Users className="w-4 h-4" />
-                            <span className="text-sm">
-                              {recipe.servings} servings
-                            </span>
-                          </div>
-                          <span className="px-3 py-1 bg-green-500 text-white rounded-full text-sm font-medium">
-                            {getMealType(recipe.dishTypes)}
+                    {/* Title and meta */}
+                    <div className="border-b border-border px-6 py-4">
+                      <h1 className="mb-2 text-2xl font-bold text-foreground sm:text-3xl">
+                        {recipe.title}
+                      </h1>
+                      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-muted-foreground">
+                        <div className="flex items-center gap-2">
+                          <Clock className="h-4 w-4" />
+                          <span className="text-sm">
+                            {recipe.readyInMinutes} min
                           </span>
                         </div>
+                        <div className="flex items-center gap-2">
+                          <Users className="h-4 w-4" />
+                          <span className="text-sm">
+                            {recipe.servings} servings
+                          </span>
+                        </div>
+                        <span className="rounded-full bg-primary px-3 py-1 text-sm font-medium text-primary-foreground">
+                          {getMealType(recipe.dishTypes)}
+                        </span>
                       </div>
                     </div>
                   </div>
 
                   {/* Content - Scrollable */}
-                  <div className="flex-1 overflow-y-auto p-6 min-h-0">
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                  <div className="min-h-0 flex-1 overflow-y-auto p-6">
+                    <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
                       {/* Main Content */}
-                      <div className="lg:col-span-2 space-y-8">
+                      <div className="space-y-8 lg:col-span-2">
                         {/* Nutrition Info */}
                         {(calories || protein || carbs) && (
-                          <Card>
-                            <CardContent className="p-6">
-                              <h3 className="text-lg font-semibold mb-4">
-                                Nutrition Information
-                              </h3>
-                              <div className="grid grid-cols-3 gap-4 text-center">
-                                {calories && (
-                                  <div className="p-3 bg-orange-50 rounded-lg">
-                                    <div className="text-2xl font-bold text-orange-600">
-                                      {Math.round(calories.amount)}
-                                    </div>
-                                    <div className="text-sm text-orange-600">
-                                      Calories
-                                    </div>
+                          <section>
+                            <h3 className="mb-4 text-lg font-semibold text-foreground">
+                              Nutrition Information
+                            </h3>
+                            <div className="grid grid-cols-3 divide-x divide-border">
+                              {calories && (
+                                <div className="px-2 text-center">
+                                  <div className="text-2xl font-bold text-primary">
+                                    {Math.round(calories.amount)}
                                   </div>
-                                )}
-                                {protein && (
-                                  <div className="p-3 bg-blue-50 rounded-lg">
-                                    <div className="text-2xl font-bold text-blue-600">
-                                      {Math.round(protein.amount)}g
-                                    </div>
-                                    <div className="text-sm text-blue-600">
-                                      Protein
-                                    </div>
+                                  <div className="mt-1 text-xs font-medium text-muted-foreground">
+                                    Calories
                                   </div>
-                                )}
-                                {carbs && (
-                                  <div className="p-3 bg-green-50 rounded-lg">
-                                    <div className="text-2xl font-bold text-orange-500">
-                                      {Math.round(carbs.amount)}g
-                                    </div>
-                                    <div className="text-sm text-orange-500">
-                                      Carbs
-                                    </div>
+                                </div>
+                              )}
+                              {protein && (
+                                <div className="px-2 text-center">
+                                  <div className="text-2xl font-bold text-primary">
+                                    {Math.round(protein.amount)}g
                                   </div>
-                                )}
-                              </div>
-                            </CardContent>
-                          </Card>
+                                  <div className="mt-1 text-xs font-medium text-muted-foreground">
+                                    Protein
+                                  </div>
+                                </div>
+                              )}
+                              {carbs && (
+                                <div className="px-2 text-center">
+                                  <div className="text-2xl font-bold text-primary">
+                                    {Math.round(carbs.amount)}g
+                                  </div>
+                                  <div className="mt-1 text-xs font-medium text-muted-foreground">
+                                    Carbs
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </section>
                         )}
 
                         {/* Summary */}
                         {recipe.summary && (
-                          <Card>
-                            <CardContent className="p-6">
-                              <h3 className="text-lg font-semibold mb-4">
-                                Description
-                              </h3>
-                              <div
-                                className="text-muted-foreground leading-relaxed"
-                                dangerouslySetInnerHTML={{
-                                  __html: recipe.summary,
-                                }}
-                              />
-                            </CardContent>
-                          </Card>
+                          <section className="border-t border-border pt-6">
+                            <h3 className="mb-4 text-lg font-semibold text-foreground">
+                              Description
+                            </h3>
+                            <div
+                              className="space-y-3 text-sm leading-relaxed text-muted-foreground sm:text-base [&_a]:text-primary [&_a]:underline [&_p]:mb-3"
+                              dangerouslySetInnerHTML={{
+                                __html: recipe.summary,
+                              }}
+                            />
+                          </section>
                         )}
 
                         {/* Instructions */}
                         {recipe.analyzedInstructions &&
                           recipe.analyzedInstructions.length > 0 && (
-                            <Card>
-                              <CardContent className="p-6">
-                                <h3 className="text-lg font-semibold mb-4">
-                                  Instructions
-                                </h3>
-                                <div className="space-y-4">
-                                  {recipe.analyzedInstructions[0].steps.map(
-                                    (step) => (
-                                      <div
-                                        key={step.number}
-                                        className="flex gap-4 p-4 bg-muted rounded-lg"
-                                      >
-                                        <div className="flex-shrink-0 w-8 h-8 bg-green-500 text-white rounded-full flex items-center justify-center text-sm font-semibold">
-                                          {step.number}
-                                        </div>
-                                        <p className="text-muted-foreground leading-relaxed">
-                                          {step.step}
-                                        </p>
+                            <section className="border-t border-border pt-6">
+                              <h3 className="mb-4 text-lg font-semibold text-foreground">
+                                Instructions
+                              </h3>
+                              <div className="divide-y divide-border">
+                                {recipe.analyzedInstructions[0].steps.map(
+                                  (step) => (
+                                    <div
+                                      key={step.number}
+                                      className="flex gap-4 py-4"
+                                    >
+                                      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                                        {step.number}
                                       </div>
-                                    ),
-                                  )}
-                                </div>
-                              </CardContent>
-                            </Card>
+                                      <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                                        {step.step}
+                                      </p>
+                                    </div>
+                                  )
+                                )}
+                              </div>
+                            </section>
                           )}
                       </div>
 
                       {/* Sidebar */}
-                      <div className="space-y-6">
+                      <div className="space-y-8 lg:border-l lg:border-border lg:pl-6">
                         {/* Action Buttons */}
                         <div className="space-y-3">
                           <Button
                             onClick={handleSaveToFavorites}
-                            className="w-full bg-red-500 hover:bg-red-600"
+                            className="h-10 w-full rounded-xl bg-primary text-primary-foreground hover:bg-primary/90"
                           >
-                            <Heart className="w-4 h-4 mr-2" />
+                            <Heart className="mr-2 h-4 w-4" />
                             Save to Favorites
                           </Button>
                           <Button
                             onClick={handleAddToMealPlan}
                             variant="outline"
-                            className="w-full"
+                            className="h-10 w-full rounded-xl"
                           >
-                            <CalendarPlus className="w-4 h-4 mr-2" />
+                            <CalendarPlus className="mr-2 h-4 w-4" />
                             Add to Meal Plan
                           </Button>
                         </div>
@@ -371,68 +374,63 @@ export function RecipeModal({ recipeId, isOpen, onClose }: RecipeModalProps) {
                         {/* Ingredients */}
                         {recipe.extendedIngredients &&
                           recipe.extendedIngredients.length > 0 && (
-                            <Card>
-                              <CardContent className="p-6">
-                                <h3 className="text-lg font-semibold mb-4">
-                                  Ingredients
-                                </h3>
-                                <div className="space-y-3">
-                                  {recipe.extendedIngredients.map(
-                                    (ingredient) => (
-                                      <div
-                                        key={ingredient.id}
-                                        className="flex items-center gap-3 p-3 bg-muted rounded-lg"
-                                      >
-                                        <div className="w-8 h-8 bg-card rounded-lg flex items-center justify-center overflow-hidden">
-                                          <Image
-                                            src={getIngredientImageUrl(
-                                              ingredient,
-                                            )}
-                                            alt={ingredient.name}
-                                            width={24}
-                                            height={24}
-                                            className="object-cover"
-                                            onError={(e) => {
-                                              const target =
-                                                e.target as HTMLImageElement;
-                                              if (
-                                                !target.src.includes(
-                                                  "placeholder",
-                                                )
-                                              ) {
-                                                const altName =
-                                                  ingredient.name
-                                                    ?.toLowerCase()
-                                                    .replace(/\s+/g, "-")
-                                                    .replace(
-                                                      /[^a-z0-9-]/g,
-                                                      "",
-                                                    ) || "ingredient";
-                                                target.src = `https://spoonacular.com/cdn/ingredients_100x100/${altName}.png`;
+                            <section>
+                              <h3 className="mb-2 text-lg font-semibold text-foreground">
+                                Ingredients
+                              </h3>
+                              <div className="divide-y divide-border">
+                                {recipe.extendedIngredients.map(
+                                  (ingredient) => (
+                                    <div
+                                      key={ingredient.id}
+                                      className="flex items-center gap-3 py-2.5"
+                                    >
+                                      <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-muted">
+                                        <Image
+                                          src={getIngredientImageUrl(
+                                            ingredient
+                                          )}
+                                          alt={ingredient.name}
+                                          width={24}
+                                          height={24}
+                                          className="object-cover"
+                                          onError={(e) => {
+                                            const target =
+                                              e.target as HTMLImageElement;
+                                            if (
+                                              !target.src.includes(
+                                                "placeholder"
+                                              )
+                                            ) {
+                                              const altName =
+                                                ingredient.name
+                                                  ?.toLowerCase()
+                                                  .replace(/\s+/g, "-")
+                                                  .replace(/[^a-z0-9-]/g, "") ||
+                                                "ingredient";
+                                              target.src = `https://spoonacular.com/cdn/ingredients_100x100/${altName}.png`;
 
-                                                target.onerror = () => {
-                                                  target.src =
-                                                    "https://via.placeholder.com/32x32/f3f4f6/9ca3af?text=🥘";
-                                                };
-                                              }
-                                            }}
-                                          />
+                                              target.onerror = () => {
+                                                target.src =
+                                                  "https://via.placeholder.com/32x32/f3f4f6/9ca3af?text=🥘";
+                                              };
+                                            }
+                                          }}
+                                        />
+                                      </div>
+                                      <div className="flex-1">
+                                        <div className="text-sm font-medium text-foreground">
+                                          {ingredient.name}
                                         </div>
-                                        <div className="flex-1">
-                                          <div className="text-sm font-medium text-foreground">
-                                            {ingredient.name}
-                                          </div>
-                                          <div className="text-xs text-muted-foreground">
-                                            {ingredient.amount}{" "}
-                                            {ingredient.unit}
-                                          </div>
+                                        <div className="text-xs text-muted-foreground">
+                                          {ingredient.amount} {ingredient.unit}
                                         </div>
                                       </div>
-                                    ),
-                                  )}
-                                </div>
-                              </CardContent>
-                            </Card>
+                                    </div>
+                                  )
+                                )}
+                              </div>
+                            </section>
                           )}
                       </div>
                     </div>
@@ -449,55 +447,53 @@ export function RecipeModal({ recipeId, isOpen, onClose }: RecipeModalProps) {
 
 function RecipeModalSkeleton({ onClose }: { onClose: () => void }) {
   return (
-    <div className="flex flex-col h-full min-h-0">
+    <div className="flex min-h-0 flex-1 flex-col">
       {/* Header Skeleton - Fixed */}
       <div className="relative flex-shrink-0">
-        <div className="aspect-[2/1] bg-muted animate-pulse relative">
+        <div className="relative aspect-[2/1] overflow-hidden bg-muted">
+          <Skeleton className="h-full w-full rounded-none" />
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 p-2 bg-card/10 backdrop-blur-sm rounded-full"
+            aria-label="Close recipe details"
+            className="absolute right-4 top-4 rounded-full border border-border bg-background/90 p-2 text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <X className="w-5 h-5 text-white" />
+            <X className="h-5 w-5" />
           </button>
-          <div className="absolute bottom-6 left-6 right-6">
-            <div className="h-8 bg-card/20 rounded w-3/4 mb-2" />
-            <div className="h-4 bg-card/20 rounded w-1/2" />
-          </div>
+        </div>
+        <div className="space-y-3 border-b border-border px-6 py-4">
+          <Skeleton className="h-8 w-3/4" />
+          <Skeleton className="h-4 w-1/2" />
         </div>
       </div>
 
       {/* Content Skeleton - Scrollable */}
-      <div className="flex-1 overflow-y-auto p-6 min-h-0">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-8">
+      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <div className="space-y-8 lg:col-span-2">
             {[...Array(3)].map((_, i) => (
-              <Card key={i}>
-                <CardContent className="p-6">
-                  <Skeleton className="h-6 w-48 mb-4" />
-                  <div className="space-y-2">
-                    <Skeleton className="h-4 w-full" />
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-4 w-1/2" />
-                  </div>
-                </CardContent>
-              </Card>
+              <div key={i}>
+                <Skeleton className="mb-4 h-6 w-48" />
+                <div className="space-y-2.5">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="h-4 w-1/2" />
+                </div>
+              </div>
             ))}
           </div>
-          <div className="space-y-6">
+          <div className="space-y-8 lg:border-l lg:border-border lg:pl-6">
             <div className="space-y-3">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full rounded-xl" />
+              <Skeleton className="h-10 w-full rounded-xl" />
             </div>
-            <Card>
-              <CardContent className="p-6">
-                <Skeleton className="h-6 w-32 mb-4" />
-                <div className="space-y-3">
-                  {[...Array(5)].map((_, i) => (
-                    <Skeleton key={i} className="h-12 w-full" />
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+            <div>
+              <Skeleton className="mb-4 h-6 w-32" />
+              <div className="space-y-3">
+                {[...Array(5)].map((_, i) => (
+                  <Skeleton key={i} className="h-10 w-full rounded-lg" />
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </div>

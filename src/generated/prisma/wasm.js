@@ -136,6 +136,41 @@ exports.Prisma.UserScalarFieldEnum = {
   diet_preference: 'diet_preference'
 };
 
+exports.Prisma.ExercisePlanScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  name: 'name',
+  focus: 'focus',
+  difficulty: 'difficulty',
+  durationMinutes: 'durationMinutes',
+  frequencyPerWeek: 'frequencyPerWeek',
+  description: 'description',
+  isActive: 'isActive',
+  completed: 'completed',
+  completedAt: 'completedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.ExercisePlanItemScalarFieldEnum = {
+  id: 'id',
+  planId: 'planId',
+  dayOfWeek: 'dayOfWeek',
+  order: 'order',
+  name: 'name',
+  category: 'category',
+  muscleGroup: 'muscleGroup',
+  sets: 'sets',
+  reps: 'reps',
+  durationMinutes: 'durationMinutes',
+  calories: 'calories',
+  notes: 'notes',
+  completed: 'completed',
+  completedAt: 'completedAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.MealEntryScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -298,6 +333,8 @@ exports.RecipeDifficulty = exports.$Enums.RecipeDifficulty = {
 
 exports.Prisma.ModelName = {
   User: 'User',
+  ExercisePlan: 'ExercisePlan',
+  ExercisePlanItem: 'ExercisePlanItem',
   MealEntry: 'MealEntry',
   UserPreference: 'UserPreference',
   UserRecipe: 'UserRecipe',

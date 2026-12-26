@@ -33,36 +33,47 @@ export function RecipeInstructions({
 
   return (
     <div>
-      <h3 className="mb-6 text-3xl font-bold text-foreground">Preparation</h3>
-      <div className="prose prose-lg max-w-none text-muted-foreground">
-        {hasInstructions ? (
-          <ol className="list-decimal space-y-6 pl-6">
-            {instructions[0].steps.map((step) => (
-              <li key={step.number} className="text-muted-foreground">
-                <strong className="text-foreground font-semibold">
-                  Step {step.number}:
-                </strong>{" "}
-                {step.step}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <div className="text-center py-6">
-            <p className="text-muted-foreground mb-4">
-              No detailed instructions available for this recipe.
-            </p>
-            {sourceUrl && (
-              <Link
-                href={sourceUrl}
-                target="_blank"
-                className="text-green-600 hover:text-orange-700 underline font-medium"
-              >
-                View original recipe
-              </Link>
-            )}
-          </div>
-        )}
+      <div className="mb-6 flex items-center gap-3">
+        <span className="h-6 w-1 rounded-full bg-primary" aria-hidden="true" />
+        <h3 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          Preparation
+        </h3>
       </div>
+      {hasInstructions ? (
+        <ol className="divide-y divide-border">
+          {instructions[0].steps.map((step) => (
+            <li key={step.number}>
+              <div className="flex gap-4 py-4">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                  {step.number}
+                </div>
+                <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  <strong className="font-semibold text-foreground">
+                    Step {step.number}:
+                  </strong>{" "}
+                  {step.step}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div className="py-10 text-center">
+          <p className="mb-4 text-muted-foreground">
+            No detailed instructions available for this recipe.
+          </p>
+          {sourceUrl && (
+            <Link
+              href={sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary underline underline-offset-4 transition-colors hover:text-primary/80"
+            >
+              View original recipe
+            </Link>
+          )}
+        </div>
+      )}
     </div>
   );
 }

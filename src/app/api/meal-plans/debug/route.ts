@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@clerk/nextjs/server";
@@ -62,7 +63,7 @@ export async function GET() {
       })),
     });
   } catch (error) {
-    console.error("Error in debug endpoint:", error);
+    logger.error("legacy", "Error in debug endpoint:", error);
     return NextResponse.json(
       { error: "Failed to fetch debug info" },
       { status: 500 },

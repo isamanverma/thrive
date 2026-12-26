@@ -332,7 +332,7 @@ export function MealDrawer({
                 <>
                   {frequentResults.length > 0 && (
                     <div className="space-y-1">
-                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                      <p className="text-xs font-medium text-muted-foreground">
                         Frequently Added
                       </p>
                       <div className="max-h-40 overflow-y-auto space-y-1 rounded-lg border border-border p-1">
@@ -376,7 +376,7 @@ export function MealDrawer({
 
                   {suggestedResults.length > 0 && (
                     <div className="space-y-1">
-                      <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                      <p className="text-xs font-medium text-muted-foreground">
                         Suggested for {mealType}
                       </p>
                       <div className="max-h-48 overflow-y-auto space-y-1 rounded-lg border border-border p-1">
@@ -425,7 +425,7 @@ export function MealDrawer({
           {/* Search Results */}
           {searchResults.length > 0 && (
             <div className="space-y-1">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <p className="text-xs font-medium text-muted-foreground">
                 Search Results
               </p>
               <div className="max-h-48 overflow-y-auto space-y-1 rounded-lg border border-border p-1">
@@ -469,7 +469,7 @@ export function MealDrawer({
           {/* Added Dishes */}
           {dishes.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
+              <p className="text-xs font-medium text-muted-foreground">
                 Added ({dishes.length})
               </p>
               <AnimatePresence mode="popLayout">

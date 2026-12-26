@@ -1,6 +1,7 @@
 // Utility for handling user data synchronization and retry logic
 
 import { UserData } from './api';
+import { logger } from './logger';
 
 export interface PendingUserData {
   userData: UserData;
@@ -23,9 +24,9 @@ export function storePendingUserData(userData: UserData): void {
     localStorage.setItem(PENDING_DATA_KEY, JSON.stringify(userData));
     localStorage.setItem(PENDING_TIMESTAMP_KEY, Date.now().toString());
     localStorage.setItem(PENDING_RETRY_COUNT_KEY, '0');
-    console.log('Stored pending user data for later sync');
+    logger.debug("user-sync", "Stored pending user data");
   } catch (error) {
-    console.error('Failed to store pending user data:', error);
+    logger.warn("user-sync", "Failed to store pending user data", error);
   }
 }
 
@@ -54,7 +55,7 @@ export function getPendingUserData(): PendingUserData | null {
       retryCount: parsedRetryCount,
     };
   } catch (error) {
-    console.error('Failed to retrieve pending user data:', error);
+    logger.warn("user-sync", "Failed to retrieve pending user data", error);
     clearPendingUserData();
     return null;
   }
@@ -67,9 +68,9 @@ export function clearPendingUserData(): void {
     localStorage.removeItem(PENDING_DATA_KEY);
     localStorage.removeItem(PENDING_TIMESTAMP_KEY);
     localStorage.removeItem(PENDING_RETRY_COUNT_KEY);
-    console.log('Cleared pending user data');
+    logger.debug("user-sync", "Cleared pending user data");
   } catch (error) {
-    console.error('Failed to clear pending user data:', error);
+    logger.warn("user-sync", "Failed to clear pending user data", error);
   }
 }
 
@@ -93,7 +94,7 @@ export async function attemptUserDataSync(): Promise<boolean> {
   if (!pendingData || !shouldRetrySync()) return false;
   
   try {
-    console.log('Attempting to sync pending user data...');
+    logger.debug("user-sync", "Syncing pending user data");
     
     const response = await fetch('/api/users', {
       method: 'POST',
@@ -111,23 +112,23 @@ export async function attemptUserDataSync(): Promise<boolean> {
         // Update retry count and timestamp
         localStorage.setItem(PENDING_RETRY_COUNT_KEY, (pendingData.retryCount + 1).toString());
         localStorage.setItem(PENDING_TIMESTAMP_KEY, Date.now().toString());
-        console.log('Sync attempt resulted in fallback, will retry later');
+        logger.debug("user-sync", "Fallback response; will retry later");
         return false;
       } else {
         // Successfully synced
         clearPendingUserData();
-        console.log('Successfully synced pending user data');
+        logger.debug("user-sync", "Synced pending user data");
         return true;
       }
     } else {
       // Update retry count
       localStorage.setItem(PENDING_RETRY_COUNT_KEY, (pendingData.retryCount + 1).toString());
       localStorage.setItem(PENDING_TIMESTAMP_KEY, Date.now().toString());
-      console.log('Sync attempt failed, will retry later');
+      logger.debug("user-sync", "Sync attempt failed; will retry later");
       return false;
     }
   } catch (error) {
-    console.error('Error during user data sync:', error);
+    logger.warn("user-sync", "Error syncing user data", error);
     
     // Update retry count on error
     if (pendingData.retryCount < MAX_RETRY_ATTEMPTS) {
@@ -136,7 +137,7 @@ export async function attemptUserDataSync(): Promise<boolean> {
     } else {
       // Max retries reached, clear the data
       clearPendingUserData();
-      console.log('Max retry attempts reached, clearing pending data');
+      logger.debug("user-sync", "Max retries reached; clearing pending data");
     }
     
     return false;

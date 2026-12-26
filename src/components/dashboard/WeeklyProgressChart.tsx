@@ -18,7 +18,7 @@ interface WeeklyProgressChartProps {
 const chartConfig = {
   meals: {
     label: "Meals",
-    color: "hsl(142 76% 36%)", // Green for meals
+    color: "hsl(24 95% 53%)", // Warm orange for meals
   },
   exercise: {
     label: "Exercise",
@@ -30,7 +30,7 @@ export function WeeklyProgressChart({
   mealData,
   exerciseData,
   labels,
-  adherence,
+  adherence: _adherence,
 }: WeeklyProgressChartProps) {
   // Transform the data into the format expected by recharts
   const chartData = labels.map((label, index) => ({
@@ -41,8 +41,11 @@ export function WeeklyProgressChart({
   }));
 
   return (
-    <div className="h-56">
-      <ChartContainer config={chartConfig} className="h-full w-full">
+    <div className="relative h-56">
+      <ChartContainer
+        config={chartConfig}
+        className="relative h-full w-full [&_.recharts-cartesian-grid_line]:stroke-border/60"
+      >
         <LineChart
           accessibilityLayer
           data={chartData}
@@ -75,7 +78,7 @@ export function WeeklyProgressChart({
             dataKey="meals"
             type="monotone"
             stroke="var(--color-meals)"
-            strokeWidth={2.5}
+            strokeWidth={2.75}
             dot={{
               fill: "var(--color-meals)",
               strokeWidth: 0,
@@ -85,14 +88,14 @@ export function WeeklyProgressChart({
               r: 5,
               stroke: "var(--color-meals)",
               strokeWidth: 2,
-              fill: "white",
+              fill: "var(--card)",
             }}
           />
           <Line
             dataKey="exercise"
             type="monotone"
             stroke="var(--color-exercise)"
-            strokeWidth={2.5}
+            strokeWidth={2.75}
             dot={{
               fill: "var(--color-exercise)",
               strokeWidth: 0,
@@ -102,7 +105,7 @@ export function WeeklyProgressChart({
               r: 5,
               stroke: "var(--color-exercise)",
               strokeWidth: 2,
-              fill: "white",
+              fill: "var(--card)",
             }}
           />
         </LineChart>

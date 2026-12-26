@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -296,7 +297,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof SyntaxError) {
       return jsonError("Invalid JSON body", 400);
     }
-    console.error("POST /api/meals/parse error:", error);
+    logger.error("api/meals/parse", "Request failed", error);
     return jsonError("Failed to parse meal", 500);
   }
 }

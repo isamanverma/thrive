@@ -1,5 +1,6 @@
 "use client";
 
+import { logger } from "@/lib/logger";
 import {
   Bookmark,
   ChefHat,
@@ -9,13 +10,6 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Recipe, addUserRecipe, searchRecipes } from "@/lib/api";
 
 import { Button } from "@/components/ui/button";
@@ -24,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface RecipeSearchProps {
   className?: string;
@@ -50,7 +45,7 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
       setRecipes(response.results);
       setTotalResults(response.totalResults);
     } catch (error) {
-      console.error("Search error:", error);
+      logger.error("legacy", "Search error:", error);
       alert("Failed to search recipes. Please try again.");
     } finally {
       setLoading(false);
@@ -67,7 +62,7 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
       await addUserRecipe(recipeId, "liked");
       alert("Recipe added to your liked recipes!");
     } catch (error) {
-      console.error("Like error:", error);
+      logger.error("legacy", "Like error:", error);
       alert("Failed to like recipe. Please try again.");
     }
   };
@@ -77,7 +72,7 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
       await addUserRecipe(recipeId, "saved");
       alert("Recipe saved to your collection!");
     } catch (error) {
-      console.error("Save error:", error);
+      logger.error("legacy", "Save error:", error);
       alert("Failed to save recipe. Please try again.");
     }
   };
@@ -87,7 +82,7 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
       await addUserRecipe(recipeId, "cooked");
       alert("Recipe marked as cooked!");
     } catch (error) {
-      console.error("Cook error:", error);
+      logger.error("legacy", "Cook error:", error);
       alert("Failed to mark recipe as cooked. Please try again.");
     }
   };
@@ -101,29 +96,31 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
     <div className={className}>
       <div className="mb-6">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="text"
             placeholder="Search for recipes... (e.g., 'pasta', 'chicken curry', 'vegetarian')"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-            className="pl-10 pr-24 h-12 text-base border-2 focus:border-orange-500 transition-colors"
+            className="h-12 rounded-xl border border-border bg-background pl-11 pr-32 text-base placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
           />
-          <Button
-            onClick={handleSearch}
-            disabled={loading}
-            className="absolute right-2 top-1/2 transform -translate-y-1/2 bg-orange-500 hover:bg-orange-700"
-            size="sm"
-          >
-            {loading ? "Searching..." : "Search"}
-          </Button>
+          <div className="absolute right-1.5 top-1/2 -translate-y-1/2">
+            <button
+              type="button"
+              onClick={handleSearch}
+              disabled={loading}
+              className="h-9 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? "Searching..." : "Search"}
+            </button>
+          </div>
         </div>
       </div>
 
       {totalResults > 0 && (
         <div className="mb-6">
-          <p className="text-sm text-muted-foreground bg-muted/50 px-3 py-2 rounded-lg inline-block">
+          <p className="inline-flex items-baseline gap-1.5 text-sm text-muted-foreground">
             Found{" "}
             <span className="font-semibold text-foreground">
               {totalResults}
@@ -133,46 +130,45 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {recipes.map((recipe) => (
-          <Card
+          <div
             key={recipe.id}
-            className="group overflow-hidden hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border-0 bg-card dark:bg-card shadow-md"
+            className="flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card"
           >
-            <div className="aspect-video relative overflow-hidden">
+            <div className="relative aspect-video overflow-hidden">
               <Image
                 src={recipe.image}
                 alt={recipe.title}
                 fill
                 sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                className="object-cover transition-transform duration-300 group-hover:scale-105"
+                className="object-cover"
                 onError={(e) => {
                   const target = e.target as HTMLImageElement;
                   target.src =
                     "https://via.placeholder.com/300x200?text=Recipe+Image";
                 }}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
             </div>
 
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg line-clamp-2 group-hover:text-orange-500 transition-colors">
-                {recipe.title}
-              </CardTitle>
-              <CardDescription className="line-clamp-2 text-sm leading-relaxed">
-                {recipe.summary?.replace(/<[^>]*>/g, "") ||
-                  "Delicious recipe to try!"}
-              </CardDescription>
-            </CardHeader>
+            <div className="flex flex-1 flex-col gap-3 p-4">
+              <div>
+                <h3 className="line-clamp-2 text-lg font-semibold leading-snug text-foreground">
+                  {recipe.title}
+                </h3>
+                <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                  {recipe.summary?.replace(/<[^>]*>/g, "") ||
+                    "Delicious recipe to try!"}
+                </p>
+              </div>
 
-            <CardContent className="space-y-4">
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
                 <div className="flex items-center gap-1.5">
-                  <Clock className="w-4 h-4" />
+                  <Clock className="h-4 w-4" />
                   <span>{recipe.readyInMinutes || 30} min</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <Users className="w-4 h-4" />
+                  <Users className="h-4 w-4" />
                   <span>{recipe.servings || 4} servings</span>
                 </div>
               </div>
@@ -181,7 +177,7 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
                 {recipe.diets?.slice(0, 2).map((diet) => (
                   <span
                     key={diet}
-                    className="px-2.5 py-1 bg-green-50 text-orange-700 dark:bg-green-950 dark:text-green-300 rounded-full text-xs font-medium"
+                    className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"
                   >
                     {diet}
                   </span>
@@ -189,20 +185,20 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
                 {recipe.cuisines?.slice(0, 1).map((cuisine) => (
                   <span
                     key={cuisine}
-                    className="px-2.5 py-1 border border-border rounded-full text-xs font-medium bg-background"
+                    className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
                   >
                     {cuisine}
                   </span>
                 ))}
               </div>
 
-              <div className="flex justify-between items-center pt-2">
+              <div className="mt-auto flex items-center justify-between gap-2 pt-2">
                 <div className="flex gap-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => handleViewRecipe(recipe.id)}
-                    className="hover:bg-orange-50 hover:border-green-200 hover:text-orange-700 transition-colors"
+                    className="rounded-lg"
                   >
                     Quick View
                   </Button>
@@ -210,11 +206,16 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
                     variant="ghost"
                     size="sm"
                     asChild
-                    className="p-2 hover:bg-muted hover:text-foreground transition-colors"
+                    className="p-2 transition-colors hover:bg-muted hover:text-foreground"
                     title="Open in new page"
                   >
-                    <Link href={getRecipeUrl(recipe.id)} target="_blank">
-                      <ExternalLink className="w-4 h-4" />
+                    <Link
+                      href={getRecipeUrl(recipe.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open in new page"
+                    >
+                      <ExternalLink className="h-4 w-4" />
                     </Link>
                   </Button>
                 </div>
@@ -224,55 +225,61 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
                     variant="ghost"
                     size="sm"
                     onClick={() => handleLikeRecipe(recipe.id)}
-                    className="p-2 hover:bg-red-50 hover:text-red-600 transition-colors"
+                    aria-label="Like recipe"
+                    title="Like recipe"
+                    className="p-2 transition-colors hover:bg-destructive/10 hover:text-destructive"
                   >
-                    <Heart className="w-4 h-4" />
+                    <Heart className="h-4 w-4" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => handleSaveRecipe(recipe.id)}
-                    className="p-2 hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                    aria-label="Save recipe"
+                    title="Save recipe"
+                    className="p-2 transition-colors hover:bg-primary/10 hover:text-primary"
                   >
-                    <Bookmark className="w-4 h-4" />
+                    <Bookmark className="h-4 w-4" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => handleCookRecipe(recipe.id)}
-                    className="p-2 hover:bg-orange-50 hover:text-orange-500 transition-colors"
+                    aria-label="Mark as cooked"
+                    title="Mark as cooked"
+                    className="p-2 transition-colors hover:bg-primary/10 hover:text-primary"
                   >
-                    <ChefHat className="w-4 h-4" />
+                    <ChefHat className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         ))}
       </div>
 
       {loading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {[...Array(6)].map((_, i) => (
-            <Card key={i} className="overflow-hidden border-0 shadow-md">
-              <div className="aspect-video bg-muted animate-pulse" />
-              <CardHeader className="space-y-3">
-                <div className="h-5 bg-muted rounded animate-pulse" />
-                <div className="h-4 bg-muted rounded animate-pulse w-3/4" />
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="h-3 bg-muted rounded animate-pulse" />
-                <div className="h-3 bg-muted rounded animate-pulse w-1/2" />
-                <div className="flex justify-between items-center pt-2">
-                  <div className="h-8 w-20 bg-muted rounded animate-pulse" />
-                  <div className="flex gap-1">
-                    <div className="h-8 w-8 bg-muted rounded animate-pulse" />
-                    <div className="h-8 w-8 bg-muted rounded animate-pulse" />
-                    <div className="h-8 w-8 bg-muted rounded animate-pulse" />
+            <div
+              key={i}
+              className="overflow-hidden rounded-2xl border border-border bg-card"
+            >
+              <Skeleton className="aspect-video w-full rounded-none" />
+              <div className="space-y-3 p-4">
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-2/3" />
+                <div className="flex items-center justify-between pt-2">
+                  <Skeleton className="h-8 w-24 rounded-xl" />
+                  <div className="flex gap-1.5">
+                    <Skeleton className="h-8 w-8 rounded-lg" />
+                    <Skeleton className="h-8 w-8 rounded-lg" />
+                    <Skeleton className="h-8 w-8 rounded-lg" />
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           ))}
         </div>
       )}
@@ -282,11 +289,13 @@ export function RecipeSearch({ className }: RecipeSearchProps) {
         recipes.length === 0 &&
         totalResults === 0 &&
         searchQuery && (
-          <div className="text-center py-12">
-            <div className="mx-auto w-24 h-24 bg-muted rounded-full flex items-center justify-center mb-4">
-              <Search className="w-8 h-8 text-muted-foreground" />
+          <div className="py-12 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+              <Search className="h-7 w-7 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-semibold mb-2">No recipes found</h3>
+            <h3 className="mb-2 text-lg font-semibold text-foreground">
+              No recipes found
+            </h3>
             <p className="text-muted-foreground">
               Try searching with different keywords or check your spelling.
             </p>

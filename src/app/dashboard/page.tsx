@@ -1,23 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
-  ChevronLeft,
-  ChevronRight,
+  Check,
   Dumbbell,
   Coffee,
   UtensilsCrossed,
   Utensils,
   Cookie,
-  ChevronDown,
-  ChevronUp,
   Plus,
 } from "lucide-react";
-import { addDays, isToday as isTodayFn } from "date-fns";
-import { motion } from "motion/react";
+import { isToday as isTodayFn } from "date-fns";
 
-import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
-import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { DashboardDateNav } from "@/components/dashboard/DashboardDateNav";
 import { MealCard } from "@/components/dashboard/MealCard";
 import {
   ExerciseCard,
@@ -25,13 +20,13 @@ import {
 } from "@/components/dashboard/ExerciseCard";
 import { DailyProgressPanel } from "@/components/dashboard/DailyProgressPanel";
 import { MealComposerModal } from "@/components/meals";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { toLocalDateKey } from "@/lib/mealDate";
 import type { MealEntryView, Slot } from "@/lib/mealEntry";
 import { useMemo } from "react";
+import { cn } from "@/lib/utils";
 
 const dummyExercises: Exercise[] = [
   {
@@ -52,6 +47,13 @@ const dummyExercises: Exercise[] = [
   },
 ];
 
+const mealSlots = [
+  { label: "Breakfast", slot: "breakfast", icon: Coffee },
+  { label: "Lunch", slot: "lunch", icon: UtensilsCrossed },
+  { label: "Dinner", slot: "dinner", icon: Utensils },
+  { label: "Snack", slot: "snack", icon: Cookie },
+] as const;
+
 function inferSlot(date: Date): Slot {
   if (!isTodayFn(date)) return "breakfast";
   const hour = new Date().getHours();
@@ -63,17 +65,24 @@ function inferSlot(date: Date): Slot {
 
 function ProgressPanelSkeleton() {
   return (
-    <div className="border-t border-b py-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex items-center gap-6 px-4 py-3 md:py-0">
-            <Skeleton className="w-20 h-20 md:w-28 md:h-28 rounded-full shrink-0" />
-            <div className="space-y-2">
-              <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-6 w-24" />
-            </div>
-          </div>
-        ))}
+    <div className="rounded-2xl border border-border/70 bg-card p-5">
+      <div className="flex items-center justify-between gap-4">
+        <div className="space-y-2.5">
+          <Skeleton className="h-3 w-24" />
+          <Skeleton className="h-9 w-32" />
+          <Skeleton className="h-3 w-20" />
+        </div>
+        <Skeleton className="size-20 shrink-0 rounded-full md:size-24" />
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-4 border-t border-border/60 pt-4">
+        <div className="space-y-2">
+          <Skeleton className="h-3 w-14" />
+          <Skeleton className="h-5 w-24" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="h-3 w-16" />
+          <Skeleton className="h-2 w-full" />
+        </div>
       </div>
     </div>
   );
@@ -81,14 +90,15 @@ function ProgressPanelSkeleton() {
 
 function MealSkeleton() {
   return (
-    <div className="space-y-3">
+    <div className="space-y-1">
       {[1, 2, 3].map((i) => (
-        <div key={i} className="flex items-center gap-4 py-3">
-          <Skeleton className="h-12 w-12 rounded-lg shrink-0" />
+        <div key={i} className="flex items-center gap-3 px-2.5 py-2">
+          <Skeleton className="size-11 shrink-0 rounded-lg" />
           <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-4 w-16" />
+            <Skeleton className="h-3.5 w-32" />
+            <Skeleton className="h-2.5 w-20" />
           </div>
+          <Skeleton className="size-8 rounded-full" />
         </div>
       ))}
     </div>
@@ -100,25 +110,9 @@ export default function DashboardPage() {
   const { data, loading, error, toggleMeal, removeMeal, refetch } =
     useDashboardData(selectedDate);
   const [exercises] = useState(dummyExercises);
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(
-    {},
-  );
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerSlot, setComposerSlot] = useState<Slot | undefined>(undefined);
   const [editingEntry, setEditingEntry] = useState<MealEntryView | null>(null);
-
-  const toggleGroup = (type: string) => {
-    setExpandedGroups((prev) => ({ ...prev, [type]: !prev[type] }));
-  };
-
-  const mealIcons = {
-    Breakfast: Coffee,
-    Lunch: UtensilsCrossed,
-    Dinner: Utensils,
-    Snack: Cookie,
-  };
-
-  const isToday = isTodayFn(selectedDate);
 
   const mealData = useMemo(
     () =>
@@ -187,248 +181,300 @@ export default function DashboardPage() {
     await removeMeal(id);
   };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <main className="flex-1 overflow-y-auto px-4 py-6 max-w-7xl mx-auto">
-          <Skeleton className="h-8 w-48 mb-6" />
-          <ProgressPanelSkeleton />
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
-            <div className="md:col-span-2">
-              <Skeleton className="h-6 w-20 mb-4" />
-              <MealSkeleton />
-            </div>
-            <div>
-              <Skeleton className="h-6 w-20 mb-4" />
-              <MealSkeleton />
-            </div>
+  const mealsCompleted = mealData.filter((meal) => meal.completed).length;
+
+  const renderShell = (content: ReactNode) => (
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      <div className="mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col gap-4 overflow-y-auto px-0 pb-28 sm:gap-5 lg:overflow-hidden lg:pb-0">
+        <div className="relative flex shrink-0 justify-center">
+          <DashboardDateNav
+            selectedDate={selectedDate}
+            onSelectDate={setSelectedDate}
+          />
+          <div className="absolute right-0 top-0 hidden lg:block">
+            <Button
+              type="button"
+              onClick={() => openCreate()}
+              className="h-9 gap-2 rounded-full px-4 text-sm"
+            >
+              <Plus className="size-4" />
+              Log meal
+            </Button>
           </div>
-        </main>
+        </div>
+        {content}
       </div>
+    </div>
+  );
+
+  if (loading) {
+    return renderShell(
+      <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-6">
+        <div className="order-2 flex min-w-0 flex-col lg:order-1 lg:col-span-7 lg:min-h-0">
+          <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4">
+            <div className="space-y-2">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-7 w-24" />
+            </div>
+            <Skeleton className="h-4 w-24" />
+          </div>
+          <div className="space-y-4">
+            {[0, 1, 2, 3].map((index) => (
+              <div
+                key={index}
+                className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-4"
+              >
+                <Skeleton className="size-9 rounded-full" />
+                <div className="space-y-1">
+                  <Skeleton className="h-4 w-24" />
+                  <MealSkeleton />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="contents lg:order-2 lg:flex lg:min-w-0 lg:min-h-0 lg:col-span-5 lg:flex-col lg:gap-5">
+          <div className="order-1 min-w-0">
+            <ProgressPanelSkeleton />
+          </div>
+          <div className="order-3 min-w-0 space-y-3">
+            <div className="flex items-end justify-between gap-3 border-b border-border/60 pb-3">
+              <div className="space-y-2">
+                <Skeleton className="h-3 w-16" />
+                <Skeleton className="h-6 w-24" />
+              </div>
+              <Skeleton className="h-3 w-20" />
+            </div>
+            {[0, 1].map((index) => (
+              <Skeleton key={index} className="h-32 w-full rounded-2xl" />
+            ))}
+          </div>
+        </div>
+      </div>,
     );
   }
 
   if (error && !data) {
-    return (
-      <div className="min-h-screen bg-background">
-        <main className="flex-1 overflow-y-auto px-4 py-6 max-w-7xl mx-auto">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-            <DashboardHeader />
-          </div>
-          <div className="border border-destructive/50 rounded-lg p-4">
-            <p className="text-sm text-destructive">
-              Failed to load dashboard data: {error}
-            </p>
-          </div>
-        </main>
-      </div>
+    return renderShell(
+      <div className="rounded-xl border border-destructive/30 bg-destructive/[0.06] p-5">
+        <p className="text-sm font-medium text-destructive">
+          Failed to load dashboard data: {error}
+        </p>
+      </div>,
     );
   }
 
-  return (
-    <div className="min-h-screen bg-background">
-      <main className="flex-1 overflow-y-auto px-4 py-6 max-w-7xl mx-auto pb-24">
-        {/* Top bar */}
-        <div className="flex flex-col gap-4 mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <DashboardHeader />
-            <Button
-              type="button"
-              size="lg"
-              onClick={() => openCreate()}
-              className="rounded-full"
-            >
-              <Plus className="h-4 w-4" />
-              Log meal
-            </Button>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setSelectedDate(addDays(selectedDate, -1))}
-              className="h-8 w-8"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </Button>
-            <DateRangePicker
-              value={{ from: selectedDate, to: selectedDate }}
-              onChange={(range) => setSelectedDate(range.from)}
-              dayCount={1}
-            />
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setSelectedDate(addDays(selectedDate, 1))}
-              className="h-8 w-8"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </Button>
+  return renderShell(
+    <>
+      {error && (
+        <p
+          role="alert"
+          className="shrink-0 rounded-2xl border border-destructive/30 bg-destructive/[0.07] px-4 py-2.5 text-xs font-medium text-destructive"
+        >
+          {error}
+        </p>
+      )}
 
-            {!isToday && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setSelectedDate(new Date())}
-                className="text-xs font-medium h-8 ml-1"
-              >
-                Today
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {error && (
-          <p
-            role="alert"
-            className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          >
-            {error}
-          </p>
-        )}
-
-        {/* Daily Progress Panel */}
-        {data && (
-          <DailyProgressPanel
-            caloriesConsumed={caloriesConsumed}
-            caloriesTarget={data.stats.targets.calories}
-            meals={mealStatuses}
-            exerciseDuration={exerciseDuration}
-            exerciseCompleted={exerciseCompleted}
-            exerciseTotal={exerciseTotal}
-          />
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-          {/* Meals */}
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <h3 className="text-lg font-semibold">Meals</h3>
-              <Badge variant="secondary">{mealData.length} today</Badge>
+      <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-6">
+        {/* Meals timeline */}
+        <section className="order-2 flex min-w-0 flex-col lg:order-1 lg:col-span-7 lg:min-h-0">
+          <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Today&apos;s log
+              </p>
+              <h2 className="mt-1 font-heading text-xl font-semibold tracking-tight sm:text-2xl">
+                Meals
+              </h2>
             </div>
-            {mealData.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center rounded-2xl border border-dashed border-border">
-                <p className="text-sm text-muted-foreground mb-4">
-                  No meals logged for this day.
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => openCreate()}
-                >
-                  <Plus className="h-4 w-4" />
-                  Log your first meal
-                </Button>
-              </div>
-            ) : (
-              <div className="space-y-6 max-w-xl mx-auto">
-                {Object.entries(mealGroups).map(([type, meals]) => {
-                  if (meals.length === 0) return null;
-                  const allComplete = meals.every((meal) => meal.completed);
-                  const isExpanded = expandedGroups[type] ?? !allComplete;
-                  const Icon = mealIcons[type as keyof typeof mealIcons];
-                  return (
-                    <div
-                      key={type}
-                      className={`transition-all duration-300 rounded-lg ${
-                        allComplete ? "opacity-60" : ""
-                      }`}
-                    >
-                      <button
-                        onClick={() => toggleGroup(type)}
-                        className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/5 transition-all text-left ${allComplete ? "opacity-80" : ""}`}
-                      >
-                        <Icon className="w-4 h-4 text-muted-foreground" />
-                        <span
-                          className={`text-sm font-medium text-muted-foreground flex-1 ${allComplete ? "line-through" : ""}`}
-                        >
-                          {type}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {meals.filter((meal) => meal.completed).length}/
-                          {meals.length}
-                        </span>
-                        {isExpanded ? (
-                          <ChevronUp className="w-3.5 h-3.5 text-muted-foreground" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5 text-muted-foreground" />
-                        )}
-                      </button>
+            <div className="text-right">
+              <p className="text-sm font-medium tabular-nums">
+                {mealsCompleted}/{mealData.length} eaten
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {mealData.length === 0
+                  ? "Nothing logged yet"
+                  : `${mealData.length} ${mealData.length === 1 ? "entry" : "entries"}`}
+              </p>
+            </div>
+          </div>
+
+          <div className="min-h-0 flex-1 lg:overflow-y-auto lg:pr-1">
+            <div>
+              {mealSlots.map(({ label, slot, icon: SlotIcon }, index) => {
+                const slotMeals = mealGroups[label];
+                const isLast = index === mealSlots.length - 1;
+                const completedInSlot = slotMeals.filter(
+                  (meal) => meal.completed,
+                ).length;
+                const allComplete =
+                  slotMeals.length > 0 &&
+                  completedInSlot === slotMeals.length;
+
+                return (
+                  <div
+                    key={label}
+                    className="grid grid-cols-[30px_minmax(0,1fr)] gap-x-3 lg:grid-cols-[36px_minmax(0,1fr)] lg:gap-x-4"
+                  >
+                    <div className="flex flex-col items-center">
                       <div
-                        className={`transition-all duration-300 overflow-hidden ${
-                          isExpanded
-                            ? "max-h-[2000px] opacity-100 mt-1 space-y-2"
-                            : "max-h-0 opacity-0"
-                        }`}
+                        className={cn(
+                          "flex size-8 shrink-0 items-center justify-center rounded-full border transition-colors lg:size-9",
+                          allComplete
+                            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            : slotMeals.length > 0
+                              ? "border-border bg-background text-foreground"
+                              : "border-dashed border-border text-muted-foreground/60",
+                        )}
                       >
-                        {meals.map((meal) => (
-                          <motion.div
-                            key={meal.id}
-                            layout="position"
-                            transition={{
-                              type: "spring",
-                              stiffness: 400,
-                              damping: 30,
-                            }}
-                          >
-                            <MealCard
-                              meal={{
-                                id: meal.id,
-                                name: meal.name,
-                                type: meal.type,
-                                image: meal.image,
-                                completed: meal.completed,
-                                calories: meal.calories,
-                                timestamp: meal.timestamp,
-                              }}
-                              onToggleComplete={(id) => void toggleMeal(id)}
-                              onEdit={openEdit}
-                              onDelete={(id) => void handleDelete(id)}
-                            />
-                          </motion.div>
-                        ))}
+                        {allComplete ? (
+                          <Check
+                            className="size-3.5 lg:size-4"
+                            strokeWidth={2.5}
+                          />
+                        ) : (
+                          <SlotIcon className="size-3.5 lg:size-4" />
+                        )}
                       </div>
+                      {!isLast && (
+                        <span
+                          aria-hidden="true"
+                          className="mt-1.5 w-px flex-1 bg-border/70 lg:mt-2"
+                        />
+                      )}
                     </div>
-                  );
-                })}
-              </div>
+
+                    <div
+                      className={cn(
+                        "min-w-0",
+                        !isLast && "pb-4 lg:pb-6",
+                      )}
+                    >
+                      {slotMeals.length > 0 ? (
+                        <>
+                          <div className="flex h-8 items-center gap-2 lg:h-9">
+                            <span
+                              className={cn(
+                                "text-sm font-semibold tracking-tight",
+                                allComplete && "text-muted-foreground",
+                              )}
+                            >
+                              {label}
+                            </span>
+                            <span className="text-[11px] tabular-nums text-muted-foreground">
+                              {completedInSlot}/{slotMeals.length}
+                            </span>
+                          </div>
+                          <div className="space-y-0.5 pb-1 pt-1">
+                            {slotMeals.map((meal) => (
+                              <MealCard
+                                key={meal.id}
+                                meal={{
+                                  id: meal.id,
+                                  name: meal.name,
+                                  type: meal.type,
+                                  image: meal.image,
+                                  completed: meal.completed,
+                                  calories: meal.calories,
+                                  timestamp: meal.timestamp,
+                                }}
+                                onToggleComplete={(id) => void toggleMeal(id)}
+                                onEdit={openEdit}
+                                onDelete={(id) => void handleDelete(id)}
+                              />
+                            ))}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex h-8 items-center lg:h-9">
+                          <button
+                            type="button"
+                            onClick={() => openCreate(slot)}
+                            className="group/add flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-border/70 px-3 py-1.5 text-left text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/[0.03] hover:text-foreground sm:py-2"
+                          >
+                            <span className="flex items-center gap-2">
+                              <Plus className="size-3.5" />
+                              Log {label.toLowerCase()}
+                            </span>
+                            <span className="text-[11px] text-muted-foreground/60">
+                              empty
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* Side rail: mobile order is progress first, meals second, exercise third */}
+        <aside className="contents lg:order-2 lg:flex lg:min-w-0 lg:min-h-0 lg:col-span-5 lg:flex-col lg:gap-5 lg:overflow-y-auto lg:pr-1">
+          <div className="order-1 min-w-0">
+            {data && (
+              <DailyProgressPanel
+                caloriesConsumed={caloriesConsumed}
+                caloriesTarget={data.stats.targets.calories}
+                meals={mealStatuses}
+                exerciseDuration={exerciseDuration}
+                exerciseCompleted={exerciseCompleted}
+                exerciseTotal={exerciseTotal}
+              />
             )}
           </div>
 
-          {/* Exercise (placeholder for a later phase) */}
-          <div>
-            <div className="flex items-center gap-2 mb-4">
-              <Dumbbell className="h-4 w-4 text-amber-500" />
-              <h3 className="text-lg font-semibold">Exercise</h3>
+          <section className="order-3 min-w-0">
+            <div className="mb-3 flex items-end justify-between gap-3 border-b border-border/60 pb-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                  Movement
+                </p>
+                <h2 className="mt-1 flex items-center gap-2 font-heading text-lg font-semibold tracking-tight sm:text-xl">
+                  <Dumbbell className="size-4 text-amber-500" />
+                  Exercise
+                </h2>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {exerciseDuration} min planned
+              </p>
             </div>
             {exercises.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center">
+              <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
                 <p className="text-sm text-muted-foreground">
-                  Exercise tracking comes later.
+                  No exercise planned for this day.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-border/50">
+              <div
+                className={cn(
+                  "grid grid-cols-1 gap-3 lg:flex lg:flex-col",
+                  exercises.length > 1 && "min-[480px]:grid-cols-2",
+                )}
+              >
                 {exercises.map((exercise) => (
-                  <ExerciseCard
-                    key={exercise.id}
-                    exercise={exercise}
-                    onToggleComplete={() => {}}
-                  />
+                  <div key={exercise.id} className="min-w-0 [&>*]:h-full">
+                    <ExerciseCard
+                      exercise={exercise}
+                      onToggleComplete={() => {}}
+                    />
+                  </div>
                 ))}
               </div>
             )}
-          </div>
-        </div>
-      </main>
+          </section>
+        </aside>
+      </div>
 
       {/* Mobile floating + */}
       <Button
         type="button"
+        variant="ghost"
         size="icon-lg"
         onClick={() => openCreate()}
         aria-label="Log meal"
-        className="fixed bottom-6 right-6 z-30 h-14 w-14 rounded-full shadow-lg sm:hidden"
+        className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-4 z-30 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition-transform hover:bg-primary/90 hover:text-primary-foreground active:scale-95 lg:hidden"
       >
         <Plus className="h-6 w-6" />
       </Button>
@@ -447,6 +493,6 @@ export default function DashboardPage() {
           void refetch();
         }}
       />
-    </div>
+    </>,
   );
 }

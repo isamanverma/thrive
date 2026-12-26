@@ -1,7 +1,14 @@
 import type { MealEntryView, MealTypeCapitalized } from "./types";
 
-import { Coffee, UtensilsCrossed, Cookie, Utensils, Plus } from "lucide-react";
+import {
+  Coffee,
+  Cookie,
+  Plus,
+  Utensils,
+  UtensilsCrossed,
+} from "lucide-react";
 import React from "react";
+
 import { MealItem } from "./MealItem";
 import { cn } from "@/lib/utils";
 
@@ -21,32 +28,61 @@ const mealTypes: MealTypeCapitalized[] = [
   "Dinner",
 ];
 
+const DAY_START_HOUR = 6;
+const DAY_END_HOUR = 22;
+const DAY_SPAN_HOURS = DAY_END_HOUR - DAY_START_HOUR;
+
+const HOUR_MARKS = [
+  { hour: 8, label: "8 AM" },
+  { hour: 10, label: "10 AM" },
+  { hour: 12, label: "12 PM" },
+  { hour: 14, label: "2 PM" },
+  { hour: 16, label: "4 PM" },
+  { hour: 18, label: "6 PM" },
+  { hour: 20, label: "8 PM" },
+] as const;
+
 const mealTypeConfig: Record<
   MealTypeCapitalized,
-  { dot: string; label: string; hoverBg: string; icon: React.ElementType }
+  {
+    timeOfDay: string;
+    anchorHour: number;
+    text: string;
+    softBg: string;
+    nodeBorder: string;
+    icon: React.ElementType;
+  }
 > = {
   Breakfast: {
-    dot: "bg-orange-400",
-    label: "text-orange-600 dark:text-orange-400",
-    hoverBg: "hover:bg-orange-500/5",
+    timeOfDay: "Morning",
+    anchorHour: 8.5,
+    text: "text-orange-600 dark:text-orange-400",
+    softBg: "bg-orange-500/10",
+    nodeBorder: "border-orange-500/25",
     icon: Coffee,
   },
   Lunch: {
-    dot: "bg-blue-400",
-    label: "text-blue-600 dark:text-blue-400",
-    hoverBg: "hover:bg-blue-500/5",
+    timeOfDay: "Midday",
+    anchorHour: 13,
+    text: "text-sky-600 dark:text-sky-400",
+    softBg: "bg-sky-500/10",
+    nodeBorder: "border-sky-500/25",
     icon: UtensilsCrossed,
   },
   Snack: {
-    dot: "bg-amber-400",
-    label: "text-amber-600 dark:text-amber-400",
-    hoverBg: "hover:bg-amber-500/5",
+    timeOfDay: "Afternoon",
+    anchorHour: 16.5,
+    text: "text-amber-600 dark:text-amber-400",
+    softBg: "bg-amber-500/10",
+    nodeBorder: "border-amber-500/25",
     icon: Cookie,
   },
   Dinner: {
-    dot: "bg-rose-400",
-    label: "text-rose-600 dark:text-rose-400",
-    hoverBg: "hover:bg-rose-500/5",
+    timeOfDay: "Evening",
+    anchorHour: 20,
+    text: "text-rose-600 dark:text-rose-400",
+    softBg: "bg-rose-500/10",
+    nodeBorder: "border-rose-500/25",
     icon: Utensils,
   },
 };
@@ -63,6 +99,17 @@ function sumMacros(entries: MealEntryView[]) {
   );
 }
 
+function hourToPercent(hour: number): number {
+  const clamped = Math.min(DAY_END_HOUR, Math.max(DAY_START_HOUR, hour));
+  return ((clamped - DAY_START_HOUR) / DAY_SPAN_HOURS) * 100;
+}
+
+function entryHour(entry: MealEntryView): number | null {
+  const date = new Date(entry.timestamp);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.getHours() + date.getMinutes() / 60;
+}
+
 export function DailyMealGrid({
   entries,
   onAddEntry,
@@ -77,87 +124,89 @@ export function DailyMealGrid({
       .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
-      <div className="relative">
-        <div className="absolute left-[13px] top-4 bottom-4 w-px bg-border/80" />
-        <div className="space-y-3">
-          {mealTypes.map((type, index) => {
+    <div className="flex flex-1 flex-col">
+      {/* Wide horizontal day timeline */}
+      <div className="hidden min-h-0 flex-1 flex-col xl:flex">
+        <div className="grid shrink-0 grid-cols-[112px_minmax(0,1fr)]">
+          <div />
+          <div className="relative h-6">
+            {HOUR_MARKS.map((mark) => (
+              <span
+                key={mark.hour}
+                className="absolute top-0 -translate-x-1/2 text-[10px] font-medium tabular-nums text-muted-foreground"
+                style={{ left: `${hourToPercent(mark.hour)}%` }}
+              >
+                {mark.label}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid min-h-0 flex-1 grid-rows-4 border-t border-border/50">
+          {mealTypes.map((type) => {
             const typeEntries = entriesByType(type);
             const config = mealTypeConfig[type];
+            const Icon = config.icon;
             const macros = sumMacros(typeEntries);
+            const hasEntries = typeEntries.length > 0;
+
+            const firstEntryHour = hasEntries
+              ? (entryHour(typeEntries[0]) ?? config.anchorHour)
+              : config.anchorHour;
+            const anchorPct = hourToPercent(firstEntryHour);
+            const leftPosition = `clamp(0px, calc(${anchorPct}% - 100px), calc(100% - 200px))`;
 
             return (
-              <div key={type} className="relative">
-                {typeEntries.length === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => onAddEntry(type)}
-                    className={cn(
-                      "relative flex items-center gap-2 w-full py-4 px-3 rounded-lg transition-colors cursor-pointer",
-                      config.hoverBg,
-                      "border border-dashed border-border/40",
-                    )}
-                  >
+              <div
+                key={type}
+                className="grid min-h-0 grid-cols-[112px_minmax(0,1fr)] border-b border-border/40 last:border-b-0"
+              >
+                <div className="flex min-w-0 flex-col justify-center gap-1.5 border-r border-border/50 px-2.5 py-2">
+                  <div className="flex items-center gap-2">
                     <span
+                      aria-hidden="true"
                       className={cn(
-                        "h-3 w-3 rounded-full shrink-0 border-2 border-dashed",
-                        type === "Breakfast" && "border-orange-400/50",
-                        type === "Lunch" && "border-blue-400/50",
-                        type === "Snack" && "border-amber-400/50",
-                        type === "Dinner" && "border-rose-400/50",
-                      )}
-                    />
-                    <span className="text-[13px] text-muted-foreground">
-                      {type}
-                    </span>
-                    <Plus className="ml-1 h-3 w-3 text-muted-foreground/40" />
-                    <span className="text-[12px] text-muted-foreground/60">
-                      Add meal
-                    </span>
-                  </button>
-                ) : (
-                  <div>
-                    <button
-                      type="button"
-                      onClick={() => onAddEntry(type)}
-                      className={cn(
-                        "flex items-center gap-3 w-full py-4 px-3 rounded-lg transition-colors cursor-pointer group text-left",
-                        config.hoverBg,
+                        "flex size-7 shrink-0 items-center justify-center rounded-full border",
+                        config.softBg,
+                        config.nodeBorder,
                       )}
                     >
-                      <span
-                        className={cn(
-                          "h-3 w-3 rounded-full shrink-0 border-2 border-background",
-                          config.dot,
-                        )}
-                      />
-                      <div className="flex flex-col items-start">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={cn(
-                              "text-[14px] font-semibold",
-                              config.label,
-                            )}
-                          >
-                            {type}
-                          </span>
-                          <span className="text-[12px] text-muted-foreground">
-                            {typeEntries.length}{" "}
-                            {typeEntries.length === 1 ? "entry" : "entries"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-3 mt-0.5 text-[11px] text-muted-foreground">
-                          <span>{macros.calories} kcal</span>
-                          <span className="text-foreground/30">|</span>
-                          <span>P: {macros.protein}g</span>
-                          <span>C: {macros.carbs}g</span>
-                          <span>F: {macros.fat}g</span>
-                        </div>
-                      </div>
-                      <Plus className="ml-auto h-4 w-4 text-muted-foreground/40 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    </button>
-                    <div className="pl-5 pb-1 space-y-0.5">
-                      {typeEntries.map((entry) => (
+                      <Icon className={cn("size-3.5", config.text)} />
+                    </span>
+                    <span className="truncate text-[13px] font-semibold leading-tight tracking-tight">
+                      {type}
+                    </span>
+                  </div>
+                  <div className="min-w-0 pl-0.5">
+                    <p className="text-[9px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                      {config.timeOfDay}
+                    </p>
+                    <p className="mt-0.5 truncate text-[11px] tabular-nums text-muted-foreground">
+                      {hasEntries
+                        ? `${typeEntries.length} ${
+                            typeEntries.length === 1 ? "meal" : "meals"
+                          } · ${macros.calories} kcal`
+                        : "No meals"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="relative min-h-0">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      backgroundImage:
+                        "repeating-linear-gradient(to right, color-mix(in oklab, var(--border) 65%, transparent) 0, color-mix(in oklab, var(--border) 65%, transparent) 1px, transparent 1px, transparent 12.5%)",
+                    }}
+                  />
+
+                  <div
+                    className="absolute top-1/2 flex max-h-[calc(100%-16px)] w-[200px] max-w-full -translate-y-1/2 flex-col gap-2 overflow-y-auto"
+                    style={{ left: leftPosition }}
+                  >
+                    {hasEntries ? (
+                      typeEntries.map((entry) => (
                         <MealItem
                           key={entry.id}
                           entry={entry}
@@ -166,17 +215,117 @@ export function DailyMealGrid({
                           onToggle={onToggleEntry}
                           onDelete={onDeleteEntry}
                         />
-                      ))}
-                    </div>
+                      ))
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onAddEntry(type)}
+                        aria-label={`Add ${type} meal`}
+                        className="group flex h-11 w-full items-center gap-2 rounded-xl border border-dashed border-border/70 bg-card/70 px-3 text-left text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none"
+                      >
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted/70 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                          <Plus className="size-3" aria-hidden="true" />
+                        </span>
+                        Add {type.toLowerCase()}
+                      </button>
+                    )}
                   </div>
-                )}
-                {index < mealTypes.length - 1 && (
-                  <div className="ml-4 border-b border-border/20" />
-                )}
+                </div>
               </div>
             );
           })}
         </div>
+      </div>
+
+      {/* Compact timeline below wide breakpoint */}
+      <div className="flex flex-col gap-4 xl:hidden">
+        {mealTypes.map((type) => {
+          const typeEntries = entriesByType(type);
+          const config = mealTypeConfig[type];
+          const Icon = config.icon;
+          const macros = sumMacros(typeEntries);
+          const hasEntries = typeEntries.length > 0;
+
+          return (
+            <section
+              key={type}
+              aria-label={type}
+              className="overflow-hidden rounded-2xl border border-border/70 bg-card"
+            >
+              <div className="flex items-center justify-between gap-2 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-8 shrink-0 items-center justify-center rounded-full border",
+                      config.softBg,
+                      config.nodeBorder,
+                    )}
+                  >
+                    <Icon className={cn("size-4", config.text)} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-baseline gap-2">
+                      <h2 className="font-heading text-sm font-semibold tracking-tight">
+                        {type}
+                      </h2>
+                      <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                        {config.timeOfDay}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] tabular-nums text-muted-foreground">
+                      {hasEntries
+                        ? `${typeEntries.length} ${
+                            typeEntries.length === 1 ? "meal" : "meals"
+                          } · ${macros.calories} kcal`
+                        : "No meals logged"}
+                    </p>
+                  </div>
+                </div>
+
+                {hasEntries && (
+                  <button
+                    type="button"
+                    onClick={() => onAddEntry(type)}
+                    aria-label={`Add ${type} meal`}
+                    className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/70 text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none"
+                  >
+                    <Plus className="size-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+
+              {hasEntries ? (
+                <div className="space-y-2.5 px-3 pb-3">
+                  {typeEntries.map((entry) => (
+                    <MealItem
+                      key={entry.id}
+                      entry={entry}
+                      busy={busyEntryId === entry.id}
+                      onEdit={onEditEntry}
+                      onToggle={onToggleEntry}
+                      onDelete={onDeleteEntry}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => onAddEntry(type)}
+                  aria-label={`Add ${type} meal`}
+                  className="group mx-3 mb-3 flex h-12 w-[calc(100%_-_24px)] items-center justify-between gap-3 rounded-xl border border-dashed border-border/70 bg-muted/[0.12] px-4 text-left text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className="flex size-7 items-center justify-center rounded-full bg-muted/70 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                      <Plus className="size-3.5" aria-hidden="true" />
+                    </span>
+                    Add {type.toLowerCase()}
+                  </span>
+                </button>
+              )}
+            </section>
+          );
+        })}
       </div>
     </div>
   );

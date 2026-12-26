@@ -1,5 +1,6 @@
 "use client";
 
+import { logger } from "@/lib/logger";
 import { useCallback, useEffect, useState } from "react";
 
 import { toLocalDateKey } from "@/lib/mealDate";
@@ -117,7 +118,7 @@ export function useDashboardData(date: Date) {
         await updateMeal(mealId, { completed: nextCompleted });
         await fetchDashboard(false);
       } catch (err) {
-        console.error("Failed to toggle meal:", err);
+        logger.warn("dashboard", "Failed to toggle meal", err);
         setError(
           err instanceof Error ? err.message : "Failed to update meal",
         );
@@ -133,7 +134,7 @@ export function useDashboardData(date: Date) {
         await deleteMeal(mealId);
         await fetchDashboard(false);
       } catch (err) {
-        console.error("Failed to delete meal:", err);
+        logger.warn("dashboard", "Failed to delete meal", err);
         setError(err instanceof Error ? err.message : "Failed to delete meal");
       }
     },

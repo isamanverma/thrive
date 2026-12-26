@@ -1,8 +1,8 @@
 "use client";
 
-import { Check } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 import { CalorieRing } from "./CalorieRing";
+import { NumberTicker } from "@/components/magicui/number-ticker";
+import { cn } from "@/lib/utils";
 
 interface DailyProgressPanelProps {
   caloriesConsumed: number;
@@ -16,7 +16,7 @@ interface DailyProgressPanelProps {
   exerciseTotal: number;
 }
 
-const mealTypeOrder = ["Breakfast", "Lunch", "Dinner", "Snack"];
+const mealTypeOrder = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
 
 export function DailyProgressPanel({
   caloriesConsumed,
@@ -31,7 +31,11 @@ export function DailyProgressPanel({
   const exerciseProgress =
     exerciseTotal > 0 ? (exerciseCompleted / exerciseTotal) * 100 : 0;
 
-  // Group meals by type for per-slot progress tracking
+  const hasTarget = caloriesTarget > 0;
+  const calorieDelta = caloriesTarget - caloriesConsumed;
+  const isOver = hasTarget && calorieDelta < 0;
+  const calorieRemaining = hasTarget ? Math.abs(calorieDelta) : 0;
+
   const mealsByType = mealTypeOrder.reduce(
     (acc, type) => {
       const typeMeals = meals.filter((m) => m.type === type);
@@ -45,101 +49,97 @@ export function DailyProgressPanel({
   );
 
   return (
-    <div className="border-t border-b py-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x">
-        {/* Calories */}
-        <div className="flex items-center gap-6 px-4 py-3 md:py-0">
-          <CalorieRing consumed={caloriesConsumed} target={caloriesTarget} />
-          <div className="flex flex-col">
-            <span className="text-sm text-muted-foreground">Calories</span>
-            <span className="text-xs text-muted-foreground mt-1">kcal</span>
+    <section className="rounded-2xl border border-border/70 bg-card p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-3 sm:gap-4">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Daily balance
+          </p>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <NumberTicker
+              value={calorieRemaining}
+              className="font-heading text-3xl font-semibold tracking-tight sm:text-4xl"
+            />
+            <span className="text-xs font-medium text-muted-foreground">
+              kcal
+            </span>
           </div>
+          <p
+            className={cn(
+              "mt-1 text-xs",
+              isOver
+                ? "font-medium text-rose-600 dark:text-rose-400"
+                : "text-muted-foreground",
+            )}
+          >
+            {!hasTarget
+              ? "No target set"
+              : isOver
+                ? "over your daily target"
+                : "remaining today"}
+          </p>
         </div>
+        <CalorieRing consumed={caloriesConsumed} target={caloriesTarget} />
+      </div>
 
-        {/* Meals */}
-        <div className="flex flex-col gap-3 px-4 py-3 md:py-0">
-          <div>
-            <span className="text-sm text-muted-foreground">Meals</span>
-            <p className="text-lg font-semibold tabular-nums">
-              {completedMeals} of {totalMeals} completed
-            </p>
+      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border/60 pt-3.5 sm:mt-5 sm:gap-4 sm:pt-4">
+        <div className="min-w-0">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Meals
+            </span>
+            <span className="text-xs font-medium tabular-nums text-muted-foreground">
+              {completedMeals}/{totalMeals}
+            </span>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {mealTypeOrder.map((type, index) => {
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {mealTypeOrder.map((type) => {
               const slot = mealsByType[type];
-              if (slot.total === 0) return null;
-
-              const allCompleted = slot.completed === slot.total;
-              const partiallyCompleted =
-                slot.completed > 0 && slot.completed < slot.total;
-
+              const allCompleted = slot.total > 0 && slot.completed === slot.total;
+              const hasEntries = slot.total > 0;
               return (
-                <motion.div
+                <span
                   key={type}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ delay: index * 0.06, duration: 0.25 }}
-                  className={`
-                    relative flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-300 cursor-default
-                    ${
-                      allCompleted
-                        ? "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 border border-emerald-500/20"
-                        : partiallyCompleted
-                          ? "bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 border border-amber-500/20"
-                          : "bg-muted/60 text-muted-foreground border border-border/50 hover:bg-muted/80"
-                    }
-                  `}
+                  title={`${type}: ${slot.completed}/${slot.total}`}
+                  className={cn(
+                    "flex h-5 items-center gap-1 rounded-md px-1.5 text-[10px] font-semibold",
+                    allCompleted
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : hasEntries
+                        ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        : "bg-muted text-muted-foreground/70",
+                  )}
                 >
-                  <AnimatePresence mode="popLayout">
-                    {allCompleted ? (
-                      <motion.div
-                        key="check"
-                        initial={{ scale: 0, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        exit={{ scale: 0, opacity: 0 }}
-                        transition={{
-                          type: "spring",
-                          stiffness: 600,
-                          damping: 20,
-                        }}
-                      >
-                        <Check className="h-3.5 w-3.5" strokeWidth={3} />
-                      </motion.div>
-                    ) : (
-                      <span className="tabular-nums min-w-[28px] text-center">
-                        {slot.completed}/{slot.total}
-                      </span>
-                    )}
-                  </AnimatePresence>
-                  <span>{type}</span>
-                </motion.div>
+                  {type.charAt(0)}
+                  <span className="tabular-nums">
+                    {slot.total ? `${slot.completed}/${slot.total}` : "–"}
+                  </span>
+                </span>
               );
             })}
           </div>
         </div>
 
-        {/* Exercise */}
-        <div className="flex flex-col gap-3 px-4 py-3 md:py-0">
-          <div>
-            <span className="text-sm text-muted-foreground">Exercise</span>
-            <p className="text-lg font-semibold tabular-nums">
-              {exerciseCompleted} of {exerciseTotal} done
-            </p>
-          </div>
-          <div className="space-y-1">
-            <span className="text-xs text-muted-foreground">
-              {exerciseDuration} min planned
+        <div className="min-w-0">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Exercise
             </span>
-            <div className="w-full bg-amber-500/20 rounded-full h-1.5">
-              <div
-                className="bg-amber-500 h-1.5 rounded-full transition-all duration-300"
-                style={{ width: `${Math.min(exerciseProgress, 100)}%` }}
-              />
-            </div>
+            <span className="text-xs font-medium tabular-nums text-muted-foreground">
+              {exerciseCompleted}/{exerciseTotal}
+            </span>
           </div>
+          <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-primary transition-all duration-500 ease-out"
+              style={{ width: `${Math.min(exerciseProgress, 100)}%` }}
+            />
+          </div>
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            {exerciseDuration} min planned · {Math.round(exerciseProgress)}%
+          </p>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

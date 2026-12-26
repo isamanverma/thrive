@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 /**
  * Client helper for Meal Plan and Recipe APIs.
  * Used by the meal-plans UI hooks to centralize fetch logic, loading states,
@@ -199,7 +200,7 @@ export async function fetchCurrentMealPlan(
       setSessionCache(key, entry);
       return { ok: true, data };
     } catch (err) {
-      console.error("fetchCurrentMealPlan error:", err);
+      logger.error("legacy", "fetchCurrentMealPlan error:", err);
       return { ok: false, error: err };
     } finally {
       mealPlanInflight.delete(key);
@@ -226,7 +227,7 @@ export async function saveCurrentMealPlan(
     if (!res.ok) throw payload;
     return payload;
   } catch (err) {
-    console.error("saveCurrentMealPlan error:", err);
+    logger.error("legacy", "saveCurrentMealPlan error:", err);
     throw err;
   }
 }
@@ -258,7 +259,7 @@ export async function updateMealDishesAPI(
     if (!res.ok) throw payload;
     return payload;
   } catch (err) {
-    console.error("updateMealDishesAPI error:", err);
+    logger.error("legacy", "updateMealDishesAPI error:", err);
     throw err;
   }
 }
@@ -290,7 +291,7 @@ export async function swapMealsAPI(
     if (!res.ok) throw payload;
     return payload;
   } catch (err) {
-    console.error("swapMealsAPI error:", err);
+    logger.error("legacy", "swapMealsAPI error:", err);
     throw err;
   }
 }
@@ -318,7 +319,7 @@ export async function getRecipes(
     if (!res.ok) throw payload;
     return payload as GetRecipesResponse;
   } catch (err) {
-    console.error("getRecipes error:", err);
+    logger.error("legacy", "getRecipes error:", err);
     return {
       results: [],
       page,

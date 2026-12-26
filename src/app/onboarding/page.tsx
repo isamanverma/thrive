@@ -1,5 +1,6 @@
 "use client";
 
+import { logger } from "@/lib/logger";
 import { AnimatePresence, motion } from "framer-motion";
 import { clearPendingUserData, storePendingUserData } from "@/lib/user-sync";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import Image from "next/image";
 import { Check } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 type QuestionType = "number" | "single-choice" | "multi-choice";
 
@@ -135,7 +137,7 @@ export default function OnboardingPage() {
 
   const handleSubmit = useCallback(async () => {
     if (!user) {
-      console.error("No user found");
+      logger.debug("onboarding", "No user available");
       return;
     }
 
@@ -177,7 +179,7 @@ export default function OnboardingPage() {
 
       router.push("/dashboard");
     } catch (error) {
-      console.error("Failed to save user:", error);
+      logger.warn("onboarding", "Failed to save user", error);
       alert("Failed to save your information. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -299,20 +301,18 @@ export default function OnboardingPage() {
 
   if (isSubmitting) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-background">
-        <div className="relative w-48 h-48 mb-6">
-          <div className="absolute inset-0 bg-primary/10 rounded-full animate-ping" />
+      <div className="flex h-dvh max-h-dvh flex-col items-center justify-center overflow-hidden bg-background px-6">
+        <div className="relative mb-6 h-32 w-32">
           <Image
             src="/thrive mascots/bgRemoved/cooking Background Removed.png"
             alt="Setting up"
             fill
-            sizes="192px"
-            className="relative z-10 object-contain animate-bounce"
-            style={{ animationDuration: "1.5s" }}
+            sizes="128px"
+            className="object-contain"
             priority
           />
         </div>
-        <p className="text-muted-foreground font-medium animate-pulse">
+        <p className="text-center text-lg font-semibold text-foreground sm:text-xl">
           Setting up your profile...
         </p>
       </div>
@@ -320,224 +320,269 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
+    <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-background">
       {/* Navbar */}
-      <header className="flex justify-between items-center h-16 px-6 max-w-2xl mx-auto w-full">
+      <header className="mx-auto flex h-14 w-full max-w-2xl shrink-0 items-center justify-between px-4 sm:px-6">
         <div className="flex flex-row items-center gap-2">
           <Image
             src="/logo.png"
             alt="Thrive Logo"
             width={36}
             height={36}
-            className="object-contain rounded-lg"
+            className="rounded-lg object-contain"
             priority
           />
           <h1 className="text-xl font-bold text-primary">Thrive</h1>
         </div>
         <SignOutButton>
-          <button className="text-sm text-muted-foreground hover:text-red-500 transition-colors font-medium">
+          <button className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
             Sign Out
           </button>
         </SignOutButton>
       </header>
 
       {/* Progress Bar */}
-      <div className="px-6 max-w-2xl mx-auto w-full mt-2">
-        <div className="flex justify-between text-xs text-muted-foreground mb-2 font-medium">
-          <span>
-            Step {step + 1} of {questions.length}
-          </span>
-          <span>
-            {Math.round(((step + 1) / questions.length) * 100)}% Complete
-          </span>
-        </div>
-        <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-          <motion.div
-            className="bg-primary h-1.5 rounded-full"
-            initial={{ width: 0 }}
-            animate={{ width: `${((step + 1) / questions.length) * 100}%` }}
-            transition={{ duration: 0.3 }}
-          />
+      <div className="mx-auto mt-1 w-full max-w-2xl shrink-0 px-4 sm:px-6">
+        <div className="px-1">
+          <div className="mb-1.5 flex items-center justify-between gap-3 text-xs font-medium text-muted-foreground">
+            <span className="inline-flex items-baseline gap-1">
+              Step{" "}
+              <span className="font-semibold text-foreground">{step + 1}</span>{" "}
+              of {questions.length}
+            </span>
+            <span className="inline-flex items-baseline gap-0.5">
+              <span className="font-semibold text-primary">
+                {Math.round(((step + 1) / questions.length) * 100)}
+              </span>
+              % Complete
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+            <motion.div
+              className="h-full rounded-full bg-primary"
+              initial={{ width: 0 }}
+              animate={{ width: `${((step + 1) / questions.length) * 100}%` }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+            />
+          </div>
+          <div className="mt-1.5 flex items-center gap-1.5" aria-hidden="true">
+            {questions.map((q, index) => (
+              <span
+                key={q.id}
+                className={cn(
+                  "h-1 flex-1 rounded-full transition-colors duration-300",
+                  index <= step ? "bg-primary/70" : "bg-muted"
+                )}
+              />
+            ))}
+          </div>
         </div>
       </div>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col items-center justify-center p-6">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentQuestion.id}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="w-full max-w-md"
-          >
-            {/* Mascot */}
-            <div className="flex justify-center mb-8">
-              <div className="relative w-28 h-28">
-                <Image
-                  src={
-                    currentQuestion.mascot ||
-                    "/thrive mascots/bgRemoved/saying hello Background Removed.png"
-                  }
-                  alt="Mascot"
-                  fill
-                  sizes="112px"
-                  className="object-contain"
-                  priority
-                />
-              </div>
-            </div>
-
-            {/* Question */}
-            <div className="text-center mb-8">
-              <h2 className="text-2xl font-bold text-foreground">
-                {currentQuestion.question}
-              </h2>
-              {currentQuestion.subtext && (
-                <p className="text-sm text-muted-foreground mt-2">
-                  {currentQuestion.subtext}
-                </p>
-              )}
-            </div>
-
-            {/* Input based on type */}
-            <div>
-              {currentQuestion.type === "number" && (
-                <div className="relative">
-                  <input
-                    ref={inputRef}
-                    type="number"
-                    min={1}
-                    className="w-full border-b-2 border-border bg-transparent py-3 px-2 focus:outline-none focus:border-primary text-2xl text-center font-medium text-foreground"
-                    value={
-                      formData[currentQuestion.name as keyof FormDataState] ??
-                      ""
-                    }
-                    onChange={(e) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        [currentQuestion.name]: e.target.value
-                          ? Math.max(1, Number(e.target.value))
-                          : undefined,
-                      }))
-                    }
-                    placeholder="0"
-                  />
-                  <p className="text-center text-xs text-muted-foreground mt-4">
-                    Press Enter to continue
-                  </p>
+      <main className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex min-h-full flex-col items-center justify-center p-4 sm:p-5">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentQuestion.id}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.22, ease: "easeOut" }}
+              className="w-full max-w-2xl"
+            >
+              <div className="rounded-2xl bg-muted/30 p-4 sm:p-6">
+                {/* Mascot */}
+                <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center">
+                  <div className="relative h-20 w-20">
+                    <Image
+                      src={
+                        currentQuestion.mascot ||
+                        "/thrive mascots/bgRemoved/saying hello Background Removed.png"
+                      }
+                      alt="Mascot"
+                      fill
+                      sizes="80px"
+                      className="object-contain"
+                      priority
+                    />
+                  </div>
                 </div>
-              )}
 
-              {(currentQuestion.type === "single-choice" ||
-                currentQuestion.type === "multi-choice") && (
-                <div className="space-y-2">
-                  {currentQuestion.options!.map((opt, idx) => {
-                    const arr =
-                      currentQuestion.type === "multi-choice"
-                        ? (formData[
-                            currentQuestion.name as keyof FormDataState
-                          ] as string[]) || []
-                        : [];
-                    const isSelected =
-                      currentQuestion.type === "single-choice"
-                        ? formData[
-                            currentQuestion.name as keyof FormDataState
-                          ] === opt
-                        : arr.includes(opt);
+                {/* Question */}
+                <div className="mb-5 text-center">
+                  <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                    {currentQuestion.question}
+                  </h2>
+                  {currentQuestion.subtext && (
+                    <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                      {currentQuestion.subtext}
+                    </p>
+                  )}
+                </div>
 
-                    return (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => {
-                          if (currentQuestion.type === "single-choice") {
+                {/* Input based on type */}
+                <div>
+                  {currentQuestion.type === "number" && (
+                    <div className="relative mx-auto max-w-sm">
+                      <div className="rounded-xl border border-border bg-background px-4 py-3 transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+                        <input
+                          ref={inputRef}
+                          type="number"
+                          min={1}
+                          inputMode="numeric"
+                          className="w-full bg-transparent px-2 py-1 text-center text-2xl font-semibold text-foreground focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                          value={
+                            formData[
+                              currentQuestion.name as keyof FormDataState
+                            ] ?? ""
+                          }
+                          onChange={(e) =>
                             setFormData((prev) => ({
                               ...prev,
-                              [currentQuestion.name]: isSelected
-                                ? undefined
-                                : opt,
-                            }));
-                          } else {
-                            setFormData((prev) => {
-                              const arr =
-                                (prev[
-                                  currentQuestion.name as keyof FormDataState
-                                ] as string[]) || [];
-                              const already = arr.includes(opt);
-
-                              if (opt === "None") {
-                                return {
-                                  ...prev,
-                                  [currentQuestion.name]: already
-                                    ? []
-                                    : ["None"],
-                                };
-                              }
-
-                              let newArr = arr.filter((v) => v !== "None");
-                              if (already) {
-                                newArr = newArr.filter((v) => v !== opt);
-                              } else {
-                                newArr = [...newArr, opt];
-                              }
-                              return {
-                                ...prev,
-                                [currentQuestion.name]: newArr,
-                              };
-                            });
+                              [currentQuestion.name]: e.target.value
+                                ? Math.max(1, Number(e.target.value))
+                                : undefined,
+                            }))
                           }
-                        }}
-                        className={`w-full px-4 py-3 rounded-lg border text-left font-medium transition-colors flex items-center justify-between ${
-                          isSelected
-                            ? "border-primary bg-primary/10 text-primary"
-                            : "border-border hover:border-primary/50 hover:bg-accent/30 text-foreground"
-                        }`}
-                      >
-                        <span>
-                          <span className="text-primary font-bold mr-2">
-                            {idx + 1}.
-                          </span>
-                          {opt}
-                        </span>
-                        {isSelected && (
-                          <Check className="w-4 h-4 text-primary" />
-                        )}
-                      </button>
-                    );
-                  })}
-                  <p className="text-center text-xs text-muted-foreground mt-4">
-                    Press 1-{currentQuestion.options!.length} to select • Enter
-                    to continue
-                  </p>
-                </div>
-              )}
-            </div>
+                          placeholder="0"
+                        />
+                      </div>
+                      <p className="mt-2.5 text-center text-xs text-muted-foreground">
+                        Press Enter to continue
+                      </p>
+                    </div>
+                  )}
 
-            {/* Navigation */}
-            <div className="flex justify-between mt-10">
-              <button
-                onClick={handlePrev}
-                disabled={step === 0}
-                className="px-6 py-2.5 rounded-lg border border-border text-foreground disabled:opacity-40 disabled:cursor-not-allowed hover:bg-accent font-medium transition-colors"
-              >
-                Back
-              </button>
-              <button
-                onClick={handleNext}
-                disabled={!isAnswered(currentQuestion)}
-                className="px-8 py-2.5 rounded-lg bg-primary text-primary-foreground disabled:opacity-50 disabled:cursor-not-allowed hover:bg-primary/90 font-medium transition-colors"
-              >
-                {step === questions.length - 1 ? "Complete" : "Continue"}
-              </button>
-            </div>
-          </motion.div>
-        </AnimatePresence>
+                  {(currentQuestion.type === "single-choice" ||
+                    currentQuestion.type === "multi-choice") && (
+                    <div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        {currentQuestion.options!.map((opt, idx) => {
+                          const arr =
+                            currentQuestion.type === "multi-choice"
+                              ? (formData[
+                                  currentQuestion.name as keyof FormDataState
+                                ] as string[]) || []
+                              : [];
+                          const isSelected =
+                            currentQuestion.type === "single-choice"
+                              ? formData[
+                                  currentQuestion.name as keyof FormDataState
+                                ] === opt
+                              : arr.includes(opt);
+
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => {
+                                if (
+                                  currentQuestion.type === "single-choice"
+                                ) {
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    [currentQuestion.name]: isSelected
+                                      ? undefined
+                                      : opt,
+                                  }));
+                                } else {
+                                  setFormData((prev) => {
+                                    const arr =
+                                      (prev[
+                                        currentQuestion.name as keyof FormDataState
+                                      ] as string[]) || [];
+                                    const already = arr.includes(opt);
+
+                                    if (opt === "None") {
+                                      return {
+                                        ...prev,
+                                        [currentQuestion.name]: already
+                                          ? []
+                                          : ["None"],
+                                      };
+                                    }
+
+                                    let newArr = arr.filter(
+                                      (v) => v !== "None"
+                                    );
+                                    if (already) {
+                                      newArr = newArr.filter((v) => v !== opt);
+                                    } else {
+                                      newArr = [...newArr, opt];
+                                    }
+                                    return {
+                                      ...prev,
+                                      [currentQuestion.name]: newArr,
+                                    };
+                                  });
+                                }
+                              }}
+                              aria-pressed={isSelected}
+                              className={cn(
+                                "group flex h-full w-full items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                                isSelected
+                                  ? "border-primary bg-primary/10 text-primary"
+                                  : "border-border bg-background text-foreground hover:border-primary/40 hover:bg-muted"
+                              )}
+                            >
+                              <span className="flex items-center gap-2.5">
+                                <span
+                                  className={cn(
+                                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-[11px] font-bold transition-colors",
+                                    isSelected
+                                      ? "border-primary bg-primary text-primary-foreground"
+                                      : "border-border bg-muted text-muted-foreground"
+                                  )}
+                                >
+                                  {idx + 1}
+                                </span>
+                                <span>{opt}</span>
+                              </span>
+                              {isSelected && (
+                                <Check
+                                  className="h-4 w-4 shrink-0 text-primary"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="mt-3 text-center text-xs text-muted-foreground">
+                        Press 1-{currentQuestion.options!.length} to select •
+                        Enter to continue
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Navigation */}
+                <div className="mt-5 flex items-center justify-between gap-4">
+                  <button
+                    onClick={handlePrev}
+                    disabled={step === 0}
+                    className="rounded-xl border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    disabled={!isAnswered(currentQuestion)}
+                    className="rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {step === questions.length - 1 ? "Complete" : "Continue"}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
       </main>
 
       {/* Footer hint */}
-      <div className="text-center pb-6">
+      <div className="shrink-0 pb-3 text-center sm:pb-4">
         <p className="text-xs text-muted-foreground">
           ← → arrow keys to navigate
         </p>

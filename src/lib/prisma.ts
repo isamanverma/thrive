@@ -9,6 +9,7 @@ import {
 
 import { PrismaClient } from "../generated/prisma";
 import { UserData } from "./api";
+import { logger } from "./logger";
 
 // Create a global instance to avoid multiple connections in development
 declare global {
@@ -39,13 +40,13 @@ export async function checkDatabaseConnection(
 ): Promise<boolean> {
   // Check if database is configured
   if (!isDatabaseConfigured()) {
-    console.error("DATABASE_URL is not configured");
+    logger.error("db", "DATABASE_URL is not configured");
     return false;
   }
 
   // Check circuit breaker state
   if (!circuitBreaker.canExecute()) {
-    console.warn("Database circuit breaker is open, skipping connection check");
+    logger.warn("db", "Circuit breaker open; skipping connection check");
     return false;
   }
 
@@ -64,7 +65,7 @@ export async function checkDatabaseConnection(
       updateDatabaseStatus(true);
       return true;
     } catch (error) {
-      console.error(`Database connection attempt ${attempt} failed:`, error);
+      logger.warn("db", `Connection attempt ${attempt} failed`, error);
 
       if (attempt === retries) {
         circuitBreaker.onFailure();
@@ -115,10 +116,7 @@ export async function withDatabaseRetry<T>(
         throw error;
       }
 
-      console.error(
-        `Database operation attempt ${attempt} failed, retrying...`,
-        error instanceof Error ? error.message : "Unknown error",
-      );
+      logger.warn("db", `Operation attempt ${attempt} failed; retrying`, error);
 
       // Wait before retrying (exponential backoff)
       await new Promise((resolve) =>
@@ -133,7 +131,6 @@ export async function withDatabaseRetry<T>(
 export async function createOrUpdateUserServer(userData: UserData) {
   return withDatabaseRetry(async () => {
     try {
-      console.log("Checking for existing user with clerkId:", userData.clerkId);
 
       // Use transaction to ensure data consistency
       const result = await prisma.$transaction(
@@ -144,7 +141,6 @@ export async function createOrUpdateUserServer(userData: UserData) {
           });
 
           if (existingUser) {
-            console.log("Updating existing user:", existingUser.id);
             // Update existing user
             const updatedUser = await tx.user.update({
               where: { clerkId: userData.clerkId },
@@ -160,10 +156,8 @@ export async function createOrUpdateUserServer(userData: UserData) {
                 updatedAt: new Date(),
               },
             });
-            console.log("User updated successfully:", updatedUser.id);
             return updatedUser;
           } else {
-            console.log("Creating new user...");
             // Create new user
             const newUser = await tx.user.create({
               data: {
@@ -178,7 +172,6 @@ export async function createOrUpdateUserServer(userData: UserData) {
                 diet_preference: userData.diet_preference,
               },
             });
-            console.log("New user created successfully:", newUser.id);
             return newUser;
           }
         },
@@ -190,14 +183,7 @@ export async function createOrUpdateUserServer(userData: UserData) {
 
       return result;
     } catch (error) {
-      console.error("Error in createOrUpdateUserServer:", error);
-      console.error("Prisma error details:", {
-        message: error instanceof Error ? error.message : "Unknown error",
-        stack: error instanceof Error ? error.stack : undefined,
-        name: error instanceof Error ? error.name : undefined,
-        code: (error as { code?: string })?.code,
-        meta: (error as { meta?: unknown })?.meta,
-      });
+      logger.error("db", "Failed to create or update user", error);
       throw error;
     }
   });
@@ -212,7 +198,7 @@ export async function getUserByClerkIdServer(clerkId: string) {
       });
       return user;
     } catch (error) {
-      console.error("Error fetching user:", error);
+      logger.error("db", "Failed to fetch user", error);
       throw error;
     }
   });

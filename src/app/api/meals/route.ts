@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -83,7 +84,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(responseData);
   } catch (error) {
-    console.error("GET /api/meals error:", error);
+    logger.error("api/meals", "GET failed", error);
     return jsonError("Failed to load meals", 500);
   }
 }
@@ -132,7 +133,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof SyntaxError) {
       return jsonError("Invalid JSON body", 400);
     }
-    console.error("POST /api/meals error:", error);
+    logger.error("api/meals", "POST failed", error);
     return jsonError("Failed to create meal", 500);
   }
 }

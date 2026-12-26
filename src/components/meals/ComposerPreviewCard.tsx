@@ -2,6 +2,7 @@
 
 import { CalendarDays, Flame, UtensilsCrossed } from "lucide-react";
 
+import { NumberTicker } from "@/components/magicui/number-ticker";
 import { MacroBreakdown } from "./MacroBreakdown";
 import type { ComposerDraft } from "./types";
 
@@ -33,9 +34,9 @@ export function ComposerPreviewCard({ draft }: ComposerPreviewCardProps) {
   const title = draft.title.trim();
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+    <div className="overflow-hidden rounded-xl border border-border/60 bg-card">
       {/* Visual slot (sketch/photo deferred to v2) */}
-      <div className="relative flex h-28 items-center justify-center border-b border-border bg-muted/40">
+      <div className="relative flex h-24 items-center justify-center bg-muted/30">
         {draft.visualUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -44,29 +45,44 @@ export function ComposerPreviewCard({ draft }: ComposerPreviewCardProps) {
             className="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex flex-col items-center gap-1 text-muted-foreground/70">
-            <UtensilsCrossed className="h-7 w-7" />
-            <span className="text-[10px] uppercase tracking-wide">
+          <div className="flex flex-col items-center gap-1.5 text-muted-foreground/70">
+            <UtensilsCrossed className="h-6 w-6" />
+            <span className="text-[11px] font-medium">
               {hasContent ? "No visual yet" : "Describe your meal"}
             </span>
           </div>
         )}
-        <div className="absolute -bottom-0 right-3 flex translate-y-1/2 items-center gap-1 rounded-full bg-primary px-3 py-1 text-sm font-bold text-primary-foreground shadow">
-          <Flame className="h-3.5 w-3.5" />
-          {draft.macros.calories} kcal
-        </div>
       </div>
 
-      <div className="space-y-3 p-4 pt-5">
-        <div>
-          <h3 className="text-lg font-bold text-foreground">
-            {title || "Your meal"}
-          </h3>
-          <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-            <CalendarDays className="h-3.5 w-3.5" />
-            {formatDateLine(draft)}
-          </p>
+      <div className="space-y-3.5 border-t border-border/40 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="break-words text-lg font-bold tracking-tight text-foreground">
+              {title || "Your meal"}
+            </h3>
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <CalendarDays className="h-3.5 w-3.5" />
+              {formatDateLine(draft)}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-1 text-primary">
+            <Flame className="h-3.5 w-3.5" />
+            <NumberTicker
+              value={draft.macros.calories}
+              className="text-base font-bold leading-none tracking-tight text-primary dark:text-primary"
+            />
+            <span className="text-[11px] font-medium text-muted-foreground">
+              kcal
+            </span>
+          </div>
         </div>
+
+        {!hasContent && (
+          <p className="text-xs text-muted-foreground/80">
+            Add a description below and Thrive will break down the ingredients
+            and macros.
+          </p>
+        )}
 
         <MacroBreakdown
           protein={draft.macros.protein}
@@ -75,20 +91,20 @@ export function ComposerPreviewCard({ draft }: ComposerPreviewCardProps) {
         />
 
         {draft.ingredients.length > 0 && (
-          <ul className="divide-y divide-border/70">
+          <ul className="divide-y divide-border/40">
             {draft.ingredients.map((ingredient, index) => (
               <li
                 key={`${ingredient.name}-${index}`}
                 className="flex items-center justify-between gap-3 py-2 text-sm"
               >
-                <span className="text-foreground">
+                <span className="min-w-0 truncate text-foreground">
                   <span className="text-muted-foreground">
                     {ingredient.amount} {ingredient.unit}{" "}
                   </span>
                   {ingredient.name}
                 </span>
                 {typeof ingredient.calories === "number" && (
-                  <span className="shrink-0 tabular-nums text-muted-foreground">
+                  <span className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground">
                     {ingredient.calories} kcal
                   </span>
                 )}
@@ -98,10 +114,10 @@ export function ComposerPreviewCard({ draft }: ComposerPreviewCardProps) {
         )}
 
         {draft.assumptions.length > 0 && (
-          <ul className="space-y-1 rounded-xl bg-muted/50 p-2.5 text-xs text-muted-foreground">
+          <ul className="space-y-1 border-l-2 border-amber-500/40 pl-3 text-xs text-muted-foreground">
             {draft.assumptions.map((assumption, index) => (
               <li key={`${assumption.label}-${index}`}>
-                <span className="font-medium text-foreground">
+                <span className="font-medium text-foreground/85">
                   {assumption.label}:
                 </span>{" "}
                 {assumption.value}

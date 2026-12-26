@@ -1,0 +1,541 @@
+import type { ExercisePlan, ExercisePlanItem } from "../generated/prisma";
+
+export const EXERCISE_CATEGORIES = [
+  "strength",
+  "cardio",
+  "flexibility",
+  "hiit",
+  "mobility",
+] as const;
+export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number];
+
+export const EXERCISE_FOCUS_TYPES = [
+  "Strength",
+  "Cardio",
+  "Flexibility",
+  "High Intensity",
+] as const;
+export type ExerciseFocus = (typeof EXERCISE_FOCUS_TYPES)[number];
+
+export const EXERCISE_DIFFICULTIES = [
+  "Beginner",
+  "Intermediate",
+  "Advanced",
+  "All Levels",
+] as const;
+export type ExerciseDifficulty = (typeof EXERCISE_DIFFICULTIES)[number];
+
+/** dayOfWeek is 0 = Monday ... 6 = Sunday. */
+export const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+export const DAY_LABELS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+export function dayName(dayOfWeek: number): string {
+  const index = Number.isInteger(dayOfWeek) ? dayOfWeek : 0;
+  return DAY_NAMES[((index % 7) + 7) % 7];
+}
+
+export interface ExercisePlanItemView {
+  id: string;
+  planId: string;
+  dayOfWeek: number;
+  order: number;
+  name: string;
+  category: ExerciseCategory;
+  muscleGroup: string | null;
+  sets: number | null;
+  reps: number | null;
+  durationMinutes: number | null;
+  calories: number | null;
+  notes: string | null;
+  completed: boolean;
+  completedAt: string | null;
+}
+
+export interface ExercisePlanView {
+  id: string;
+  name: string;
+  focus: string;
+  difficulty: string;
+  durationMinutes: number;
+  frequencyPerWeek: number;
+  description: string | null;
+  isActive: boolean;
+  completed: boolean;
+  progress: number;
+  itemCount: number;
+  completedItemCount: number;
+  items: ExercisePlanItemView[];
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export interface ExercisePlanItemDraft {
+  dayOfWeek: number;
+  order?: number;
+  name: string;
+  category?: ExerciseCategory;
+  muscleGroup?: string | null;
+  sets?: number | null;
+  reps?: number | null;
+  durationMinutes?: number | null;
+  calories?: number | null;
+  notes?: string | null;
+}
+
+export interface ExercisePlanDraft {
+  name: string;
+  focus: ExerciseFocus;
+  difficulty: ExerciseDifficulty;
+  durationMinutes: number;
+  frequencyPerWeek: number;
+  description?: string | null;
+  isActive?: boolean;
+  items: ExercisePlanItemDraft[];
+}
+
+export interface ExercisePlanPatchData {
+  name?: string;
+  focus?: ExerciseFocus;
+  difficulty?: ExerciseDifficulty;
+  durationMinutes?: number;
+  frequencyPerWeek?: number;
+  description?: string | null;
+  isActive?: boolean;
+  completed?: boolean;
+  items?: ExercisePlanItemDraft[];
+}
+
+export type ExercisePlanPatch = Partial<{
+  name: string;
+  focus: ExerciseFocus;
+  difficulty: ExerciseDifficulty;
+  durationMinutes: number;
+  frequencyPerWeek: number;
+  description: string | null;
+  isActive: boolean;
+  completed: boolean;
+  items: ExercisePlanItemDraft[];
+}>;
+
+export interface ExercisePlanItemPatchData {
+  completed?: boolean;
+  name?: string;
+  sets?: number | null;
+  reps?: number | null;
+  durationMinutes?: number | null;
+  notes?: string | null;
+}
+
+export type ExercisePlanItemPatch = Partial<{
+  completed: boolean;
+  name: string;
+  sets: number | null;
+  reps: number | null;
+  durationMinutes: number | null;
+  notes: string | null;
+}>;
+
+export class ValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ValidationError";
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function hasOwn(record: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(record, key);
+}
+
+function parseName(value: unknown, field = "name"): string {
+  if (typeof value !== "string") {
+    throw new ValidationError(`${field} is required`);
+  }
+  const trimmed = value.trim();
+  if (!trimmed) throw new ValidationError(`${field} must not be empty`);
+  if (trimmed.length > 120) throw new ValidationError(`${field} is too long`);
+  return trimmed;
+}
+
+function parseIntInRange(
+  value: unknown,
+  field: string,
+  min: number,
+  max: number,
+): number {
+  if (!isFiniteNumber(value) || !Number.isInteger(value)) {
+    throw new ValidationError(`${field} must be an integer`);
+  }
+  if (value < min || value > max) {
+    throw new ValidationError(`${field} must be between ${min} and ${max}`);
+  }
+  return value;
+}
+
+function parseOptionalInt(
+  value: unknown,
+  field: string,
+  min: number,
+  max: number,
+): number | null {
+  if (value === null) return null;
+  return parseIntInRange(value, field, min, max);
+}
+
+function parseDescription(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") {
+    throw new ValidationError("description must be a string or null");
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > 500) {
+    throw new ValidationError("description must be 500 characters or fewer");
+  }
+  return trimmed || null;
+}
+
+function parseOptionalString(
+  value: unknown,
+  field: string,
+  maxLength: number,
+): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") {
+    throw new ValidationError(`${field} must be a string or null`);
+  }
+  const trimmed = value.trim();
+  if (trimmed.length > maxLength) {
+    throw new ValidationError(`${field} must be ${maxLength} characters or fewer`);
+  }
+  return trimmed || null;
+}
+
+function parseFocus(value: unknown): ExerciseFocus {
+  if (typeof value !== "string") {
+    throw new ValidationError("focus is required");
+  }
+  const match = EXERCISE_FOCUS_TYPES.find(
+    (focus) => focus.toLowerCase() === value.trim().toLowerCase(),
+  );
+  if (!match) {
+    throw new ValidationError(
+      `focus must be one of: ${EXERCISE_FOCUS_TYPES.join(", ")}`,
+    );
+  }
+  return match;
+}
+
+function parseDifficulty(value: unknown): ExerciseDifficulty {
+  if (typeof value !== "string") {
+    throw new ValidationError("difficulty is required");
+  }
+  const match = EXERCISE_DIFFICULTIES.find(
+    (difficulty) => difficulty.toLowerCase() === value.trim().toLowerCase(),
+  );
+  if (!match) {
+    throw new ValidationError(
+      `difficulty must be one of: ${EXERCISE_DIFFICULTIES.join(", ")}`,
+    );
+  }
+  return match;
+}
+
+function isExerciseCategory(value: unknown): value is ExerciseCategory {
+  return (
+    typeof value === "string" &&
+    (EXERCISE_CATEGORIES as readonly string[]).includes(value)
+  );
+}
+
+function parseCategory(value: unknown): ExerciseCategory {
+  if (typeof value !== "string") {
+    throw new ValidationError(
+      `category must be one of: ${EXERCISE_CATEGORIES.join(", ")}`,
+    );
+  }
+  const normalized = value.trim().toLowerCase();
+  if (!isExerciseCategory(normalized)) {
+    throw new ValidationError(
+      `category must be one of: ${EXERCISE_CATEGORIES.join(", ")}`,
+    );
+  }
+  return normalized;
+}
+
+function parseItem(raw: unknown, index: number, fallbackOrder: number): ExercisePlanItemDraft {
+  if (!isRecord(raw)) {
+    throw new ValidationError(`items[${index}] must be an object`);
+  }
+
+  const item: ExercisePlanItemDraft = {
+    dayOfWeek: parseIntInRange(raw.dayOfWeek, `items[${index}].dayOfWeek`, 0, 6),
+    order: hasOwn(raw, "order") && raw.order !== undefined
+      ? parseIntInRange(raw.order, `items[${index}].order`, 0, 999)
+      : fallbackOrder,
+    name: parseName(raw.name, `items[${index}].name`),
+    category: hasOwn(raw, "category") && raw.category !== undefined && raw.category !== null
+      ? parseCategory(raw.category)
+      : "strength",
+  };
+
+  if (hasOwn(raw, "muscleGroup") && raw.muscleGroup !== undefined) {
+    item.muscleGroup = parseOptionalString(
+      raw.muscleGroup,
+      `items[${index}].muscleGroup`,
+      80,
+    );
+  }
+  if (hasOwn(raw, "sets") && raw.sets !== undefined) {
+    item.sets = parseOptionalInt(raw.sets, `items[${index}].sets`, 1, 100);
+  }
+  if (hasOwn(raw, "reps") && raw.reps !== undefined) {
+    item.reps = parseOptionalInt(raw.reps, `items[${index}].reps`, 1, 200);
+  }
+  if (hasOwn(raw, "durationMinutes") && raw.durationMinutes !== undefined) {
+    item.durationMinutes = parseOptionalInt(
+      raw.durationMinutes,
+      `items[${index}].durationMinutes`,
+      1,
+      300,
+    );
+  }
+  if (hasOwn(raw, "calories") && raw.calories !== undefined) {
+    item.calories = parseOptionalInt(raw.calories, `items[${index}].calories`, 0, 5000);
+  }
+  if (hasOwn(raw, "notes") && raw.notes !== undefined) {
+    item.notes = parseOptionalString(raw.notes, `items[${index}].notes`, 500);
+  }
+
+  return item;
+}
+
+function parseItems(value: unknown): ExercisePlanItemDraft[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new ValidationError("items must be a non-empty array");
+  }
+  if (value.length > 50) {
+    throw new ValidationError("items has too many entries");
+  }
+  return value.map((raw, index) => parseItem(raw, index, index));
+}
+
+export function parseExercisePlanDraft(body: unknown): ExercisePlanDraft {
+  if (!isRecord(body)) {
+    throw new ValidationError("Request body must be an object");
+  }
+
+  const draft: ExercisePlanDraft = {
+    name: parseName(body.name),
+    focus: parseFocus(body.focus),
+    difficulty: parseDifficulty(body.difficulty),
+    durationMinutes: parseIntInRange(
+      body.durationMinutes,
+      "durationMinutes",
+      1,
+      300,
+    ),
+    frequencyPerWeek: parseIntInRange(
+      body.frequencyPerWeek,
+      "frequencyPerWeek",
+      1,
+      7,
+    ),
+    items: parseItems(body.items),
+  };
+
+  if (hasOwn(body, "description") && body.description !== undefined) {
+    draft.description = parseDescription(body.description);
+  }
+  if (hasOwn(body, "isActive") && body.isActive !== undefined) {
+    if (typeof body.isActive !== "boolean") {
+      throw new ValidationError("isActive must be a boolean");
+    }
+    draft.isActive = body.isActive;
+  }
+
+  return draft;
+}
+
+export function parseExercisePlanPatch(body: unknown): ExercisePlanPatchData {
+  if (!isRecord(body)) {
+    throw new ValidationError("Request body must be an object");
+  }
+  const data: ExercisePlanPatchData = {};
+
+  if (hasOwn(body, "name")) data.name = parseName(body.name);
+  if (hasOwn(body, "focus")) data.focus = parseFocus(body.focus);
+  if (hasOwn(body, "difficulty")) data.difficulty = parseDifficulty(body.difficulty);
+  if (hasOwn(body, "durationMinutes")) {
+    data.durationMinutes = parseIntInRange(
+      body.durationMinutes,
+      "durationMinutes",
+      1,
+      300,
+    );
+  }
+  if (hasOwn(body, "frequencyPerWeek")) {
+    data.frequencyPerWeek = parseIntInRange(
+      body.frequencyPerWeek,
+      "frequencyPerWeek",
+      1,
+      7,
+    );
+  }
+  if (hasOwn(body, "description")) {
+    data.description = parseDescription(body.description);
+  }
+  if (hasOwn(body, "isActive")) {
+    if (typeof body.isActive !== "boolean") {
+      throw new ValidationError("isActive must be a boolean");
+    }
+    data.isActive = body.isActive;
+  }
+  if (hasOwn(body, "completed")) {
+    if (typeof body.completed !== "boolean") {
+      throw new ValidationError("completed must be a boolean");
+    }
+    data.completed = body.completed;
+  }
+  if (hasOwn(body, "items")) {
+    data.items = parseItems(body.items);
+  }
+
+  if (Object.keys(data).length === 0) {
+    throw new ValidationError("No valid fields to update");
+  }
+  return data;
+}
+
+export function parseExercisePlanItemPatch(
+  body: unknown,
+): ExercisePlanItemPatchData {
+  if (!isRecord(body)) {
+    throw new ValidationError("Request body must be an object");
+  }
+  const data: ExercisePlanItemPatchData = {};
+
+  if (hasOwn(body, "completed")) {
+    if (typeof body.completed !== "boolean") {
+      throw new ValidationError("completed must be a boolean");
+    }
+    data.completed = body.completed;
+  }
+  if (hasOwn(body, "name")) data.name = parseName(body.name);
+  if (hasOwn(body, "sets")) {
+    data.sets = parseOptionalInt(body.sets, "sets", 1, 100);
+  }
+  if (hasOwn(body, "reps")) {
+    data.reps = parseOptionalInt(body.reps, "reps", 1, 200);
+  }
+  if (hasOwn(body, "durationMinutes")) {
+    data.durationMinutes = parseOptionalInt(
+      body.durationMinutes,
+      "durationMinutes",
+      1,
+      300,
+    );
+  }
+  if (hasOwn(body, "notes")) {
+    data.notes = parseOptionalString(body.notes, "notes", 500);
+  }
+
+  if (Object.keys(data).length === 0) {
+    throw new ValidationError("No valid fields to update");
+  }
+  return data;
+}
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function toExercisePlanItemView(
+  item: ExercisePlanItem,
+): ExercisePlanItemView {
+  const category = isExerciseCategory(item.category)
+    ? item.category
+    : "strength";
+  return {
+    id: item.id,
+    planId: item.planId,
+    dayOfWeek:
+      Number.isInteger(item.dayOfWeek) && item.dayOfWeek >= 0 && item.dayOfWeek <= 6
+        ? item.dayOfWeek
+        : 0,
+    order: Number.isInteger(item.order) ? item.order : 0,
+    name: item.name,
+    category,
+    muscleGroup: item.muscleGroup ?? null,
+    sets: numberOrNull(item.sets),
+    reps: numberOrNull(item.reps),
+    durationMinutes: numberOrNull(item.durationMinutes),
+    calories: numberOrNull(item.calories),
+    notes: item.notes ?? null,
+    completed: Boolean(item.completed),
+    completedAt: item.completedAt ? item.completedAt.toISOString() : null,
+  };
+}
+
+export function computePlanProgress(items: Array<{ completed: boolean }>): {
+  progress: number;
+  itemCount: number;
+  completedItemCount: number;
+  completed: boolean;
+} {
+  const itemCount = items.length;
+  const completedItemCount = items.filter((item) => item.completed).length;
+  const progress =
+    itemCount > 0 ? Math.round((completedItemCount / itemCount) * 100) : 0;
+  return {
+    progress,
+    itemCount,
+    completedItemCount,
+    completed: itemCount > 0 && completedItemCount === itemCount,
+  };
+}
+
+export function toExercisePlanView(
+  plan: ExercisePlan & { items: ExercisePlanItem[] },
+): ExercisePlanView {
+  const sortedItems = [...plan.items].sort((a, b) => {
+    if (a.dayOfWeek !== b.dayOfWeek) return a.dayOfWeek - b.dayOfWeek;
+    return a.order - b.order;
+  });
+  const items = sortedItems.map(toExercisePlanItemView);
+  const totals = computePlanProgress(items);
+
+  return {
+    id: plan.id,
+    name: plan.name,
+    focus: plan.focus,
+    difficulty: plan.difficulty,
+    durationMinutes: plan.durationMinutes,
+    frequencyPerWeek: plan.frequencyPerWeek,
+    description: plan.description ?? null,
+    isActive: Boolean(plan.isActive),
+    completed: Boolean(plan.completed) || (totals.itemCount > 0 && totals.completed),
+    progress: totals.progress,
+    itemCount: totals.itemCount,
+    completedItemCount: totals.completedItemCount,
+    items,
+    createdAt: plan.createdAt.toISOString(),
+    updatedAt: plan.updatedAt.toISOString(),
+    completedAt: plan.completedAt ? plan.completedAt.toISOString() : null,
+  };
+}

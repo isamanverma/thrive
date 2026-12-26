@@ -3,6 +3,8 @@
 import { Check, Dumbbell, HeartPulse, Repeat, Video } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { NumberTicker } from "@/components/magicui/number-ticker";
+import { cn } from "@/lib/utils";
 
 export interface Exercise {
   id: string;
@@ -15,9 +17,9 @@ export interface Exercise {
 
 interface ExerciseCardProps {
   exercise: Exercise;
-  onToggleComplete?: (id: string) => void;
-  onRepeat?: (id: string) => void;
-  onWatchVideo?: (id: string) => void;
+  onToggleComplete?: () => void;
+  onRepeat?: () => void;
+  onWatchVideo?: () => void;
 }
 
 export function ExerciseCard({
@@ -28,72 +30,120 @@ export function ExerciseCard({
 }: ExerciseCardProps) {
   const getIcon = () => {
     switch (exercise.type) {
-      case "cardio":
-        return <HeartPulse className="h-5 w-5 text-amber-500" />;
       case "strength":
-        return <Dumbbell className="h-5 w-5 text-amber-500" />;
+        return <Dumbbell className="size-4" />;
       default:
-        return <HeartPulse className="h-5 w-5 text-amber-500" />;
+        return <HeartPulse className="size-4" />;
     }
   };
 
+  const durationMatch = exercise.duration.match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+  const durationValue = durationMatch ? Number(durationMatch[1]) : null;
+  const durationUnit = durationMatch ? durationMatch[2] : exercise.duration;
+
   return (
-    <div className="py-3">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center shrink-0">
+    <div
+      className={cn(
+        "group/session rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-border",
+        exercise.completed && "bg-muted/25",
+      )}
+    >
+      <div className="flex items-start gap-3">
+        <div
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-xl",
+            exercise.completed
+              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+              : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+          )}
+        >
           {getIcon()}
         </div>
-        <div className="flex-1 min-w-0">
-          <h4 className="font-medium text-sm">{exercise.name}</h4>
-          <p className="text-xs text-muted-foreground">{exercise.duration}</p>
+        <div className="min-w-0 flex-1">
+          <h4
+            className={cn(
+              "truncate text-sm font-semibold transition-colors",
+              exercise.completed &&
+                "text-muted-foreground line-through decoration-muted-foreground/60",
+            )}
+          >
+            {exercise.name}
+          </h4>
+          <p className="mt-0.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+            {durationValue !== null ? (
+              <>
+                <NumberTicker
+                  value={durationValue}
+                  className="text-[11px] font-medium"
+                  style={{ color: "var(--muted-foreground)" }}
+                />
+                {durationUnit ? ` ${durationUnit}` : ""} · {exercise.type}
+              </>
+            ) : (
+              `${exercise.duration} · ${exercise.type}`
+            )}
+          </p>
         </div>
-        <div className="flex items-center gap-1 shrink-0">
-          <Button
-            variant="ghost"
-            size="icon"
-            className={`h-7 w-7 rounded-full ${
-              exercise.completed
-                ? "bg-amber-500/10 text-amber-500 hover:bg-amber-500/20"
-                : "hover:bg-muted"
-            }`}
-            onClick={() => onToggleComplete?.(exercise.id)}
-            aria-label="Mark exercise complete"
-          >
-            <Check className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 rounded-full hover:bg-muted"
-            onClick={() => onRepeat?.(exercise.id)}
-            aria-label="Repeat exercise"
-          >
-            <Repeat className="h-3.5 w-3.5" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 rounded-full hover:bg-muted"
-            onClick={() => onWatchVideo?.(exercise.id)}
-            aria-label="Watch exercise video"
-          >
-            <Video className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          className={cn(
+            "size-8 shrink-0 rounded-full transition-colors",
+            exercise.completed
+              ? "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400"
+              : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          )}
+          onClick={() => onToggleComplete?.()}
+          aria-label="Mark exercise complete"
+        >
+          <Check className="size-3.5" />
+        </Button>
       </div>
 
       {exercise.progress !== undefined && (
-        <div className="mt-2 ml-[3.25rem]">
-          <div className="w-full bg-amber-500/20 rounded-full h-1.5">
+        <div className="mt-4 flex items-center gap-3">
+          <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
             <div
-              className="bg-amber-500 h-1.5 rounded-full transition-all duration-300"
+              className={cn(
+                "h-full rounded-full transition-all duration-500 ease-out",
+                exercise.completed ? "bg-emerald-500" : "bg-primary",
+              )}
               style={{
                 width: `${Math.max(0, Math.min(exercise.progress, 100))}%`,
               }}
             />
           </div>
+          <span className="text-[11px] font-medium tabular-nums text-muted-foreground">
+            {exercise.progress}%
+          </span>
         </div>
       )}
+
+      <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2.5">
+        <span className="text-[11px] text-muted-foreground">
+          {exercise.completed ? "Completed" : "Planned session"}
+        </span>
+        <div className="flex items-center gap-0.5">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={() => onRepeat?.()}
+            aria-label="Repeat exercise"
+          >
+            <Repeat className="size-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            onClick={() => onWatchVideo?.()}
+            aria-label="Watch exercise video"
+          >
+            <Video className="size-3.5" />
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

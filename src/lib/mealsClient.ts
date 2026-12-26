@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import type {
   Assumption,
   ChatTurn,
@@ -158,7 +159,7 @@ export async function fetchMeals(
       const res = await fetch(`/api/meals?${params.toString()}`);
       const payload = await safeJson(res);
       if (!res.ok) {
-        console.error("fetchMeals failed:", payload);
+        logger.warn("meals-client", "fetchMeals failed");
         return null;
       }
       const data = payload as GetMealsResponse;
@@ -167,7 +168,7 @@ export async function fetchMeals(
       setSessionCache(key, entry);
       return data;
     } catch (error) {
-      console.error("fetchMeals error:", error);
+      logger.warn("meals-client", "fetchMeals error", error);
       return null;
     } finally {
       inflight.delete(key);
@@ -213,6 +214,17 @@ export async function updateMeal(
   });
   const payload = await safeJson(res);
   if (!res.ok) throw new Error(errorMessage(payload, "Failed to update meal"));
+  invalidateMealsClientCache();
+  return payload as MealEntryView;
+}
+
+export async function duplicateMeal(id: string): Promise<MealEntryView> {
+  const res = await fetch(
+    `/api/meals/${encodeURIComponent(id)}/duplicate`,
+    { method: "POST" },
+  );
+  const payload = await safeJson(res);
+  if (!res.ok) throw new Error(errorMessage(payload, "Failed to duplicate meal"));
   invalidateMealsClientCache();
   return payload as MealEntryView;
 }

@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
@@ -192,7 +193,7 @@ export async function POST(request: NextRequest) {
       target: { dayIndex: targetDayIndex, mealType: targetMealType },
     });
   } catch (error) {
-    console.error("Error swapping meals:", error);
+    logger.error("legacy", "Error swapping meals:", error);
     return NextResponse.json(
       { error: "Failed to swap meals" },
       { status: 500 },

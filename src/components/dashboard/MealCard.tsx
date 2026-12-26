@@ -1,11 +1,11 @@
 "use client";
 
 import { Check, Pencil, Trash2, Utensils } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import Image from "next/image";
+import { NumberTicker } from "@/components/magicui/number-ticker";
+import { cn } from "@/lib/utils";
 
 export interface Meal {
   id: string;
@@ -25,34 +25,18 @@ interface MealCardProps {
 }
 
 const mealTypeAccents = {
-  Breakfast: {
-    bg: "bg-orange-500/8",
-    border: "border-orange-500/20",
-    accent: "text-orange-600 dark:text-orange-400",
-    badge:
-      "bg-orange-500/10 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300",
-  },
-  Lunch: {
-    bg: "bg-blue-500/8",
-    border: "border-blue-500/20",
-    accent: "text-blue-600 dark:text-blue-400",
-    badge:
-      "bg-blue-500/10 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300",
-  },
-  Dinner: {
-    bg: "bg-red-500/8",
-    border: "border-red-500/20",
-    accent: "text-red-600 dark:text-red-400",
-    badge: "bg-red-500/10 text-red-700 dark:bg-red-500/15 dark:text-red-300",
-  },
-  Snack: {
-    bg: "bg-amber-500/8",
-    border: "border-amber-500/20",
-    accent: "text-amber-600 dark:text-amber-400",
-    badge:
-      "bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
-  },
+  Breakfast: "text-orange-600 dark:text-orange-400",
+  Lunch: "text-blue-600 dark:text-blue-400",
+  Dinner: "text-red-600 dark:text-red-400",
+  Snack: "text-amber-600 dark:text-amber-400",
 };
+
+function formatMealTime(value?: string): string {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
 
 export function MealCard({
   meal,
@@ -60,112 +44,108 @@ export function MealCard({
   onEdit,
   onDelete,
 }: MealCardProps) {
-  const accents = mealTypeAccents[meal.type];
+  const accent = mealTypeAccents[meal.type];
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
-      className={`group relative flex items-center gap-4 rounded-xl border transition-all duration-300 overflow-visible ${
-        meal.completed
-          ? `${accents.bg} ${accents.border} opacity-85 py-3 px-4`
-          : `bg-card border-border p-4`
-      }`}
+    <div
+      className={cn(
+        "group/meal relative flex items-center gap-2.5 rounded-xl px-2 py-2 transition-colors hover:bg-muted/40 sm:gap-3 sm:px-2.5",
+        meal.completed && "opacity-85",
+      )}
     >
-      {/* Meal thumbnail / placeholder */}
-      <div className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 shadow-sm bg-muted flex items-center justify-center">
+      <div className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
         {meal.image ? (
           <Image
             src={meal.image}
             alt={meal.name}
             fill
-            sizes="56px"
-            className={`object-cover transition-all duration-500 ${meal.completed ? "brightness-90 saturate-75" : ""}`}
+            sizes="44px"
+            className={cn(
+              "object-cover transition-all duration-500",
+              meal.completed && "brightness-90 saturate-75",
+            )}
           />
         ) : (
-          <Utensils className={`w-6 h-6 ${accents.accent}`} />
+          <div className="flex size-full items-center justify-center">
+            <Utensils className={cn("size-4", accent)} />
+          </div>
         )}
-
-        <AnimatePresence>
-          {meal.completed && (
-            <motion.div
-              initial={{ scale: 0, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 500, damping: 25 }}
-              className="absolute inset-0 bg-emerald-500/20 backdrop-blur-sm flex items-center justify-center"
-            >
-              <motion.div
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                transition={{ delay: 0.1, type: "spring" }}
-                className="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg"
-              >
-                <Check className="w-4 h-4" strokeWidth={3} />
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {meal.completed && (
+          <span className="absolute inset-0 flex items-center justify-center bg-emerald-500/20 backdrop-blur-[1px]">
+            <span className="flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white">
+              <Check className="size-3" strokeWidth={3} />
+            </span>
+          </span>
+        )}
       </div>
 
-      {/* Content */}
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0 flex-1">
         <h4
-          className={`font-semibold truncate text-base transition-all duration-300 ${
-            meal.completed ? "line-through opacity-60" : ""
-          }`}
+          className={cn(
+            "truncate text-sm font-medium transition-colors",
+            meal.completed &&
+              "text-muted-foreground line-through decoration-muted-foreground/60",
+          )}
         >
           {meal.name}
         </h4>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          <Badge variant="secondary" className={`border-0 ${accents.badge}`}>
-            {meal.type}
-          </Badge>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {meal.calories} kcal
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1 tabular-nums">
+            <NumberTicker
+              value={meal.calories}
+              className="text-[11px] font-medium"
+              style={{ color: "var(--muted-foreground)" }}
+            />
+            kcal
           </span>
+          {meal.timestamp && (
+            <>
+              <span aria-hidden="true" className="size-0.5 rounded-full bg-muted-foreground/50" />
+              <span>{formatMealTime(meal.timestamp)}</span>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Actions */}
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex shrink-0 items-center gap-0.5">
         <Button
           variant="ghost"
           size="icon"
-          className={`h-9 w-9 rounded-full ${
+          className={cn(
+            "size-8 rounded-full transition-colors",
             meal.completed
-              ? "bg-emerald-500/12 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
-              : "hover:bg-muted"
-          }`}
+              ? "bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/15 dark:text-emerald-400"
+              : "text-muted-foreground hover:bg-background hover:text-foreground",
+          )}
           onClick={() => onToggleComplete?.(meal.id)}
           aria-label={
             meal.completed ? "Mark meal incomplete" : "Mark meal complete"
           }
         >
-          <Check className="h-4 w-4" />
+          <Check className="size-3.5" />
         </Button>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9 rounded-full hover:bg-muted"
-          onClick={() => onEdit?.(meal.id)}
-          aria-label="Edit meal"
-        >
-          <Pencil className="h-4 w-4" />
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9 rounded-full hover:bg-destructive/10 hover:text-destructive"
-          onClick={() => onDelete?.(meal.id)}
-          aria-label="Delete meal"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover/meal:opacity-100 md:group-focus-within/meal:opacity-100">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 rounded-full text-muted-foreground hover:bg-background hover:text-foreground"
+            onClick={() => onEdit?.(meal.id)}
+            aria-label="Edit meal"
+          >
+            <Pencil className="size-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            onClick={() => onDelete?.(meal.id)}
+            aria-label="Delete meal"
+          >
+            <Trash2 className="size-3.5" />
+          </Button>
+        </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

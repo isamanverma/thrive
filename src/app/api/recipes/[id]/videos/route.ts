@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(
@@ -31,7 +32,7 @@ export async function GET(
     const response = await fetch(videosUrl);
     
     if (!response.ok) {
-      console.error("Spoonacular videos API error:", response.status, response.statusText);
+      logger.error("legacy", `Spoonacular videos API error: ${response.status} ${response.statusText}`);
       
       // Return empty videos array instead of error for non-critical feature
       return NextResponse.json({ videos: [] });
@@ -44,7 +45,7 @@ export async function GET(
     });
 
   } catch (error) {
-    console.error("Error fetching recipe videos:", error);
+    logger.error("legacy", "Error fetching recipe videos:", error);
     // Return empty videos array instead of error for non-critical feature
     return NextResponse.json({ videos: [] });
   }
