@@ -11,7 +11,7 @@
     "test": "jest --runInBand"
   },
   "dependencies": {
-    "@clerk/nextjs": "^6.31.8",
+    "@clerk/nextjs": "^6.39.12",
     "@gsap/react": "^2.1.2",
     "@prisma/client": "^6.15.0",
     "@radix-ui/react-dialog": "^1.1.15",
