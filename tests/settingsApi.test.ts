@@ -13,6 +13,7 @@ const mockPrisma: Record<string, any> = {
   progress: { findMany: jest.fn() },
   mealEntry: { findMany: jest.fn() },
   exercisePlan: { findMany: jest.fn() },
+  notification: { findMany: jest.fn() },
 };
 
 jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
@@ -255,6 +256,7 @@ describe("GET /api/user/export", () => {
     });
     mockPrisma.progress.findMany.mockResolvedValue([]);
     mockPrisma.exercisePlan.findMany.mockResolvedValue([]);
+    mockPrisma.notification.findMany.mockResolvedValue([]);
     mockPrisma.mealEntry.findMany.mockResolvedValue([
       {
         date: "2026-12-25",
@@ -299,6 +301,37 @@ describe("GET /api/user/export", () => {
     expect(data.mealEntries[0].title).toBe("Oats");
     expect(data.mealEntries[0].userId).toBeUndefined();
     expect(data.exercisePlans).toEqual([]);
+    expect(data.notifications).toEqual([]);
+  });
+
+  it("includes notifications with read state in the export", async () => {
+    mockPrisma.notification.findMany.mockResolvedValueOnce([
+      {
+        id: "n-1",
+        userId: "user-1",
+        type: "welcome",
+        title: "Welcome to Thrive",
+        body: "Log a meal in one sentence.",
+        href: "/dashboard",
+        readAt: new Date("2026-12-26T10:00:00.000Z"),
+        dedupeKey: "welcome",
+        createdAt: new Date("2026-12-26T09:00:00.000Z"),
+      },
+    ]);
+    const res = await exportUserData();
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.notifications).toEqual([
+      {
+        id: "n-1",
+        type: "welcome",
+        title: "Welcome to Thrive",
+        body: "Log a meal in one sentence.",
+        href: "/dashboard",
+        readAt: "2026-12-26T10:00:00.000Z",
+        createdAt: "2026-12-26T09:00:00.000Z",
+      },
+    ]);
   });
 
   it("includes exercise plans and items in the export", async () => {

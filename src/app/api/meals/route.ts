@@ -16,6 +16,7 @@ import {
   ValidationError,
 } from "@/lib/mealEntry";
 import type { GetMealsResponse } from "@/lib/mealsClient";
+import { notifyStreakMilestone } from "@/lib/notificationTriggers";
 import {
   computeTargets,
   resolveEffectiveWeight,
@@ -168,6 +169,7 @@ export async function POST(request: NextRequest) {
 
     const created = await prisma.mealEntry.create({ data: createData });
     await invalidateUserCache(user.id);
+    await notifyStreakMilestone(user.id);
 
     return NextResponse.json(toMealEntryView(created), { status: 201 });
   } catch (error) {

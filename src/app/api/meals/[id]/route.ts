@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@/generated/prisma";
 import { todayDateKey } from "@/lib/mealDate";
+import { notifyStreakMilestone } from "@/lib/notificationTriggers";
 import {
   parseMealPatch,
   toMealEntryView,
@@ -139,6 +140,9 @@ export async function PATCH(
       data,
     });
     await invalidateUserCache(user.id);
+    if (patch.completed === true && !existing.completed) {
+      await notifyStreakMilestone(user.id);
+    }
 
     return NextResponse.json(toMealEntryView(updated));
   } catch (error) {

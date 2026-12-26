@@ -17,6 +17,7 @@ import {
   toProgressEntryView,
   type ProgressOverview,
 } from "@/lib/progress";
+import { notifyWeighInMilestones } from "@/lib/notificationTriggers";
 import { prisma } from "@/lib/prisma";
 import {
   cacheGet,
@@ -199,6 +200,7 @@ export async function POST(request: NextRequest) {
     });
 
     await invalidateUserCache(user.id);
+    await notifyWeighInMilestones(user.id);
 
     return NextResponse.json(
       { entry: toProgressEntryView(result.entry) },

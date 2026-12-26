@@ -11,6 +11,7 @@ import {
   type ExercisePlanItemDraft,
 } from "@/lib/exercisePlans";
 import { isDateKey, todayDateKey } from "@/lib/mealDate";
+import { notifyPlanCompleted } from "@/lib/notificationTriggers";
 import { prisma } from "@/lib/prisma";
 import { invalidateUserCache } from "@/lib/redis";
 
@@ -245,6 +246,9 @@ export async function PATCH(
     if (!updated) return jsonError("Exercise plan not found", 404);
 
     await invalidateUserCache(user.id);
+    if (patch.completed === true) {
+      await notifyPlanCompleted(user.id, updated.id, updated.name);
+    }
     return NextResponse.json(toExercisePlanView(updated, { dateKey }));
   } catch (error) {
     if (error instanceof ValidationError) {

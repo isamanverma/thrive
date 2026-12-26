@@ -30,6 +30,28 @@ _prisma.exercisePlanItem = {
   updateMany: jest.fn(async () => ({ count: 0 })),
   deleteMany: jest.fn(async () => ({ count: 0 })),
 };
+_prisma.exerciseCompletion = {
+  upsert: jest.fn(async (opts: any) => ({ id: "completion-1", ...opts.create })),
+  deleteMany: jest.fn(async () => ({ count: 0 })),
+};
+_prisma.notification = {
+  findMany: jest.fn(async () => []),
+  count: jest.fn(async () => 0),
+  create: jest.fn(async (opts: any) => ({
+    id: "notification-1",
+    readAt: null,
+    createdAt: new Date(),
+    ...opts.data,
+  })),
+  upsert: jest.fn(async (opts: any) => ({
+    id: "notification-1",
+    readAt: null,
+    createdAt: new Date(),
+    ...opts.create,
+  })),
+  updateMany: jest.fn(async () => ({ count: 0 })),
+  findFirst: jest.fn(async () => null),
+};
 _prisma.$queryRaw = jest.fn(async () => 1);
 _prisma.$transaction = jest.fn(async (fn: any) => {
   // Basic transaction wrapper that calls the passed function with a mock tx equal to prisma

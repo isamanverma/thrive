@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@/generated/prisma";
 import { parseDateKey } from "@/lib/mealDate";
+import { notifyWeighInMilestones } from "@/lib/notificationTriggers";
 import {
   parseWeightPatchInput,
   ProgressValidationError,
@@ -61,6 +62,9 @@ export async function PATCH(
       data,
     });
     await invalidateUserCache(user.id);
+    if (patch.weight !== undefined) {
+      await notifyWeighInMilestones(user.id);
+    }
 
     return NextResponse.json({ entry: toProgressEntryView(updated) });
   } catch (error) {

@@ -220,6 +220,18 @@ exports.Prisma.ProgressScalarFieldEnum = {
   caloriesConsumed: 'caloriesConsumed'
 };
 
+exports.Prisma.NotificationScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  type: 'type',
+  title: 'title',
+  body: 'body',
+  href: 'href',
+  readAt: 'readAt',
+  dedupeKey: 'dedupeKey',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -258,7 +270,8 @@ exports.Prisma.ModelName = {
   ExerciseCompletion: 'ExerciseCompletion',
   MealEntry: 'MealEntry',
   UserPreference: 'UserPreference',
-  Progress: 'Progress'
+  Progress: 'Progress',
+  Notification: 'Notification'
 };
 
 /**

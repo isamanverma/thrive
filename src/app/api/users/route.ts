@@ -8,6 +8,7 @@ import {
 import { UserData } from "@/lib/api";
 import { logger } from "@/lib/logger";
 import { parseProfileUpdate } from "@/lib/profileValidation";
+import { notifyWelcome } from "@/lib/notificationTriggers";
 import { invalidateUserCache } from "@/lib/redis";
 import { resolveClerkPrimaryEmail } from "@/lib/userAccount";
 
@@ -112,6 +113,7 @@ export async function POST(request: NextRequest) {
     try {
       const savedUser = await createOrUpdateUserServer(userData);
       await invalidateUserCache(savedUser.id);
+      await notifyWelcome(savedUser.id);
       return NextResponse.json(serializeUser(savedUser), { status: 200 });
     } catch (dbError) {
       if (isDatabaseUnavailable(dbError)) {

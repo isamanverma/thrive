@@ -27,6 +27,7 @@ model User {
   mealEntries         MealEntry[]
   exercisePlans       ExercisePlan[]
   exerciseCompletions ExerciseCompletion[]
+  notifications       Notification[]
   preferences         UserPreference?
 }
 
@@ -138,4 +139,21 @@ model Progress {
   createdAt        DateTime @default(now())
   caloriesConsumed Int?
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  href      String?
+  readAt    DateTime?
+  dedupeKey String?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt])
+  @@map("notifications")
 }

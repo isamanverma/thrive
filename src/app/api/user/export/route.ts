@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { computeTargets, resolveEffectiveWeight } from "@/lib/nutritionTargets";
+import { toNotificationView } from "@/lib/notifications";
 
 export async function GET() {
   const { userId: clerkId } = await auth();
@@ -16,7 +17,7 @@ export async function GET() {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const [preferences, progress, mealEntries, exercisePlans] =
+    const [preferences, progress, mealEntries, exercisePlans, notifications] =
       await Promise.all([
         prisma.userPreference.findUnique({ where: { userId: user.id } }),
         prisma.progress.findMany({
@@ -38,6 +39,10 @@ export async function GET() {
             },
           },
           orderBy: { createdAt: "asc" },
+        }),
+        prisma.notification.findMany({
+          where: { userId: user.id },
+          orderBy: { createdAt: "desc" },
         }),
       ]);
 
@@ -126,6 +131,7 @@ export async function GET() {
         sourceEntryId: entry.sourceEntryId,
         reviewedAt: entry.reviewedAt,
       })),
+      notifications: notifications.map(toNotificationView),
     };
 
     return NextResponse.json(payload, {
