@@ -11,7 +11,7 @@ AI meal logger and planner — describe what you ate in plain language, review a
 - **Progress & insights** — weight logging with trend chart, 30-day consistency/streak, workout adherence, and milestones.
 - **Profile, settings, data export** — Clerk auth, onboarding, week start/theme preferences, JSON export (profile, targets, progress, meals incl. `reviewedAt`, exercise plans + per-date completions).
 - **In-app notifications** — persisted notification feed (`/api/notifications`), unread badge, mark one/all read, triggers for welcome, 7-day streak, weigh-in milestones and completed plans; export includes read state.
-- **Email & cron** — planned for Phase 4 (Resend email, Vercel cron); documented here once shipped.
+- **Email & scheduled jobs** — Resend-powered welcome, weekly recap, evening meal reminder (names planned meals) and weekly weigh-in nudge; Settings toggles + synced timezone; Vercel Cron (`vercel.json`, hourly `/api/cron/hourly`, `CRON_SECRET`-protected) with per-user local-time scheduling and idempotent dedupe via `EmailLog`. Export includes email preferences + send log metadata. Without `RESEND_API_KEY`/`EMAIL_FROM`, sends are skipped safely.
 
 ## Tech stack
 
@@ -35,11 +35,18 @@ AI meal logger and planner — describe what you ate in plain language, review a
 npm install
 cp .env.local.example .env.local
 # fill in DATABASE_URL, Clerk keys, and OPENCODE_API_KEY / OPENCODE_MODEL
+# optional: RESEND_API_KEY, EMAIL_FROM, NEXT_PUBLIC_APP_URL, CRON_SECRET (see .env.local.example)
 npx prisma generate
 npm run dev
 ```
 
 Open http://localhost:3000.
+
+### Email & cron notes
+- Emails use Resend (`RESEND_API_KEY`, `EMAIL_FROM`). If either is missing, sends are skipped with a log line and the app keeps working.
+- `NEXT_PUBLIC_APP_URL` is used for links/images in email templates; set it to the deployed URL in production.
+- `vercel.json` registers an hourly cron at `/api/cron/hourly`; set `CRON_SECRET` in Vercel and Vercel will send `Authorization: Bearer $CRON_SECRET`.
+- Local check: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/hourly` (jobs only fire when a user's local time is Monday 08:00 recap, 19:00 meal reminder, or Sunday 09:00 weigh-in nudge).
 
 ### Database notes
 - Apply additive SQL files in `prisma/sql/` as needed (e.g. `2026-12-26-exercise-plans.sql`) with `npx prisma db execute --file ... --schema prisma/schema.prisma`.

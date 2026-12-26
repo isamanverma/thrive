@@ -5,11 +5,17 @@ import { isThemeOption } from "@/lib/profileOptions";
 export interface UserPreferences {
   weekStartDay: number;
   theme: string;
+  timezone: string;
+  emailRecap: boolean;
+  emailReminders: boolean;
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
   weekStartDay: 1,
   theme: "system",
+  timezone: "UTC",
+  emailRecap: true,
+  emailReminders: true,
 };
 
 const PREFS_CACHE_KEY = "user_prefs_cache";
@@ -27,6 +33,18 @@ function normalizePreferences(data: Partial<UserPreferences>): UserPreferences {
     theme: isThemeOption(data.theme)
       ? data.theme
       : DEFAULT_PREFERENCES.theme,
+    timezone:
+      typeof data.timezone === "string" && data.timezone.trim()
+        ? data.timezone.trim()
+        : DEFAULT_PREFERENCES.timezone,
+    emailRecap:
+      typeof data.emailRecap === "boolean"
+        ? data.emailRecap
+        : DEFAULT_PREFERENCES.emailRecap,
+    emailReminders:
+      typeof data.emailReminders === "boolean"
+        ? data.emailReminders
+        : DEFAULT_PREFERENCES.emailReminders,
   };
 }
 

@@ -206,6 +206,9 @@ exports.Prisma.UserPreferenceScalarFieldEnum = {
   weekStartDay: 'weekStartDay',
   dayCount: 'dayCount',
   theme: 'theme',
+  timezone: 'timezone',
+  emailRecap: 'emailRecap',
+  emailReminders: 'emailReminders',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };
@@ -230,6 +233,15 @@ exports.Prisma.NotificationScalarFieldEnum = {
   readAt: 'readAt',
   dedupeKey: 'dedupeKey',
   createdAt: 'createdAt'
+};
+
+exports.Prisma.EmailLogScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  type: 'type',
+  dedupeKey: 'dedupeKey',
+  providerId: 'providerId',
+  sentAt: 'sentAt'
 };
 
 exports.Prisma.SortOrder = {
@@ -271,7 +283,8 @@ exports.Prisma.ModelName = {
   MealEntry: 'MealEntry',
   UserPreference: 'UserPreference',
   Progress: 'Progress',
-  Notification: 'Notification'
+  Notification: 'Notification',
+  EmailLog: 'EmailLog'
 };
 
 /**

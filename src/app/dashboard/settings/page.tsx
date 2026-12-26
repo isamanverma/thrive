@@ -801,6 +801,12 @@ export default function SettingsPage() {
     if (!ok) setTheme(previous);
   };
 
+  const handleToggleEmailPreference = async (
+    key: "emailRecap" | "emailReminders",
+  ) => {
+    await savePreference({ [key]: !preferences[key] });
+  };
+
   const handleExport = async () => {
     setExportStatus("saving");
     try {
@@ -1059,6 +1065,79 @@ export default function SettingsPage() {
                         },
                       ]}
                     />
+                  </div>
+                </div>
+
+                <div className="mt-5 grid min-w-0 gap-4 border-t border-border/60 pt-4 sm:grid-cols-2">
+                  <div className="min-w-0 space-y-3">
+                    {(
+                      [
+                        {
+                          key: "emailRecap",
+                          label: "Weekly recap email",
+                          description:
+                            "Meals, workouts, weight and streak for the week.",
+                        },
+                        {
+                          key: "emailReminders",
+                          label: "Reminder emails",
+                          description:
+                            "Evening meal nudge and weekly weigh-in check.",
+                        },
+                      ] as const
+                    ).map((item) => {
+                      const enabled = preferences[item.key];
+                      return (
+                        <div
+                          key={item.key}
+                          className="flex items-start justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[13px] font-medium text-foreground">
+                              {item.label}
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                              {item.description}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={enabled}
+                            aria-label={item.label}
+                            disabled={preferencesLoading}
+                            onClick={() =>
+                              void handleToggleEmailPreference(item.key)
+                            }
+                            className={cn(
+                              "relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50",
+                              enabled ? "bg-primary" : "bg-muted",
+                            )}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "block size-5 rounded-full bg-background shadow-sm transition-transform duration-200",
+                                enabled ? "translate-x-5" : "translate-x-0.5",
+                              )}
+                            />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium text-muted-foreground">
+                      Timezone
+                    </p>
+                    <p className="mt-1.5 text-sm font-medium text-foreground">
+                      {preferences.timezone}
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                      Detected from your browser. Used to schedule reminders
+                      and the weekly recap.
+                    </p>
                   </div>
                 </div>
               </section>

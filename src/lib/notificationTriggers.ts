@@ -107,7 +107,7 @@ export async function notifyWeeklyRecapReady(
         summary ??
         "Your week in meals, workouts and weigh-ins is ready to review.",
       href: "/dashboard/progress-tracker",
-      dedupeKey: `recap-ready:${periodKey}`,
+      dedupeKey: `recap:${periodKey}`,
     });
   } catch (error) {
     logger.warn("notifications", "Weekly recap trigger failed", error);

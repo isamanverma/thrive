@@ -14,6 +14,7 @@ const mockPrisma: Record<string, any> = {
   mealEntry: { findMany: jest.fn() },
   exercisePlan: { findMany: jest.fn() },
   notification: { findMany: jest.fn() },
+  emailLog: { findMany: jest.fn() },
 };
 
 jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
@@ -234,6 +235,9 @@ describe("GET/PATCH /api/user/preferences", () => {
         weekStartDay: 0,
         dayCount: 5,
         theme: "dark",
+        timezone: "UTC",
+        emailRecap: true,
+        emailReminders: true,
       },
     });
     const data = await res.json();
@@ -241,6 +245,57 @@ describe("GET/PATCH /api/user/preferences", () => {
     expect(data.dayCount).toBe(5);
     expect(data.theme).toBe("dark");
     expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+  });
+
+  it("saves timezone and email toggles and rejects invalid values", async () => {
+    const badTz = await patchPreferences(
+      jsonRequest({ timezone: "Invalid/Zone" }),
+    );
+    expect(badTz.status).toBe(400);
+    expect(await badTz.json()).toEqual({
+      error: "Timezone must be a valid IANA timezone.",
+    });
+
+    const badRecap = await patchPreferences(
+      jsonRequest({ emailRecap: "false" }),
+    );
+    expect(badRecap.status).toBe(400);
+
+    const badReminders = await patchPreferences(
+      jsonRequest({ emailReminders: 1 }),
+    );
+    expect(badReminders.status).toBe(400);
+    expect(mockPrisma.userPreference.upsert).not.toHaveBeenCalled();
+
+    const res = await patchPreferences(
+      jsonRequest({
+        timezone: "Asia/Kolkata",
+        emailRecap: false,
+        emailReminders: false,
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(mockPrisma.userPreference.upsert).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      update: {
+        timezone: "Asia/Kolkata",
+        emailRecap: false,
+        emailReminders: false,
+      },
+      create: {
+        userId: "user-1",
+        weekStartDay: 1,
+        dayCount: 7,
+        theme: "system",
+        timezone: "Asia/Kolkata",
+        emailRecap: false,
+        emailReminders: false,
+      },
+    });
+    const data = await res.json();
+    expect(data.timezone).toBe("Asia/Kolkata");
+    expect(data.emailRecap).toBe(false);
+    expect(data.emailReminders).toBe(false);
   });
 });
 
@@ -257,6 +312,7 @@ describe("GET /api/user/export", () => {
     mockPrisma.progress.findMany.mockResolvedValue([]);
     mockPrisma.exercisePlan.findMany.mockResolvedValue([]);
     mockPrisma.notification.findMany.mockResolvedValue([]);
+    mockPrisma.emailLog.findMany.mockResolvedValue([]);
     mockPrisma.mealEntry.findMany.mockResolvedValue([
       {
         date: "2026-12-25",
@@ -330,6 +386,47 @@ describe("GET /api/user/export", () => {
         href: "/dashboard",
         readAt: "2026-12-26T10:00:00.000Z",
         createdAt: "2026-12-26T09:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("includes email preferences and email log metadata in the export", async () => {
+    mockPrisma.userPreference.findUnique.mockResolvedValueOnce({
+      weekStartDay: 1,
+      dayCount: 7,
+      theme: "dark",
+      timezone: "Asia/Kolkata",
+      emailRecap: false,
+      emailReminders: true,
+    });
+    mockPrisma.emailLog.findMany.mockResolvedValueOnce([
+      {
+        id: "el-1",
+        userId: "user-1",
+        type: "weekly_recap",
+        dedupeKey: "recap:2026-W53",
+        providerId: "email-1",
+        sentAt: new Date("2026-12-28T08:00:00.000Z"),
+      },
+    ]);
+    const res = await exportUserData();
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.preferences).toEqual({
+      weekStartDay: 1,
+      dayCount: 7,
+      theme: "dark",
+      timezone: "Asia/Kolkata",
+      emailRecap: false,
+      emailReminders: true,
+    });
+    expect(data.emailLogs).toEqual([
+      {
+        id: "el-1",
+        type: "weekly_recap",
+        dedupeKey: "recap:2026-W53",
+        providerId: "email-1",
+        sentAt: "2026-12-28T08:00:00.000Z",
       },
     ]);
   });

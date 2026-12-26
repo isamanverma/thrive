@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { THEME_OPTIONS } from "@/lib/profileOptions";
 import { invalidateUserCache } from "@/lib/redis";
 import { ensureUserForClerk } from "@/lib/userAccount";
+import { isValidTimeZone } from "@/lib/userTimeZone";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -50,11 +51,15 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { weekStartDay, dayCount, theme } = body;
+  const { weekStartDay, dayCount, theme, timezone, emailRecap, emailReminders } =
+    body;
   const updates: {
     weekStartDay?: number;
     dayCount?: number;
     theme?: string;
+    timezone?: string;
+    emailRecap?: boolean;
+    emailReminders?: boolean;
   } = {};
 
   if (weekStartDay !== undefined) {
@@ -100,6 +105,36 @@ export async function PATCH(request: Request) {
     updates.theme = theme;
   }
 
+  if (timezone !== undefined) {
+    if (!isValidTimeZone(timezone)) {
+      return NextResponse.json(
+        { error: "Timezone must be a valid IANA timezone." },
+        { status: 400 },
+      );
+    }
+    updates.timezone = timezone.trim();
+  }
+
+  if (emailRecap !== undefined) {
+    if (typeof emailRecap !== "boolean") {
+      return NextResponse.json(
+        { error: "emailRecap must be a boolean." },
+        { status: 400 },
+      );
+    }
+    updates.emailRecap = emailRecap;
+  }
+
+  if (emailReminders !== undefined) {
+    if (typeof emailReminders !== "boolean") {
+      return NextResponse.json(
+        { error: "emailReminders must be a boolean." },
+        { status: 400 },
+      );
+    }
+    updates.emailReminders = emailReminders;
+  }
+
   try {
     const user = await ensureUserForClerk(clerkId);
 
@@ -111,6 +146,9 @@ export async function PATCH(request: Request) {
         weekStartDay: updates.weekStartDay ?? 1,
         dayCount: updates.dayCount ?? 7,
         theme: updates.theme ?? "system",
+        timezone: updates.timezone ?? "UTC",
+        emailRecap: updates.emailRecap ?? true,
+        emailReminders: updates.emailReminders ?? true,
       },
     });
     await invalidateUserCache(user.id);

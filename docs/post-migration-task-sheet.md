@@ -40,7 +40,7 @@
 - [x] **1.5** Trim `public/`: delete unused video + `screenshots/`; convert app-referenced step mascots to WebP under `public/mascot/steps/` + update paths. **Keep original mascot library + zip intact** for future email/notification assets.
 - [x] **1.6** Remove `/dashboard/profile` page + `/profile` legacy hop; point proxy `/profile` and `/settings` directly to `/dashboard/settings`; keep `/meal-plans` etc. redirects.
 - [x] **1.7** Consolidate duplicate option lists: onboarding imports `ACTIVITY_LEVELS`, `FITNESS_GOALS`, `DIET_PREFERENCES` from `lib/profileOptions.ts`.
-- [ ] **1.8** Fix stale docs: README feature list + note notifications/email/cron **once shipped**. Current-state README refreshed in Phase 3; close this after Phase 4 ships email/cron (and 7.6 final docs).
+- [x] **1.8** Fix stale docs: README feature list + note notifications/email/cron once shipped. (Closed after Phase 4 shipped Resend email + Vercel cron; refresh again in 7.6 after deploy.)
 
 **Done:** `tsc` + `lint` + `build` green; no dead components/assets/deps; no orphan routes.
 
@@ -105,28 +105,30 @@
 
 ## Phase 4 — Email + cron
 
+> **Status:** complete + verified (tsc/lint/372 tests/build). Additive SQL `2026-12-27-email-cron.sql` applied after fresh backup (`pre-phase4-2026-12-26T16-24-14-107Z`). `resend` installed; env vars documented in `.env.local.example` (`RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`). Real email delivery awaits adding Resend key + verified sender in `.env`/Vercel.
+
 ### 4A Schema & preferences
-- [ ] **4.1** Add to `UserPreference` (additive): `timezone String @default("UTC")`, `emailRecap Boolean @default(true)`, `emailReminders Boolean @default(true)`. Additive SQL + generate.
-- [ ] **4.2** Add `EmailLog` model (`id`, `userId`, `type`, `dedupeKey`, `providerId`, `sentAt`, `@@unique([userId, type, dedupeKey])`) + SQL.
-- [ ] **4.3** Client timezone sync: `PreferencesSync` sends `Intl.DateTimeFormat().resolvedOptions().timeZone` when different; validate in `/api/user/preferences` against `Intl.supportedValuesOf("timeZone")` whitelist.
-- [ ] **4.4** Settings: toggles "Weekly recap email", "Reminder emails", show detected timezone; persist via preferences API; add to export.
+- [x] **4.1** Add to `UserPreference` (additive): `timezone String @default("UTC")`, `emailRecap Boolean @default(true)`, `emailReminders Boolean @default(true)`. Additive SQL + generate.
+- [x] **4.2** Add `EmailLog` model (`id`, `userId`, `type`, `dedupeKey`, `providerId`, `sentAt`, `@@unique([userId, type, dedupeKey])`) + SQL.
+- [x] **4.3** Client timezone sync: `PreferencesSync` sends `Intl.DateTimeFormat().resolvedOptions().timeZone` when different; validate in `/api/user/preferences` against `Intl.supportedValuesOf("timeZone")` whitelist.
+- [x] **4.4** Settings: toggles "Weekly recap email", "Reminder emails", show detected timezone; persist via preferences API; add to export.
 
 ### 4B Email service
-- [ ] **4.5** `npm i resend`; `lib/email.ts`: `sendEmail({to, subject, html, type, userId, dedupeKey})` — skip+log if env missing, insert `EmailLog` before/after send for idempotency, never log email addresses; helpers `sendWelcomeEmail`, `sendWeeklyRecapEmail`, `sendMealReminderEmail`, `sendWeighInNudgeEmail`.
-- [ ] **4.6** Plain responsive HTML templates in `lib/emailTemplates.ts` (inline CSS, app URL from `NEXT_PUBLIC_APP_URL`, unsubscribe note linking Settings).
-- [ ] **4.7** Welcome email: fire after successful onboarding `POST /api/users` (non-blocking); dedupeKey `"welcome"`.
-- [ ] **4.8** Email failure never breaks user action (try/catch + `logger.warn` with userId only).
+- [x] **4.5** `npm i resend`; `lib/email.ts`: `sendEmail({to, subject, html, type, userId, dedupeKey})` — skip+log if env missing, insert `EmailLog` before/after send for idempotency, never log email addresses; helpers `sendWelcomeEmail`, `sendWeeklyRecapEmail`, `sendMealReminderEmail`, `sendWeighInNudgeEmail`.
+- [x] **4.6** Plain responsive HTML templates in `lib/emailTemplates.ts` (inline CSS, app URL from `NEXT_PUBLIC_APP_URL`, unsubscribe note linking Settings).
+- [x] **4.7** Welcome email: fire after successful onboarding `POST /api/users` (non-blocking); dedupeKey `"welcome"`.
+- [x] **4.8** Email failure never breaks user action (try/catch + `logger.warn` with userId only).
 
 ### 4C Cron
-- [ ] **4.9** `lib/userTimeZone.ts`: helpers for local date key + local hour using `Intl` (UTC-safe, tested).
-- [ ] **4.10** `vercel.json` cron: `0 * * * *` → `/api/cron/hourly`. Route auth: `Authorization: Bearer ${CRON_SECRET}` (reject 401 otherwise); `export const dynamic = "force-dynamic"`.
-- [ ] **4.11** Hourly job (per user, local time):
+- [x] **4.9** `lib/userTimeZone.ts`: helpers for local date key + local hour using `Intl` (UTC-safe, tested).
+- [x] **4.10** `vercel.json` cron: `0 * * * *` → `/api/cron/hourly`. Route auth: `Authorization: Bearer ${CRON_SECRET}` (reject 401 otherwise); `export const dynamic = "force-dynamic"`.
+- [x] **4.11** Hourly job (per user, local time):
   - Weekly recap: Monday local hour 08 → previous 7 days (meals logged, avg kcal vs target, days logged, workouts completed, weight delta, streak) → in-app notification + email if `emailRecap`; dedupeKey `recap:<ISO-week>`.
   - Meal reminder: local hour 19 → if 0 completed meals today → in-app notification + email if `emailReminders`; if today has a planned meal, title/body name it ("Dinner planned: 520 kcal — ate it?"), deep-link opens the board/composer with that meal; dedupeKey `meal-reminder:<date>`.
   - Weigh-in nudge: Sunday local hour 09 → if no weigh-in in 7 days → in-app + email if `emailReminders`; dedupeKey `weigh-in:<ISO-week>`.
-- [ ] **4.12** Respect disabled toggles; skip users with missing email; cap batch + log counts (no PII).
-- [ ] **4.13** Export includes email prefs/log metadata.
-- [ ] **4.14** Tests: email wrapper mocked resend, template render, timezone helper DST, cron auth, each job idempotency/toggles.
+- [x] **4.12** Respect disabled toggles; skip users with missing email; cap batch + log counts (no PII).
+- [x] **4.13** Export includes email prefs/log metadata.
+- [x] **4.14** Tests: email wrapper mocked resend, template render, timezone helper DST, cron auth, each job idempotency/toggles.
 
 **Done:** local `curl` with secret runs cron; Resend test send received; cron dedupe works; no secrets in repo.
 

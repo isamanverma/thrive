@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import {
   checkDatabaseConnection,
@@ -7,6 +7,7 @@ import {
 } from "@/lib/prisma";
 import { UserData } from "@/lib/api";
 import { logger } from "@/lib/logger";
+import { sendWelcomeEmail } from "@/lib/email";
 import { parseProfileUpdate } from "@/lib/profileValidation";
 import { notifyWelcome } from "@/lib/notificationTriggers";
 import { invalidateUserCache } from "@/lib/redis";
@@ -114,6 +115,20 @@ export async function POST(request: NextRequest) {
       const savedUser = await createOrUpdateUserServer(userData);
       await invalidateUserCache(savedUser.id);
       await notifyWelcome(savedUser.id);
+      const dispatchWelcomeEmail = async (): Promise<void> => {
+        await sendWelcomeEmail({
+          userId: savedUser.id,
+          to: savedUser.email,
+          name: savedUser.name,
+        }).catch((error) => {
+          logger.warn("api/users", "Welcome email dispatch failed", error);
+        });
+      };
+      try {
+        after(dispatchWelcomeEmail);
+      } catch {
+        void dispatchWelcomeEmail();
+      }
       return NextResponse.json(serializeUser(savedUser), { status: 200 });
     } catch (dbError) {
       if (isDatabaseUnavailable(dbError)) {

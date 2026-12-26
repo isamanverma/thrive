@@ -17,34 +17,44 @@ export async function GET() {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    const [preferences, progress, mealEntries, exercisePlans, notifications] =
-      await Promise.all([
-        prisma.userPreference.findUnique({ where: { userId: user.id } }),
-        prisma.progress.findMany({
-          where: { userId: user.id },
-          orderBy: { date: "desc" },
-        }),
-        prisma.mealEntry.findMany({
-          where: { userId: user.id },
-          orderBy: { timestamp: "desc" },
-        }),
-        prisma.exercisePlan.findMany({
-          where: { userId: user.id },
-          include: {
-            items: {
-              orderBy: [{ dayOfWeek: "asc" }, { order: "asc" }],
-              include: {
-                completions: { orderBy: { date: "asc" } },
-              },
+    const [
+      preferences,
+      progress,
+      mealEntries,
+      exercisePlans,
+      notifications,
+      emailLogs,
+    ] = await Promise.all([
+      prisma.userPreference.findUnique({ where: { userId: user.id } }),
+      prisma.progress.findMany({
+        where: { userId: user.id },
+        orderBy: { date: "desc" },
+      }),
+      prisma.mealEntry.findMany({
+        where: { userId: user.id },
+        orderBy: { timestamp: "desc" },
+      }),
+      prisma.exercisePlan.findMany({
+        where: { userId: user.id },
+        include: {
+          items: {
+            orderBy: [{ dayOfWeek: "asc" }, { order: "asc" }],
+            include: {
+              completions: { orderBy: { date: "asc" } },
             },
           },
-          orderBy: { createdAt: "asc" },
-        }),
-        prisma.notification.findMany({
-          where: { userId: user.id },
-          orderBy: { createdAt: "desc" },
-        }),
-      ]);
+        },
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.notification.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.emailLog.findMany({
+        where: { userId: user.id },
+        orderBy: { sentAt: "desc" },
+      }),
+    ]);
 
     const latestWeightLog =
       progress.find(
@@ -80,6 +90,9 @@ export async function GET() {
             weekStartDay: preferences.weekStartDay,
             dayCount: preferences.dayCount,
             theme: preferences.theme,
+            timezone: preferences.timezone,
+            emailRecap: preferences.emailRecap,
+            emailReminders: preferences.emailReminders,
           }
         : null,
       progress: progress.map((row) => ({
@@ -132,6 +145,13 @@ export async function GET() {
         reviewedAt: entry.reviewedAt,
       })),
       notifications: notifications.map(toNotificationView),
+      emailLogs: emailLogs.map((log) => ({
+        id: log.id,
+        type: log.type,
+        dedupeKey: log.dedupeKey,
+        providerId: log.providerId,
+        sentAt: log.sentAt,
+      })),
     };
 
     return NextResponse.json(payload, {
