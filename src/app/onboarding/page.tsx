@@ -127,7 +127,7 @@ export default function OnboardingPage() {
       fetch(`/api/users?clerkId=${encodeURIComponent(user.id)}`)
         .then((res) => res.json())
         .then((data) => {
-          if (data && data.id) {
+          if (data?.exists) {
             router.push("/dashboard");
           }
         })

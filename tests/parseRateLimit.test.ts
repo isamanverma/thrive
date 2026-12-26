@@ -1,6 +1,7 @@
 import {
   checkParseRateLimit,
   getTrackedParseRateLimitUsers,
+  PARSE_RATE_LIMIT_MAX_USERS,
   resetParseRateLimit,
 } from "../src/lib/parseRateLimit";
 
@@ -46,6 +47,22 @@ describe("parseRateLimit", () => {
     jest.setSystemTime(BASE_TIME + FIVE_MINUTES_MS + 1_000);
     expect(checkParseRateLimit("active")).toEqual({ ok: true });
     expect(getTrackedParseRateLimitUsers()).toBe(1);
+  });
+
+  it("caps tracked users when more than the limit are active", () => {
+    for (let i = 0; i <= PARSE_RATE_LIMIT_MAX_USERS; i += 1) {
+      expect(checkParseRateLimit(`user-${i}`).ok).toBe(true);
+    }
+    expect(getTrackedParseRateLimitUsers()).toBe(PARSE_RATE_LIMIT_MAX_USERS);
+    // The most recently active user remains tracked and can still be rate-limited.
+    for (let i = 1; i < 10; i += 1) {
+      expect(
+        checkParseRateLimit(`user-${PARSE_RATE_LIMIT_MAX_USERS}`).ok,
+      ).toBe(true);
+    }
+    expect(
+      checkParseRateLimit(`user-${PARSE_RATE_LIMIT_MAX_USERS}`).ok,
+    ).toBe(false);
   });
 
   it("resetParseRateLimit clears tracked users and counters", () => {

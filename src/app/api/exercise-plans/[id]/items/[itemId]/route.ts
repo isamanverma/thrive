@@ -27,6 +27,27 @@ function isRecordNotFound(error: unknown): boolean {
   return (error as { code?: string })?.code === "P2025";
 }
 
+function isSerializationFailure(error: unknown): boolean {
+  return (error as { code?: string })?.code === "P2034";
+}
+
+async function runSerializable<T>(
+  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await prisma.$transaction(fn, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error) {
+      if (!isSerializationFailure(error) || attempt === 2) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
 async function resolveUserAndIds(
   params: Promise<{ id: string; itemId: string }>,
 ) {
@@ -74,7 +95,7 @@ export async function PATCH(
     }
     if (patch.notes !== undefined) itemData.notes = patch.notes;
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await runSerializable(async (tx) => {
       const plan = await tx.exercisePlan.findFirst({
         where: { id, userId: user.id },
         include: { items: { orderBy: ITEMS_ORDER_BY } },

@@ -95,7 +95,7 @@ export default function DashboardPage() {
     removeMeal,
     refetch,
     toggleExercise,
-    busyExerciseId,
+    busyExerciseIds,
   } = useDashboardData(selectedDate);
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerSlot, setComposerSlot] = useState<Slot | undefined>(undefined);
@@ -477,7 +477,7 @@ export default function DashboardPage() {
                   <div key={item.id} className="min-w-0 [&>*]:h-full">
                     <ExerciseCard
                       item={item}
-                      busy={busyExerciseId === item.id}
+                      busy={busyExerciseIds.has(item.id)}
                       onToggleComplete={() => {
                         if (exercisePlan.planId) {
                           void toggleExercise(

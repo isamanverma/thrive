@@ -1123,6 +1123,99 @@ describe("/api/exercise-plans/[id]", () => {
     expect(json.progress).toBe(100);
   });
 
+  it("PATCH metadata-only edit with per-day stored orders and global form indexes preserves completion", async () => {
+    const dayOneA = itemRow({
+      id: "i-1",
+      dayOfWeek: 0,
+      order: 0,
+      name: "Squat",
+      completed: true,
+    });
+    const dayOneB = itemRow({
+      id: "i-2",
+      dayOfWeek: 0,
+      order: 1,
+      name: "Bench Press",
+      completed: false,
+    });
+    const dayThree = itemRow({
+      id: "i-3",
+      dayOfWeek: 2,
+      order: 0,
+      name: "Deadlift",
+      completed: false,
+    });
+    mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce(
+      planRow({
+        name: "Old Name",
+        items: [dayOneA, dayOneB, dayThree],
+      }),
+    );
+    mockPrisma.exercisePlan.update.mockImplementationOnce(async ({ data }: any) => ({
+      ...planRow({ items: [dayOneA, dayOneB, dayThree] }),
+      ...data,
+      items: [dayOneA, dayOneB, dayThree],
+    }));
+
+    const res = await patchPlan(
+      new Request("http://localhost/api/exercise-plans/plan-1", {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: "New Name",
+          items: [
+            {
+              dayOfWeek: 0,
+              order: 0,
+              name: "Squat",
+              category: "strength",
+              muscleGroup: "Legs",
+              sets: 4,
+              reps: 8,
+              durationMinutes: 12,
+              calories: 110,
+              notes: null,
+            },
+            {
+              dayOfWeek: 0,
+              order: 1,
+              name: "Bench Press",
+              category: "strength",
+              muscleGroup: "Legs",
+              sets: 4,
+              reps: 8,
+              durationMinutes: 12,
+              calories: 110,
+              notes: null,
+            },
+            {
+              dayOfWeek: 2,
+              order: 2,
+              name: "Deadlift",
+              category: "strength",
+              muscleGroup: "Legs",
+              sets: 4,
+              reps: 8,
+              durationMinutes: 12,
+              calories: 110,
+              notes: null,
+            },
+          ],
+        }),
+      }) as any,
+      idParams(),
+    );
+
+    expect(res.status).toBe(200);
+    const updateData = mockPrisma.exercisePlan.update.mock.calls.at(-1)[0].data;
+    expect(updateData).toEqual({ name: "New Name" });
+    const json = await res.json();
+    expect(json.items.find((item: any) => item.id === "i-1").completed).toBe(
+      true,
+    );
+    expect(json.completedItemCount).toBe(1);
+    expect(json.progress).toBe(33);
+  });
+
   it("PATCH items replaces all items and resets completion", async () => {
     mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce(
       planRow({
@@ -1426,6 +1519,10 @@ describe("PATCH /api/exercise-plans/[id]/items/[itemId]", () => {
       include: { items: { orderBy: ITEMS_ORDER_BY } },
     });
     expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+    expect(mockPrisma.$transaction).toHaveBeenLastCalledWith(
+      expect.any(Function),
+      { isolationLevel: "Serializable" },
+    );
   });
 
   it("preserves an existing parent completedAt when already complete", async () => {

@@ -1,21 +1,33 @@
 const RATE_LIMIT_MAX = 10;
 const RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
 const SWEEP_INTERVAL_MS = 60 * 1000;
-const MAX_TRACKED_USERS = 10_000;
+export const PARSE_RATE_LIMIT_MAX_USERS = 10_000;
 
 const requestsByUser = new Map<string, number[]>();
 let lastSweepAt = 0;
 
+function storeTimestamps(userId: string, timestamps: number[]): void {
+  // Re-insert so the most recently active user moves to the end (LRU order).
+  requestsByUser.delete(userId);
+  requestsByUser.set(userId, timestamps);
+}
+
 function sweepExpired(now: number): void {
-  if (now - lastSweepAt < SWEEP_INTERVAL_MS && requestsByUser.size < MAX_TRACKED_USERS) {
-    return;
-  }
+  if (now - lastSweepAt < SWEEP_INTERVAL_MS) return;
   lastSweepAt = now;
   const windowStart = now - RATE_LIMIT_WINDOW_MS;
   for (const [key, timestamps] of requestsByUser) {
     if (!timestamps.some((ts) => ts > windowStart)) {
       requestsByUser.delete(key);
     }
+  }
+}
+
+function evictOverflow(): void {
+  while (requestsByUser.size > PARSE_RATE_LIMIT_MAX_USERS) {
+    const oldestKey = requestsByUser.keys().next().value;
+    if (oldestKey === undefined) break;
+    requestsByUser.delete(oldestKey);
   }
 }
 
@@ -36,8 +48,9 @@ export function checkParseRateLimit(userId: string): RateLimitResult {
   );
 
   if (timestamps.length >= RATE_LIMIT_MAX) {
-    requestsByUser.set(userId, timestamps);
+    storeTimestamps(userId, timestamps);
     sweepExpired(now);
+    evictOverflow();
     const oldest = timestamps[0] ?? now;
     return {
       ok: false,
@@ -46,8 +59,9 @@ export function checkParseRateLimit(userId: string): RateLimitResult {
   }
 
   timestamps.push(now);
-  requestsByUser.set(userId, timestamps);
+  storeTimestamps(userId, timestamps);
   sweepExpired(now);
+  evictOverflow();
   return { ok: true };
 }
 

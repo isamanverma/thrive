@@ -1,7 +1,7 @@
 "use client";
 
 import { logger } from "@/lib/logger";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { toLocalDateKey } from "@/lib/mealDate";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
@@ -32,29 +32,6 @@ export interface DashboardStats {
   streakDays: number;
 }
 
-const overviewInFlight = new Map<string, Promise<DashboardData>>();
-
-async function fetchOverviewData(dateKey: string): Promise<DashboardData> {
-  const existing = overviewInFlight.get(dateKey);
-  if (existing) return existing;
-
-  const request = (async () => {
-    const response = await fetch(
-      `/api/dashboard/overview?date=${encodeURIComponent(dateKey)}`,
-    );
-    if (!response.ok) {
-      throw new Error(`Failed to fetch dashboard data (${response.status})`);
-    }
-    const json = (await response.json()) as DashboardData;
-    return { ...json, exercise: json.exercise ?? EMPTY_EXERCISE };
-  })().finally(() => {
-    overviewInFlight.delete(dateKey);
-  });
-
-  overviewInFlight.set(dateKey, request);
-  return request;
-}
-
 export interface DashboardExercise {
   planId: string | null;
   planName: string | null;
@@ -82,26 +59,72 @@ const EMPTY_EXERCISE: DashboardExercise = {
   items: [],
 };
 
+const overviewInFlight = new Map<string, Promise<DashboardData>>();
+
+async function fetchOverviewData(
+  dateKey: string,
+  options?: { force?: boolean },
+): Promise<DashboardData> {
+  const existing = overviewInFlight.get(dateKey);
+  if (existing && !options?.force) return existing;
+
+  const holder: { request?: Promise<DashboardData> } = {};
+  const request = (async () => {
+    const response = await fetch(
+      `/api/dashboard/overview?date=${encodeURIComponent(dateKey)}`,
+    );
+    if (!response.ok) {
+      throw new Error(`Failed to fetch dashboard data (${response.status})`);
+    }
+    const json = (await response.json()) as DashboardData;
+    return { ...json, exercise: json.exercise ?? EMPTY_EXERCISE };
+  })().finally(() => {
+    if (overviewInFlight.get(dateKey) === holder.request) {
+      overviewInFlight.delete(dateKey);
+    }
+  });
+  holder.request = request;
+  overviewInFlight.set(dateKey, request);
+  return request;
+}
+
 export function useDashboardData(date: Date) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busyExerciseId, setBusyExerciseId] = useState<string | null>(null);
+  const [busyExerciseIds, setBusyExerciseIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const busyExerciseRef = useRef<Set<string>>(new Set());
+  const requestSeqRef = useRef(0);
   const dateKey = toLocalDateKey(date);
 
+  const setExerciseBusy = useCallback((itemId: string, busy: boolean) => {
+    const next = new Set(busyExerciseRef.current);
+    if (busy) next.add(itemId);
+    else next.delete(itemId);
+    busyExerciseRef.current = next;
+    setBusyExerciseIds(next);
+  }, []);
+
   const fetchDashboard = useCallback(
-    async (showLoader = true) => {
+    async (showLoader = true, options?: { force?: boolean }) => {
+      const requestId = ++requestSeqRef.current;
       if (showLoader) setLoading(true);
       setError(null);
 
       try {
-        const json = await fetchOverviewData(dateKey);
+        const json = await fetchOverviewData(dateKey, options);
+        if (requestId !== requestSeqRef.current) return;
         setData(json);
       } catch (err) {
+        if (requestId !== requestSeqRef.current) return;
         const message = err instanceof Error ? err.message : "Unknown error";
         setError(message);
       } finally {
-        if (showLoader) setLoading(false);
+        if (showLoader && requestId === requestSeqRef.current) {
+          setLoading(false);
+        }
       }
     },
     [dateKey],
@@ -112,7 +135,7 @@ export function useDashboardData(date: Date) {
   }, [fetchDashboard]);
 
   const refetch = useCallback(async () => {
-    await fetchDashboard(false);
+    await fetchDashboard(false, { force: true });
   }, [fetchDashboard]);
 
   const toggleMeal = useCallback(
@@ -135,13 +158,24 @@ export function useDashboardData(date: Date) {
 
       try {
         await updateMeal(mealId, { completed: nextCompleted });
-        await fetchDashboard(false);
+        await fetchDashboard(false, { force: true });
       } catch (err) {
         logger.warn("dashboard", "Failed to toggle meal", err);
-        setError(
-          err instanceof Error ? err.message : "Failed to update meal",
-        );
-        await fetchDashboard(false);
+        const message =
+          err instanceof Error ? err.message : "Failed to update meal";
+        setData((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            todayMeals: prev.todayMeals.map((meal) =>
+              meal.id === mealId
+                ? { ...meal, completed: current.completed }
+                : meal,
+            ),
+          };
+        });
+        await fetchDashboard(false, { force: true });
+        setError(message);
       }
     },
     [data, fetchDashboard],
@@ -151,7 +185,7 @@ export function useDashboardData(date: Date) {
     async (mealId: string) => {
       try {
         await deleteMeal(mealId);
-        await fetchDashboard(false);
+        await fetchDashboard(false, { force: true });
       } catch (err) {
         logger.warn("dashboard", "Failed to delete meal", err);
         setError(err instanceof Error ? err.message : "Failed to delete meal");
@@ -162,7 +196,8 @@ export function useDashboardData(date: Date) {
 
   const toggleExercise = useCallback(
     async (planId: string, itemId: string, completed: boolean) => {
-      setBusyExerciseId(itemId);
+      if (busyExerciseRef.current.has(itemId)) return;
+      setExerciseBusy(itemId, true);
       setData((prev) => {
         if (!prev) return prev;
         return {
@@ -178,18 +213,32 @@ export function useDashboardData(date: Date) {
 
       try {
         await updateExercisePlanItem(planId, itemId, { completed });
-        await fetchDashboard(false);
+        await fetchDashboard(false, { force: true });
       } catch (err) {
         logger.warn("dashboard", "Failed to toggle exercise item", err);
-        setError(
-          err instanceof Error ? err.message : "Failed to update exercise",
-        );
-        await fetchDashboard(false);
+        const message =
+          err instanceof Error ? err.message : "Failed to update exercise";
+        setData((prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            exercise: {
+              ...prev.exercise,
+              items: prev.exercise.items.map((item) =>
+                item.id === itemId
+                  ? { ...item, completed: !completed }
+                  : item,
+              ),
+            },
+          };
+        });
+        await fetchDashboard(false, { force: true });
+        setError(message);
       } finally {
-        setBusyExerciseId(null);
+        setExerciseBusy(itemId, false);
       }
     },
-    [fetchDashboard],
+    [fetchDashboard, setExerciseBusy],
   );
 
   return {
@@ -200,6 +249,6 @@ export function useDashboardData(date: Date) {
     toggleMeal,
     removeMeal,
     toggleExercise,
-    busyExerciseId,
+    busyExerciseIds,
   };
 }

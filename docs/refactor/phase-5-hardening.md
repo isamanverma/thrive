@@ -16,7 +16,10 @@
 - Centralized `ensureUserForClerk` (`src/lib/userAccount.ts`): race-safe `upsert` provisioning and placeholder-email repair. `/api/user` and `/api/user/preferences` use it; preference GET uses upsert.
 - Profile/preference/user writes invalidate the per-user cache version. Cached dashboards/meals/exercise plans use a 1-hour TTL bound.
 - Dashboard overview honors `UserPreference.weekStartDay`, uses bounded week + 60-day streak queries, and caches for 1 hour.
-- Exercise-plan create/update/delete/seed and item PATCH run in Prisma transactions with owner-scoped updates (`where: { id, userId }`); item PATCH reduces round trips and updates items with `plan: { userId }` scoping.
+- Exercise-plan create/update/delete/seed and item PATCH run in Prisma transactions with owner-scoped updates (`where: { id, userId }`); item PATCH reduces round trips, updates items with `plan: { userId }` scoping, and uses a serializable transaction with retry to avoid stale parent completion flags under concurrent toggles.
+- Metadata-only exercise edits match items by day/content (ignoring global vs per-day `order` reindexing), so editing plan metadata preserves item completion.
+- Meal PATCH only re-validates `sourceEntryId` when it changes, so a duplicated/copied meal stays editable after its source entry is deleted.
+- Dashboard hook keeps a full busy-id set, forces fresh overview fetches after mutations, ignores stale responses by sequence id, and preserves mutation error messages. Onboarding's existing-user redirect now checks `{ exists }` instead of a stale top-level `id`.
 - Metadata-only exercise plan edits (same items, no `completed` flag) preserve existing item completion state.
 - Meal PATCH and visual persistence use owner-scoped updates; `sourceEntryId` must reference an existing meal owned by the user (and cannot self-reference).
 - Meal validation bounds: ingredient name/unit/note/amount/calories, macro caps, assumption counts/lengths, transcript turns/content, chat note length, `visualUrl` http(s) URL validation, `sourceEntryId` length.

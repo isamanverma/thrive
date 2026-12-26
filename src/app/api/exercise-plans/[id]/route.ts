@@ -60,7 +60,6 @@ function itemsMatch(
     const next = right[index];
     return (
       item.dayOfWeek === next.dayOfWeek &&
-      item.order === next.order &&
       item.name === next.name &&
       item.category === next.category &&
       (item.muscleGroup ?? null) === (next.muscleGroup ?? null) &&

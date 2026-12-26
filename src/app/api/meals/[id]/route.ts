@@ -72,7 +72,7 @@ export async function PATCH(
     });
     const patch = parseMealPatch(body);
 
-    if (patch.sourceEntryId) {
+    if (patch.sourceEntryId && patch.sourceEntryId !== existing.sourceEntryId) {
       if (patch.sourceEntryId === existing.id) {
         throw new ValidationError("sourceEntryId cannot reference the same meal");
       }

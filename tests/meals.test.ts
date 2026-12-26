@@ -445,6 +445,28 @@ describe("/api/meals/[id]", () => {
     expect(mockPrisma.mealEntry.update).not.toHaveBeenCalled();
   });
 
+  it("PATCH allows keeping an unchanged sourceEntryId whose source was deleted", async () => {
+    mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(
+      entryRow({ sourceEntryId: "deleted-source" }),
+    );
+    const res = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: "Renamed duplicate",
+          sourceEntryId: "deleted-source",
+        }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(res.status).toBe(200);
+    expect(mockPrisma.mealEntry.findFirst).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.mealEntry.update).toHaveBeenCalledWith({
+      where: { id: "entry-1", userId: "user-1" },
+      data: { title: "Renamed duplicate", sourceEntryId: "deleted-source" },
+    });
+  });
+
   it("PATCH can clear nullable JSON fields and update macros/ingredients", async () => {
     const res = await patchMeal(
       new Request("http://localhost/api/meals/entry-1", {
