@@ -14,6 +14,7 @@ This directory contains the executable refactor plan.
 | [`phase-3-ui-pivot.md`](./phase-3-ui-pivot.md) | Rewire dashboard, meal grids, summary to `MealEntry` |
 | [`phase-4-decommission.md`](./phase-4-decommission.md) | Delete Spoonacular stack, prune schema, final QA |
 | [`phase-5-hardening.md`](./phase-5-hardening.md) | Close audit follow-ups + integrate exercise plans into dashboard |
+| [`phase-6-progress.md`](./phase-6-progress.md) | Data-backed progress tracker (weight logging + insights) |
 
 ## Execution order
 

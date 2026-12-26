@@ -19,7 +19,9 @@ jest.mock("../src/lib/prisma", () => ({
     mockGetUserByClerkIdServer(...args),
 }));
 
-const mockInvalidateUserCache = jest.fn();
+const mockInvalidateUserCache = jest.fn(
+  async (..._args: unknown[]): Promise<void> => {},
+);
 
 jest.mock("../src/lib/redis", () => ({
   invalidateUserCache: (...args: unknown[]) =>
@@ -343,3 +345,5 @@ describe("/api/users hardening", () => {
     });
   });
 });
+
+export {};

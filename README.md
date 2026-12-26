@@ -6,7 +6,7 @@ AI meal logger and planner — describe what you ate in plain language, review a
 
 - **Conversational meal logging** — text or browser voice input → structured preview card with ingredients, macros, assumptions, and 4–5 food-specific clarifying questions (with calorie deltas) → save.
 - **Daily timeline & weekly meal planner** — dated/timestamped `MealEntry` snapshots, grouped meal cards with artwork, duplicate/move/edit/toggle/delete actions, nutrition summary and weekly macros vs your targets.
-- **Progress & targets** — calorie/macro targets derived from your profile (Mifflin-St Jeor + activity + goal), daily/weekly totals and streak.
+- **Progress & insights** — calorie/macro targets derived from your profile (Mifflin-St Jeor + activity + goal), weight logging with trend chart, 30-day consistency/streak, workout adherence, and milestones.
 - **Exercise plans (WIP)** — weekly workout plans, templates, item completion, seeded starter plans.
 - **Profile, settings, data export** — Clerk auth, preferences (week start/day count/theme), JSON data export.
 
