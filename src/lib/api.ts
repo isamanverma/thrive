@@ -4,13 +4,13 @@ import { logger } from "./logger";
 export interface UserData {
   clerkId: string;
   email: string;
-  name?: string;
-  age?: number;
-  weight?: number;
-  goals?: string;
-  activityLevel?: string;
-  height?: number;
-  diet_preference?: string;
+  name?: string | null;
+  age?: number | null;
+  weight?: number | null;
+  goals?: string | null;
+  activityLevel?: string | null;
+  height?: number | null;
+  diet_preference?: string | null;
 }
 
 export async function createOrUpdateUser(userData: UserData) {

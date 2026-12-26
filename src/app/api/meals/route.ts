@@ -102,6 +102,18 @@ export async function POST(request: NextRequest) {
     });
     const draft = parseMealDraft(body);
 
+    if (draft.sourceEntryId) {
+      const source = await prisma.mealEntry.findFirst({
+        where: { id: draft.sourceEntryId, userId: user.id },
+        select: { id: true },
+      });
+      if (!source) {
+        throw new ValidationError(
+          "sourceEntryId must reference one of your meals",
+        );
+      }
+    }
+
     const createData = {
       userId: user.id,
       date: draft.date,

@@ -136,7 +136,9 @@ export function DailyProgressPanel({
             />
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
-            {exerciseDuration} min planned · {Math.round(exerciseProgress)}%
+            {exerciseTotal > 0
+              ? `${exerciseDuration} min planned · ${Math.round(exerciseProgress)}%`
+              : "No sessions scheduled"}
           </p>
         </div>
       </div>

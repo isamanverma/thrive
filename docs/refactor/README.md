@@ -13,6 +13,7 @@ This directory contains the executable refactor plan.
 | [`phase-2-composer.md`](./phase-2-composer.md) | LLM parse endpoint + conversational composer UI |
 | [`phase-3-ui-pivot.md`](./phase-3-ui-pivot.md) | Rewire dashboard, meal grids, summary to `MealEntry` |
 | [`phase-4-decommission.md`](./phase-4-decommission.md) | Delete Spoonacular stack, prune schema, final QA |
+| [`phase-5-hardening.md`](./phase-5-hardening.md) | Close audit follow-ups + integrate exercise plans into dashboard |
 
 ## Execution order
 
@@ -26,7 +27,7 @@ Phase 0 (decisions + contract)
                  └─ Phase 4 (deletions + cleanup)
 ```
 
-Phase 2's UI work can begin against the contract while Phase 1 is in progress, but cannot be verified until Phase 1 is merged. Phase 3 needs Phases 1 and 2 merged. Phase 4 needs Phase 3 merged.
+Phase 2's UI work can begin against the contract while Phase 1 is in progress, but cannot be verified until Phase 1 is merged. Phase 3 needs Phases 1 and 2 merged. Phase 4 needs Phase 3 merged. Phase 5 is the post-refactor hardening/polish stage (audit follow-ups + dashboard exercise integration).
 
 ## Phase completion gate (run after every phase)
 

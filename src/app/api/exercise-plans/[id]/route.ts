@@ -23,6 +23,10 @@ function jsonError(message: string, status: number): NextResponse {
   return NextResponse.json({ error: message }, { status });
 }
 
+function isRecordNotFound(error: unknown): boolean {
+  return (error as { code?: string })?.code === "P2025";
+}
+
 interface ComparablePlanItem {
   dayOfWeek: number;
   order: number;
@@ -36,13 +40,24 @@ interface ComparablePlanItem {
   notes: string | null;
 }
 
+function sortComparable(items: ComparablePlanItem[]): ComparablePlanItem[] {
+  return [...items].sort(
+    (a, b) =>
+      a.dayOfWeek - b.dayOfWeek ||
+      a.order - b.order ||
+      a.name.localeCompare(b.name),
+  );
+}
+
 function itemsMatch(
   existing: ComparablePlanItem[],
   incoming: ComparablePlanItem[],
 ): boolean {
   if (existing.length !== incoming.length) return false;
-  return existing.every((item, index) => {
-    const next = incoming[index];
+  const left = sortComparable(existing);
+  const right = sortComparable(incoming);
+  return left.every((item, index) => {
+    const next = right[index];
     return (
       item.dayOfWeek === next.dayOfWeek &&
       item.order === next.order &&
@@ -125,77 +140,92 @@ export async function PATCH(
     if ("error" in resolved) return resolved.error;
     const { user, id } = resolved;
 
-    const existing = await prisma.exercisePlan.findFirst({
-      where: { id, userId: user.id },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
-    });
-    if (!existing) return jsonError("Exercise plan not found", 404);
-
     const body: unknown = await request.json().catch(() => {
       throw new ValidationError("Invalid JSON body");
     });
     const patch = parseExercisePlanPatch(body);
 
-    if (patch.isActive === true) {
-      await prisma.exercisePlan.updateMany({
-        where: {
-          userId: user.id,
-          isActive: true,
-          id: { not: existing.id },
-        },
-        data: { isActive: false },
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.exercisePlan.findFirst({
+        where: { id, userId: user.id },
+        include: { items: { orderBy: ITEMS_ORDER_BY } },
       });
-    }
+      if (!existing) return null;
 
-    const data: Prisma.ExercisePlanUpdateInput = {};
-    if (patch.name !== undefined) data.name = patch.name;
-    if (patch.focus !== undefined) data.focus = patch.focus;
-    if (patch.difficulty !== undefined) data.difficulty = patch.difficulty;
-    if (patch.durationMinutes !== undefined) {
-      data.durationMinutes = patch.durationMinutes;
-    }
-    if (patch.frequencyPerWeek !== undefined) {
-      data.frequencyPerWeek = patch.frequencyPerWeek;
-    }
-    if (patch.description !== undefined) data.description = patch.description;
-    if (patch.isActive !== undefined) data.isActive = patch.isActive;
-
-    let completionTimestamp: Date | null | undefined;
-    if (patch.completed !== undefined) {
-      completionTimestamp = patch.completed ? new Date() : null;
-      data.completed = patch.completed;
-      data.completedAt = completionTimestamp;
-    }
-
-    if (patch.items !== undefined) {
-      const incomingItems = mapDraftItems(patch.items);
-      // Metadata-only edits from the form resend the same items without
-      // `completed`; keep existing item rows and completion progress in that case.
-      if (!itemsMatch(existing.items, incomingItems)) {
-        data.items = {
-          deleteMany: {},
-          create: mapDraftItems(patch.items, completionTimestamp),
-        };
-        if (patch.completed === undefined) {
-          data.completed = false;
-          data.completedAt = null;
-        }
+      if (patch.isActive === true) {
+        await tx.exercisePlan.updateMany({
+          where: {
+            userId: user.id,
+            isActive: true,
+            id: { not: existing.id },
+          },
+          data: { isActive: false },
+        });
       }
-    } else if (completionTimestamp !== undefined) {
-      // Keep item completion in sync with a plan-level Mark Complete / Reopen.
-      await prisma.exercisePlanItem.updateMany({
-        where: { planId: existing.id },
-        data: { completed: patch.completed, completedAt: completionTimestamp },
+
+      const data: Prisma.ExercisePlanUpdateInput = {};
+      if (patch.name !== undefined) data.name = patch.name;
+      if (patch.focus !== undefined) data.focus = patch.focus;
+      if (patch.difficulty !== undefined) data.difficulty = patch.difficulty;
+      if (patch.durationMinutes !== undefined) {
+        data.durationMinutes = patch.durationMinutes;
+      }
+      if (patch.frequencyPerWeek !== undefined) {
+        data.frequencyPerWeek = patch.frequencyPerWeek;
+      }
+      if (patch.description !== undefined) data.description = patch.description;
+      if (patch.isActive !== undefined) data.isActive = patch.isActive;
+
+      let completionTimestamp: Date | null | undefined;
+      if (patch.completed !== undefined) {
+        completionTimestamp = patch.completed ? new Date() : null;
+        data.completed = patch.completed;
+        data.completedAt = completionTimestamp;
+      }
+
+      const syncAllItemsCompletion = async () => {
+        if (completionTimestamp === undefined) return;
+        await tx.exercisePlanItem.updateMany({
+          where: {
+            planId: existing.id,
+            plan: { userId: user.id },
+          },
+          data: { completed: patch.completed, completedAt: completionTimestamp },
+        });
+      };
+
+      if (patch.items !== undefined) {
+        const incomingItems = mapDraftItems(patch.items);
+        // Metadata-only edits from the form resend the same items without
+        // `completed`; keep existing item rows and completion progress in that case.
+        if (!itemsMatch(existing.items, incomingItems)) {
+          data.items = {
+            deleteMany: {},
+            create: mapDraftItems(patch.items, completionTimestamp),
+          };
+          if (patch.completed === undefined) {
+            data.completed = false;
+            data.completedAt = null;
+          }
+        } else {
+          // Identical items: still honour an explicit plan-level Mark Complete/Reopen.
+          await syncAllItemsCompletion();
+        }
+      } else {
+        // Keep item completion in sync with a plan-level Mark Complete / Reopen.
+        await syncAllItemsCompletion();
+      }
+
+      return tx.exercisePlan.update({
+        where: { id: existing.id, userId: user.id },
+        data,
+        include: { items: { orderBy: ITEMS_ORDER_BY } },
       });
-    }
-
-    const updated = await prisma.exercisePlan.update({
-      where: { id: existing.id },
-      data,
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
     });
-    await invalidateUserCache(user.id);
 
+    if (!updated) return jsonError("Exercise plan not found", 404);
+
+    await invalidateUserCache(user.id);
     return NextResponse.json(toExercisePlanView(updated));
   } catch (error) {
     if (error instanceof ValidationError) {
@@ -203,6 +233,9 @@ export async function PATCH(
     }
     if (error instanceof SyntaxError) {
       return jsonError("Invalid JSON body", 400);
+    }
+    if (isRecordNotFound(error)) {
+      return jsonError("Exercise plan not found", 404);
     }
     logger.error("api/exercise-plans/[id]", "PATCH failed", error);
     return jsonError("Failed to update exercise plan", 500);
@@ -218,31 +251,41 @@ export async function DELETE(
     if ("error" in resolved) return resolved.error;
     const { user, id } = resolved;
 
-    const existing = await prisma.exercisePlan.findFirst({
-      where: { id, userId: user.id },
-    });
-    if (!existing) return jsonError("Exercise plan not found", 404);
-
-    await prisma.exercisePlan.deleteMany({
-      where: { id, userId: user.id },
-    });
-
-    if (existing.isActive) {
-      const next = await prisma.exercisePlan.findFirst({
-        where: { userId: user.id },
-        orderBy: { createdAt: "asc" },
+    const deleted = await prisma.$transaction(async (tx) => {
+      const existing = await tx.exercisePlan.findFirst({
+        where: { id, userId: user.id },
       });
-      if (next) {
-        await prisma.exercisePlan.update({
-          where: { id: next.id },
-          data: { isActive: true },
+      if (!existing) return false;
+
+      const result = await tx.exercisePlan.deleteMany({
+        where: { id, userId: user.id },
+      });
+      if (result.count === 0) return false;
+
+      if (existing.isActive) {
+        const next = await tx.exercisePlan.findFirst({
+          where: { userId: user.id },
+          orderBy: { createdAt: "asc" },
         });
+        if (next) {
+          await tx.exercisePlan.update({
+            where: { id: next.id, userId: user.id },
+            data: { isActive: true },
+          });
+        }
       }
-    }
+
+      return true;
+    });
+
+    if (!deleted) return jsonError("Exercise plan not found", 404);
 
     await invalidateUserCache(user.id);
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (isRecordNotFound(error)) {
+      return jsonError("Exercise plan not found", 404);
+    }
     logger.error("api/exercise-plans/[id]", "DELETE failed", error);
     return jsonError("Failed to delete exercise plan", 500);
   }

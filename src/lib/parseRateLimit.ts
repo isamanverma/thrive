@@ -1,7 +1,23 @@
 const RATE_LIMIT_MAX = 10;
 const RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
+const SWEEP_INTERVAL_MS = 60 * 1000;
+const MAX_TRACKED_USERS = 10_000;
 
 const requestsByUser = new Map<string, number[]>();
+let lastSweepAt = 0;
+
+function sweepExpired(now: number): void {
+  if (now - lastSweepAt < SWEEP_INTERVAL_MS && requestsByUser.size < MAX_TRACKED_USERS) {
+    return;
+  }
+  lastSweepAt = now;
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  for (const [key, timestamps] of requestsByUser) {
+    if (!timestamps.some((ts) => ts > windowStart)) {
+      requestsByUser.delete(key);
+    }
+  }
+}
 
 export interface RateLimitResult {
   ok: boolean;
@@ -21,6 +37,7 @@ export function checkParseRateLimit(userId: string): RateLimitResult {
 
   if (timestamps.length >= RATE_LIMIT_MAX) {
     requestsByUser.set(userId, timestamps);
+    sweepExpired(now);
     const oldest = timestamps[0] ?? now;
     return {
       ok: false,
@@ -30,9 +47,16 @@ export function checkParseRateLimit(userId: string): RateLimitResult {
 
   timestamps.push(now);
   requestsByUser.set(userId, timestamps);
+  sweepExpired(now);
   return { ok: true };
 }
 
 export function resetParseRateLimit(): void {
   requestsByUser.clear();
+  lastSweepAt = 0;
+}
+
+/** Exposed for tests/monitoring to verify idle keys are evicted. */
+export function getTrackedParseRateLimitUsers(): number {
+  return requestsByUser.size;
 }

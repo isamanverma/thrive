@@ -3,6 +3,7 @@ const mockPrisma: Record<string, any> = {
     findUnique: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    upsert: jest.fn(),
   },
   userPreference: {
     findUnique: jest.fn(),
@@ -15,6 +16,12 @@ const mockPrisma: Record<string, any> = {
 };
 
 jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
+
+const mockInvalidateUserCache = jest.fn(async (..._args: unknown[]) => undefined);
+jest.mock("../src/lib/redis", () => ({
+  invalidateUserCache: (...args: unknown[]) =>
+    mockInvalidateUserCache(...(args as [string])),
+}));
 
 const mockAuth = jest.fn();
 jest.mock("@clerk/nextjs/server", () => ({ auth: () => mockAuth() }));
@@ -70,6 +77,30 @@ describe("GET/PATCH /api/user", () => {
     expect(data.user.email).toBe("test@example.com");
     expect(data.user.clerkId).toBeUndefined();
     expect(data.targets.calories).toBeGreaterThan(0);
+    expect(mockInvalidateUserCache).not.toHaveBeenCalled();
+  });
+
+  it("provisions a missing user with a race-safe upsert", async () => {
+    mockPrisma.user.findUnique.mockResolvedValueOnce(null);
+    mockPrisma.user.upsert.mockImplementationOnce(async ({ create }: any) => ({
+      ...baseUser,
+      ...create,
+      id: "user-new",
+    }));
+
+    const res = await getUser();
+    expect(res.status).toBe(200);
+    expect(mockPrisma.user.upsert).toHaveBeenCalledWith({
+      where: { clerkId: "test-user" },
+      update: {},
+      create: {
+        clerkId: "test-user",
+        email: "test-user@placeholder.local",
+      },
+    });
+    expect((await res.json()).user.email).toBe(
+      "test-user@placeholder.local",
+    );
   });
 
   it("updates valid profile fields and returns fresh targets", async () => {
@@ -108,6 +139,23 @@ describe("GET/PATCH /api/user", () => {
     const data = await res.json();
     expect(data.user.name).toBe("Updated Name");
     expect(data.targets.calories).toBeGreaterThan(0);
+    expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+  });
+
+  it("deduplicates repeated tokens in list fields", async () => {
+    mockPrisma.user.update.mockImplementation(async ({ data }: any) => ({
+      ...baseUser,
+      ...data,
+    }));
+
+    const res = await patchUser(
+      jsonRequest({ diet_preference: "None, None" }),
+    );
+    expect(res.status).toBe(200);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: { diet_preference: "None" },
+    });
   });
 
   it("rejects invalid age, email changes, and unknown preferences", async () => {
@@ -157,6 +205,7 @@ describe("GET/PATCH /api/user/preferences", () => {
     const data = await res.json();
     expect(data.weekStartDay).toBe(1);
     expect(data.theme).toBe("system");
+    expect(mockInvalidateUserCache).not.toHaveBeenCalled();
   });
 
   it("rejects invalid preference values", async () => {
@@ -190,6 +239,7 @@ describe("GET/PATCH /api/user/preferences", () => {
     expect(data.weekStartDay).toBe(0);
     expect(data.dayCount).toBe(5);
     expect(data.theme).toBe("dark");
+    expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
   });
 });
 
@@ -248,6 +298,53 @@ describe("GET /api/user/export", () => {
     expect(data.mealEntries).toHaveLength(1);
     expect(data.mealEntries[0].title).toBe("Oats");
     expect(data.mealEntries[0].userId).toBeUndefined();
+    expect(data.exercisePlans).toEqual([]);
+  });
+
+  it("includes exercise plans and items in the export", async () => {
+    mockPrisma.exercisePlan.findMany.mockResolvedValueOnce([
+      {
+        name: "Half Marathon",
+        focus: "Cardio",
+        difficulty: "Intermediate",
+        durationMinutes: 45,
+        frequencyPerWeek: 4,
+        description: "Run plan",
+        isActive: true,
+        completed: false,
+        completedAt: null,
+        items: [
+          {
+            dayOfWeek: 5,
+            order: 0,
+            name: "Long Run",
+            category: "cardio",
+            muscleGroup: null,
+            sets: null,
+            reps: null,
+            durationMinutes: 35,
+            calories: 320,
+            notes: "Easy pace",
+            completed: true,
+            completedAt: new Date("2026-12-26T09:00:00.000Z"),
+          },
+        ],
+      },
+    ]);
+
+    const res = await exportUserData();
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.exercisePlans).toHaveLength(1);
+    expect(data.exercisePlans[0]).toMatchObject({
+      name: "Half Marathon",
+      isActive: true,
+    });
+    expect(data.exercisePlans[0].items[0]).toMatchObject({
+      dayOfWeek: 5,
+      name: "Long Run",
+      completed: true,
+    });
   });
 });
 

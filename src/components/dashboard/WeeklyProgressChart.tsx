@@ -36,7 +36,6 @@ export function WeeklyProgressChart({
   const chartData = labels.map((label, index) => ({
     day: label,
     meals: mealData[index] || 0,
-    // TODO: Replace with real exercise data from API when available
     exercise: exerciseData[index] || 0,
   }));
 

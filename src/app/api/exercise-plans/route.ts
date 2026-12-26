@@ -19,7 +19,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const CACHE_TTL_SECONDS = 30 * 24 * 60 * 60;
+const CACHE_TTL_SECONDS = 60 * 60;
 
 const ITEMS_ORDER_BY: Prisma.ExercisePlanItemOrderByWithRelationInput[] = [
   { dayOfWeek: "asc" },
@@ -94,31 +94,33 @@ export async function POST(request: NextRequest) {
     });
     const draft = parseExercisePlanDraft(body);
 
-    const existingCount = await prisma.exercisePlan.count({
-      where: { userId: user.id },
-    });
-    const shouldActivate = draft.isActive === true || existingCount === 0;
-
-    if (shouldActivate) {
-      await prisma.exercisePlan.updateMany({
-        where: { userId: user.id, isActive: true },
-        data: { isActive: false },
+    const created = await prisma.$transaction(async (tx) => {
+      const existingCount = await tx.exercisePlan.count({
+        where: { userId: user.id },
       });
-    }
+      const shouldActivate = draft.isActive === true || existingCount === 0;
 
-    const created = await prisma.exercisePlan.create({
-      data: {
-        userId: user.id,
-        name: draft.name,
-        focus: draft.focus,
-        difficulty: draft.difficulty,
-        durationMinutes: draft.durationMinutes,
-        frequencyPerWeek: draft.frequencyPerWeek,
-        description: draft.description ?? null,
-        isActive: shouldActivate,
-        items: { create: mapDraftItems(draft.items) },
-      },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
+      if (shouldActivate) {
+        await tx.exercisePlan.updateMany({
+          where: { userId: user.id, isActive: true },
+          data: { isActive: false },
+        });
+      }
+
+      return tx.exercisePlan.create({
+        data: {
+          userId: user.id,
+          name: draft.name,
+          focus: draft.focus,
+          difficulty: draft.difficulty,
+          durationMinutes: draft.durationMinutes,
+          frequencyPerWeek: draft.frequencyPerWeek,
+          description: draft.description ?? null,
+          isActive: shouldActivate,
+          items: { create: mapDraftItems(draft.items) },
+        },
+        include: { items: { orderBy: ITEMS_ORDER_BY } },
+      });
     });
 
     await invalidateUserCache(user.id);

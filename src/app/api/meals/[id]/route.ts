@@ -72,6 +72,21 @@ export async function PATCH(
     });
     const patch = parseMealPatch(body);
 
+    if (patch.sourceEntryId) {
+      if (patch.sourceEntryId === existing.id) {
+        throw new ValidationError("sourceEntryId cannot reference the same meal");
+      }
+      const source = await prisma.mealEntry.findFirst({
+        where: { id: patch.sourceEntryId, userId: user.id },
+        select: { id: true },
+      });
+      if (!source) {
+        throw new ValidationError(
+          "sourceEntryId must reference one of your meals",
+        );
+      }
+    }
+
     const data: Prisma.MealEntryUpdateInput = {};
     if (patch.date !== undefined) data.date = patch.date;
     if (patch.timestamp !== undefined) data.timestamp = patch.timestamp;
@@ -104,7 +119,7 @@ export async function PATCH(
     }
 
     const updated = await prisma.mealEntry.update({
-      where: { id: existing.id },
+      where: { id: existing.id, userId: user.id },
       data,
     });
     await invalidateUserCache(user.id);

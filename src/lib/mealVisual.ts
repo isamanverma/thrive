@@ -273,7 +273,10 @@ function chooseThumbnail(
   return null;
 }
 
-async function searchWikipediaImage(query: string): Promise<string | null> {
+async function searchWikipediaImage(
+  query: string,
+  timeoutMs = LOOKUP_TIMEOUT_MS,
+): Promise<string | null> {
   const params = new URLSearchParams({
     action: "query",
     generator: "search",
@@ -288,7 +291,10 @@ async function searchWikipediaImage(query: string): Promise<string | null> {
   });
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), LOOKUP_TIMEOUT_MS);
+  const timer = setTimeout(
+    () => controller.abort(),
+    Math.max(1, Math.min(LOOKUP_TIMEOUT_MS, timeoutMs)),
+  );
   try {
     const response = await fetch(
       `https://en.wikipedia.org/w/api.php?${params.toString()}`,
@@ -337,8 +343,9 @@ async function lookupMealVisualUrl(title: string): Promise<string | null> {
   let resolved: string | null = null;
   const deadline = Date.now() + LOOKUP_DEADLINE_MS;
   for (const query of buildMealVisualQueries(title)) {
-    if (Date.now() >= deadline) break;
-    resolved = await searchWikipediaImage(query);
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) break;
+    resolved = await searchWikipediaImage(query, remainingMs);
     if (resolved) break;
   }
 

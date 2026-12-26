@@ -7,7 +7,37 @@ import {
 } from "@/lib/prisma";
 import { UserData } from "@/lib/api";
 import { logger } from "@/lib/logger";
+import { parseProfileUpdate } from "@/lib/profileValidation";
 import { invalidateUserCache } from "@/lib/redis";
+import { resolveClerkPrimaryEmail } from "@/lib/userAccount";
+
+interface StoredUser {
+  clerkId: string;
+  email: string;
+  name: string | null;
+  age: number | null;
+  weight: number | null;
+  height: number | null;
+  sex: string | null;
+  activityLevel: string | null;
+  goals: string | null;
+  diet_preference: string | null;
+}
+
+function serializeUser(user: StoredUser) {
+  return {
+    clerkId: user.clerkId,
+    email: user.email,
+    name: user.name,
+    age: user.age,
+    weight: user.weight,
+    height: user.height,
+    sex: user.sex,
+    activityLevel: user.activityLevel,
+    goals: user.goals,
+    diet_preference: user.diet_preference,
+  };
+}
 
 function isDatabaseUnavailable(error: unknown): boolean {
   const e = error as { code?: string; message?: string };
@@ -21,6 +51,10 @@ function isDatabaseUnavailable(error: unknown): boolean {
   );
 }
 
+function isValidEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { userId } = await auth();
@@ -28,11 +62,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const raw: unknown = await request.json();
+    const raw: unknown = await request.json().catch(() => null);
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
     }
-    const body = raw as Partial<UserData>;
+    const body = raw as Record<string, unknown>;
     if (
       body.clerkId !== undefined &&
       body.clerkId !== null &&
@@ -43,11 +77,28 @@ export async function POST(request: NextRequest) {
         { status: 403 },
       );
     }
-    const userData: UserData = { ...(body as UserData), clerkId: userId };
 
-    if (!userData.email || typeof userData.email !== "string") {
+    const { data, errors } = parseProfileUpdate(body);
+    if (errors.length > 0) {
+      return NextResponse.json(
+        { error: errors[0], errors },
+        { status: 400 },
+      );
+    }
+
+    const bodyEmail =
+      typeof body.email === "string" ? body.email.trim() : "";
+    const canonicalEmail =
+      (await resolveClerkPrimaryEmail(userId)) || bodyEmail;
+    if (!canonicalEmail || !isValidEmail(canonicalEmail)) {
       return NextResponse.json({ error: "email is required" }, { status: 400 });
     }
+
+    const userData: UserData = {
+      ...data,
+      clerkId: userId,
+      email: canonicalEmail,
+    };
 
     const isDbConnected = await checkDatabaseConnection();
     if (!isDbConnected) {
@@ -61,7 +112,7 @@ export async function POST(request: NextRequest) {
     try {
       const savedUser = await createOrUpdateUserServer(userData);
       await invalidateUserCache(savedUser.id);
-      return NextResponse.json(savedUser, { status: 200 });
+      return NextResponse.json(serializeUser(savedUser), { status: 200 });
     } catch (dbError) {
       if (isDatabaseUnavailable(dbError)) {
         logger.warn("api/users", "Save failed; returning fallback user", dbError);
@@ -130,7 +181,10 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ exists: false }, { status: 404 });
     }
 
-    return NextResponse.json({ exists: true, user }, { status: 200 });
+    return NextResponse.json(
+      { exists: true, user: serializeUser(user) },
+      { status: 200 },
+    );
   } catch (error) {
     if (isDatabaseUnavailable(error)) {
       logger.warn("api/users", "Database unavailable during lookup", error);

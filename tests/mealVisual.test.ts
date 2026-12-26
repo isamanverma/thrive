@@ -135,6 +135,21 @@ describe("resolveMealVisualUrl", () => {
     expect(fetchMock).toHaveBeenCalled();
   });
 
+  it("rejects lookalike image hosts that only end with wikimedia.org", async () => {
+    fetchMock.mockImplementation(() =>
+      wikiResponse({
+        "1": {
+          index: 1,
+          title: "Masala dosa",
+          description: "South Indian dosa dish",
+          thumbnail: { source: "https://evilwikimedia.org/thumb/dosa.jpg" },
+        },
+      }),
+    );
+
+    await expect(resolveMealVisualUrl("Masala Dosa")).resolves.toBeNull();
+  });
+
   it("returns null quietly when the lookup fails", async () => {
     fetchMock.mockRejectedValue(new Error("network down"));
     await expect(

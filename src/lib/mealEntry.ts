@@ -1,6 +1,21 @@
 import type { MealEntry } from "../generated/prisma";
 import { isDateKey } from "./mealDate";
 
+const MAX_INGREDIENTS = 100;
+const MAX_INGREDIENT_NAME = 120;
+const MAX_INGREDIENT_UNIT = 40;
+const MAX_INGREDIENT_NOTE = 300;
+const MAX_INGREDIENT_AMOUNT = 100_000;
+const MAX_MACRO_VALUE = 1_000_000;
+const MAX_ASSUMPTIONS = 50;
+const MAX_ASSUMPTION_LABEL = 120;
+const MAX_ASSUMPTION_VALUE = 300;
+const MAX_TRANSCRIPT_TURNS = 100;
+const MAX_TRANSCRIPT_CONTENT = 4_000;
+const MAX_CHAT_NOTE = 2_000;
+const MAX_VISUAL_URL = 2_048;
+const MAX_SOURCE_ENTRY_ID = 100;
+
 export const MEAL_SLOTS = ["breakfast", "lunch", "snack", "dinner"] as const;
 export type Slot = (typeof MEAL_SLOTS)[number];
 
@@ -132,7 +147,7 @@ function parseIngredients(value: unknown): Ingredient[] {
   if (!Array.isArray(value) || value.length === 0) {
     throw new ValidationError("ingredients must be a non-empty array");
   }
-  if (value.length > 100) {
+  if (value.length > MAX_INGREDIENTS) {
     throw new ValidationError("ingredients has too many items");
   }
 
@@ -143,13 +158,27 @@ function parseIngredients(value: unknown): Ingredient[] {
     if (typeof raw.name !== "string" || !raw.name.trim()) {
       throw new ValidationError(`ingredients[${index}].name is required`);
     }
-    if (!isFiniteNumber(raw.amount) || raw.amount < 0) {
+    if (raw.name.trim().length > MAX_INGREDIENT_NAME) {
       throw new ValidationError(
-        `ingredients[${index}].amount must be a non-negative number`,
+        `ingredients[${index}].name must be ${MAX_INGREDIENT_NAME} characters or fewer`,
+      );
+    }
+    if (
+      !isFiniteNumber(raw.amount) ||
+      raw.amount < 0 ||
+      raw.amount > MAX_INGREDIENT_AMOUNT
+    ) {
+      throw new ValidationError(
+        `ingredients[${index}].amount must be between 0 and ${MAX_INGREDIENT_AMOUNT}`,
       );
     }
     if (typeof raw.unit !== "string" || !raw.unit.trim()) {
       throw new ValidationError(`ingredients[${index}].unit is required`);
+    }
+    if (raw.unit.trim().length > MAX_INGREDIENT_UNIT) {
+      throw new ValidationError(
+        `ingredients[${index}].unit must be ${MAX_INGREDIENT_UNIT} characters or fewer`,
+      );
     }
 
     const ingredient: Ingredient = {
@@ -158,9 +187,13 @@ function parseIngredients(value: unknown): Ingredient[] {
       unit: raw.unit.trim(),
     };
     if (hasOwn(raw, "calories") && raw.calories !== undefined) {
-      if (!isFiniteNumber(raw.calories) || raw.calories < 0) {
+      if (
+        !isFiniteNumber(raw.calories) ||
+        raw.calories < 0 ||
+        raw.calories > MAX_INGREDIENT_AMOUNT
+      ) {
         throw new ValidationError(
-          `ingredients[${index}].calories must be a non-negative number`,
+          `ingredients[${index}].calories must be between 0 and ${MAX_INGREDIENT_AMOUNT}`,
         );
       }
       ingredient.calories = raw.calories;
@@ -169,6 +202,11 @@ function parseIngredients(value: unknown): Ingredient[] {
       if (typeof raw.note !== "string") {
         throw new ValidationError(
           `ingredients[${index}].note must be a string`,
+        );
+      }
+      if (raw.note.trim().length > MAX_INGREDIENT_NOTE) {
+        throw new ValidationError(
+          `ingredients[${index}].note must be ${MAX_INGREDIENT_NOTE} characters or fewer`,
         );
       }
       if (raw.note.trim()) ingredient.note = raw.note.trim();
@@ -190,8 +228,10 @@ function parseMacros(value: unknown): MacroSnapshot {
   const result = { calories: 0, protein: 0, carbs: 0, fat: 0 };
   for (const key of keys) {
     const raw = value[key];
-    if (!isFiniteNumber(raw) || raw < 0) {
-      throw new ValidationError(`macros.${key} must be a non-negative number`);
+    if (!isFiniteNumber(raw) || raw < 0 || raw > MAX_MACRO_VALUE) {
+      throw new ValidationError(
+        `macros.${key} must be between 0 and ${MAX_MACRO_VALUE}`,
+      );
     }
     result[key] = Math.round(raw);
   }
@@ -202,6 +242,9 @@ function parseAssumptions(value: unknown): Assumption[] {
   if (!Array.isArray(value)) {
     throw new ValidationError("assumptions must be an array");
   }
+  if (value.length > MAX_ASSUMPTIONS) {
+    throw new ValidationError("assumptions has too many items");
+  }
   return value.map((raw, index) => {
     if (!isRecord(raw)) {
       throw new ValidationError(`assumptions[${index}] must be an object`);
@@ -209,8 +252,18 @@ function parseAssumptions(value: unknown): Assumption[] {
     if (typeof raw.label !== "string" || !raw.label.trim()) {
       throw new ValidationError(`assumptions[${index}].label is required`);
     }
+    if (raw.label.trim().length > MAX_ASSUMPTION_LABEL) {
+      throw new ValidationError(
+        `assumptions[${index}].label must be ${MAX_ASSUMPTION_LABEL} characters or fewer`,
+      );
+    }
     if (typeof raw.value !== "string" || !raw.value.trim()) {
       throw new ValidationError(`assumptions[${index}].value is required`);
+    }
+    if (raw.value.trim().length > MAX_ASSUMPTION_VALUE) {
+      throw new ValidationError(
+        `assumptions[${index}].value must be ${MAX_ASSUMPTION_VALUE} characters or fewer`,
+      );
     }
     const item: Assumption = {
       label: raw.label.trim(),
@@ -231,6 +284,9 @@ function parseTranscript(value: unknown): ChatTurn[] {
   if (!Array.isArray(value)) {
     throw new ValidationError("transcript must be an array");
   }
+  if (value.length > MAX_TRANSCRIPT_TURNS) {
+    throw new ValidationError("transcript has too many turns");
+  }
   return value.map((raw, index) => {
     if (!isRecord(raw)) {
       throw new ValidationError(`transcript[${index}] must be an object`);
@@ -243,6 +299,11 @@ function parseTranscript(value: unknown): ChatTurn[] {
     if (typeof raw.content !== "string") {
       throw new ValidationError(
         `transcript[${index}].content must be a string`,
+      );
+    }
+    if (raw.content.length > MAX_TRANSCRIPT_CONTENT) {
+      throw new ValidationError(
+        `transcript[${index}].content must be ${MAX_TRANSCRIPT_CONTENT} characters or fewer`,
       );
     }
     return { role: raw.role, content: raw.content };
@@ -258,6 +319,67 @@ function parseTimestamp(value: unknown): Date {
     throw new ValidationError("timestamp must be a valid ISO date string");
   }
   return date;
+}
+
+function parseChatNote(value: unknown): string {
+  if (typeof value !== "string") {
+    throw new ValidationError("chatNote must be a string");
+  }
+  if (value.length > MAX_CHAT_NOTE) {
+    throw new ValidationError(
+      `chatNote must be ${MAX_CHAT_NOTE} characters or fewer`,
+    );
+  }
+  return value;
+}
+
+function parseVisualUrl(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string") {
+    throw new ValidationError("visualUrl must be a string or null");
+  }
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > MAX_VISUAL_URL) {
+    throw new ValidationError(
+      `visualUrl must be ${MAX_VISUAL_URL} characters or fewer`,
+    );
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new ValidationError("visualUrl must be a valid URL");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new ValidationError("visualUrl must use http or https");
+  }
+  return parsed.toString();
+}
+
+function parseSourceEntryId(
+  value: unknown,
+  allowedNull: boolean,
+): string | null {
+  if (allowedNull && value === null) return null;
+  if (typeof value !== "string") {
+    throw new ValidationError(
+      allowedNull
+        ? "sourceEntryId must be a string or null"
+        : "sourceEntryId must be a string",
+    );
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    if (allowedNull) return null;
+    throw new ValidationError("sourceEntryId must not be empty");
+  }
+  if (trimmed.length > MAX_SOURCE_ENTRY_ID) {
+    throw new ValidationError(
+      `sourceEntryId must be ${MAX_SOURCE_ENTRY_ID} characters or fewer`,
+    );
+  }
+  return trimmed;
 }
 
 export function parseMealDraft(body: unknown): MealDraft {
@@ -292,19 +414,14 @@ export function parseMealDraft(body: unknown): MealDraft {
     draft.visualMode = body.visualMode;
   }
   if (hasOwn(body, "chatNote") && body.chatNote !== undefined) {
-    if (typeof body.chatNote !== "string") {
-      throw new ValidationError("chatNote must be a string");
-    }
-    draft.chatNote = body.chatNote;
+    draft.chatNote = parseChatNote(body.chatNote);
   }
   if (hasOwn(body, "transcript") && body.transcript !== undefined) {
     draft.transcript = parseTranscript(body.transcript);
   }
   if (hasOwn(body, "sourceEntryId") && body.sourceEntryId !== undefined) {
-    if (typeof body.sourceEntryId !== "string") {
-      throw new ValidationError("sourceEntryId must be a string");
-    }
-    if (body.sourceEntryId.trim()) draft.sourceEntryId = body.sourceEntryId.trim();
+    const sourceEntryId = parseSourceEntryId(body.sourceEntryId, false);
+    if (sourceEntryId) draft.sourceEntryId = sourceEntryId;
   }
 
   return draft;
@@ -345,10 +462,7 @@ export function parseMealPatch(body: unknown): MealPatchData {
       body.assumptions === null ? null : parseAssumptions(body.assumptions);
   }
   if (hasOwn(body, "visualUrl")) {
-    if (body.visualUrl !== null && typeof body.visualUrl !== "string") {
-      throw new ValidationError("visualUrl must be a string or null");
-    }
-    data.visualUrl = body.visualUrl as string | null;
+    data.visualUrl = parseVisualUrl(body.visualUrl);
   }
   if (hasOwn(body, "visualMode")) {
     if (!isVisualMode(body.visualMode)) {
@@ -357,10 +471,11 @@ export function parseMealPatch(body: unknown): MealPatchData {
     data.visualMode = body.visualMode;
   }
   if (hasOwn(body, "chatNote")) {
-    if (body.chatNote !== null && typeof body.chatNote !== "string") {
-      throw new ValidationError("chatNote must be a string or null");
+    if (body.chatNote === null) {
+      data.chatNote = null;
+    } else {
+      data.chatNote = parseChatNote(body.chatNote);
     }
-    data.chatNote = body.chatNote as string | null;
   }
   if (hasOwn(body, "transcript")) {
     data.transcript =
@@ -373,13 +488,7 @@ export function parseMealPatch(body: unknown): MealPatchData {
     data.completed = body.completed;
   }
   if (hasOwn(body, "sourceEntryId")) {
-    if (
-      body.sourceEntryId !== null &&
-      typeof body.sourceEntryId !== "string"
-    ) {
-      throw new ValidationError("sourceEntryId must be a string or null");
-    }
-    data.sourceEntryId = body.sourceEntryId as string | null;
+    data.sourceEntryId = parseSourceEntryId(body.sourceEntryId, true);
   }
 
   if (Object.keys(data).length === 0) {

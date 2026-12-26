@@ -1,9 +1,10 @@
-import { addDays, todayDateKey } from "../src/lib/mealDate";
+import { addDays, todayDateKey, weekRange } from "../src/lib/mealDate";
 
 const mockPrisma: Record<string, any> = {
   user: { findUnique: jest.fn() },
   mealEntry: { findMany: jest.fn() },
   progress: { findMany: jest.fn() },
+  exercisePlan: { findFirst: jest.fn() },
 };
 
 jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
@@ -70,6 +71,7 @@ describe("GET /api/dashboard/overview", () => {
     mockPrisma.user.findUnique.mockResolvedValue(profile);
     mockPrisma.mealEntry.findMany.mockResolvedValue([]);
     mockPrisma.progress.findMany.mockResolvedValue([]);
+    mockPrisma.exercisePlan.findFirst.mockResolvedValue(null);
     mockRedis.get.mockResolvedValue(null);
     mockRedis.set.mockResolvedValue("OK");
     mockGetUserCacheVersion.mockResolvedValue(0);
@@ -148,7 +150,17 @@ describe("GET /api/dashboard/overview", () => {
       json.stats.targets.calories - 300,
     );
     expect(json.stats.streakDays).toBe(2);
-    expect(mockRedis.set).toHaveBeenCalled();
+    expect(json.exercise).toEqual({
+      planId: null,
+      planName: null,
+      planProgress: 0,
+      items: [],
+    });
+    expect(mockRedis.set).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Object),
+      { ex: 60 * 60 },
+    );
   });
 
   it("returns cached overview without querying MealEntry", async () => {
@@ -164,5 +176,118 @@ describe("GET /api/dashboard/overview", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(cached);
     expect(mockPrisma.mealEntry.findMany).not.toHaveBeenCalled();
+  });
+
+  it("returns today's active-plan exercises and plan progress for the selected day", async () => {
+    mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce({
+      id: "plan-1",
+      name: "Half Marathon",
+      items: [
+        {
+          id: "ex-1",
+          planId: "plan-1",
+          dayOfWeek: 5,
+          order: 0,
+          name: "Long Run",
+          category: "cardio",
+          muscleGroup: null,
+          sets: null,
+          reps: null,
+          durationMinutes: 35,
+          calories: 320,
+          notes: null,
+          completed: true,
+          completedAt: new Date("2026-12-26T09:00:00.000Z"),
+          createdAt: new Date("2026-12-20T08:00:00.000Z"),
+          updatedAt: new Date("2026-12-20T08:00:00.000Z"),
+        },
+        {
+          id: "ex-2",
+          planId: "plan-1",
+          dayOfWeek: 5,
+          order: 1,
+          name: "Stretch",
+          category: "flexibility",
+          muscleGroup: null,
+          sets: null,
+          reps: null,
+          durationMinutes: 10,
+          calories: null,
+          notes: null,
+          completed: false,
+          completedAt: null,
+          createdAt: new Date("2026-12-20T08:00:00.000Z"),
+          updatedAt: new Date("2026-12-20T08:00:00.000Z"),
+        },
+        {
+          id: "ex-3",
+          planId: "plan-1",
+          dayOfWeek: 0,
+          order: 0,
+          name: "Easy Run",
+          category: "cardio",
+          muscleGroup: null,
+          sets: null,
+          reps: null,
+          durationMinutes: 20,
+          calories: 180,
+          notes: null,
+          completed: false,
+          completedAt: null,
+          createdAt: new Date("2026-12-20T08:00:00.000Z"),
+          updatedAt: new Date("2026-12-20T08:00:00.000Z"),
+        },
+      ],
+    });
+
+    // 2026-12-26 is a Saturday (Monday-based dayOfWeek = 5).
+    const res = await getOverview(
+      new Request(
+        "http://localhost/api/dashboard/overview?date=2026-12-26",
+      ) as any,
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+
+    expect(mockPrisma.exercisePlan.findFirst).toHaveBeenCalledWith({
+      where: { userId: "user-1", isActive: true },
+      include: {
+        items: {
+          orderBy: [{ dayOfWeek: "asc" }, { order: "asc" }],
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    expect(json.exercise).toMatchObject({
+      planId: "plan-1",
+      planName: "Half Marathon",
+      planProgress: 33,
+    });
+    expect(json.exercise.items.map((item: any) => item.name)).toEqual([
+      "Long Run",
+      "Stretch",
+    ]);
+    expect(json.exercise.items[0]).toMatchObject({
+      id: "ex-1",
+      completed: true,
+      durationMinutes: 35,
+      completedAt: "2026-12-26T09:00:00.000Z",
+    });
+  });
+
+  it("uses the user's weekStartDay preference for weekly data", async () => {
+    const { from } = weekRange(today, 0, 7);
+    mockPrisma.user.findUnique.mockResolvedValueOnce({
+      ...profile,
+      preferences: { weekStartDay: 0, dayCount: 7 },
+    });
+
+    const res = await getOverview(
+      new Request(`http://localhost/api/dashboard/overview?date=${today}`) as any,
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.weeklyData).toHaveLength(7);
+    expect(json.weeklyData[0].date).toBe(from);
   });
 });

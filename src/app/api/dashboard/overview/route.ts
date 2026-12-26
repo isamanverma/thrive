@@ -4,11 +4,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import {
   addDays,
+  dayOfWeek,
   isDateKey,
   parseDateKey,
   todayDateKey,
   weekRange,
 } from "@/lib/mealDate";
+import {
+  computePlanProgress,
+  toExercisePlanItemView,
+} from "@/lib/exercisePlans";
 import {
   toMealEntryView,
   type MealEntryView,
@@ -89,8 +94,14 @@ export async function GET(request: NextRequest) {
     const progressEnd = new Date(
       parseDateKey(weekTo).getTime() + 24 * 60 * 60 * 1000 - 1,
     );
+    const targetDayOfWeek = (dayOfWeek(targetDateKey) + 6) % 7;
+    const exerciseItemsOrderBy = [
+      { dayOfWeek: "asc" as const },
+      { order: "asc" as const },
+    ];
 
-    const [rows, progressRows, completedRows] = await Promise.all([
+    const [rows, progressRows, completedRows, exercisePlan] =
+      await Promise.all([
       prisma.mealEntry.findMany({
         where: {
           userId: user.id,
@@ -123,6 +134,11 @@ export async function GET(request: NextRequest) {
           logger.warn("api/dashboard", "Streak query failed", streakError);
           return [] as Array<{ date: string }>;
         }),
+      prisma.exercisePlan.findFirst({
+        where: { userId: user.id, isActive: true },
+        include: { items: { orderBy: exerciseItemsOrderBy } },
+        orderBy: { createdAt: "asc" },
+      }),
     ]);
     const entries = rows.map(toMealEntryView);
 
@@ -194,6 +210,12 @@ export async function GET(request: NextRequest) {
     );
     const completedDates = new Set(completedRows.map((row) => row.date));
 
+    const dayExerciseItems = exercisePlan
+      ? exercisePlan.items
+          .filter((item) => item.dayOfWeek === targetDayOfWeek)
+          .map(toExercisePlanItemView)
+      : [];
+
     const responseData = {
       user: {
         name: user.name,
@@ -202,6 +224,14 @@ export async function GET(request: NextRequest) {
         activityLevel: user.activityLevel,
       },
       todayMeals,
+      exercise: {
+        planId: exercisePlan?.id ?? null,
+        planName: exercisePlan?.name ?? null,
+        planProgress: exercisePlan
+          ? computePlanProgress(exercisePlan.items).progress
+          : 0,
+        items: dayExerciseItems,
+      },
       weeklyData,
       stats: {
         mealCompletionRate:

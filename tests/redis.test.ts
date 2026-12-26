@@ -100,6 +100,20 @@ describe("redis cache safety", () => {
     );
   });
 
+  it("increments the user cache version on invalidation and swallows failures", async () => {
+    const mod = loadRedisModule();
+    mockIncr.mockResolvedValueOnce(1);
+    await mod.invalidateUserCache("user-1");
+    expect(mockIncr).toHaveBeenCalledWith("cache_version:user-1");
+
+    mockIncr.mockRejectedValueOnce(new Error("redis down"));
+    await expect(mod.invalidateUserCache("user-1")).resolves.toBeUndefined();
+
+    // Circuit is now open; subsequent invalidations skip Redis without throwing.
+    await expect(mod.invalidateUserCache("user-1")).resolves.toBeUndefined();
+    expect(mockIncr).toHaveBeenCalledTimes(2);
+  });
+
   it("times out slow Redis calls instead of hanging the request", async () => {
     process.env.REDIS_TIMEOUT_MS = "100";
     const mod = loadRedisModule();

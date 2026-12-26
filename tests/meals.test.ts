@@ -220,7 +220,11 @@ describe("GET /api/meals", () => {
         },
       }),
     );
-    expect(mockRedis.set).toHaveBeenCalled();
+    expect(mockRedis.set).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Object),
+      { ex: 60 * 60 },
+    );
   });
 
   it("returns cached data without querying Prisma", async () => {
@@ -296,6 +300,21 @@ describe("POST /api/meals", () => {
     expect(noIngredients.status).toBe(400);
   });
 
+  it("rejects sourceEntryId values that are not owned by the user", async () => {
+    mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(null);
+    const res = await createMeal(
+      new Request("http://localhost/api/meals", {
+        method: "POST",
+        body: JSON.stringify({ ...validDraft(), sourceEntryId: "other-entry" }),
+      }) as any,
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe(
+      "sourceEntryId must reference one of your meals",
+    );
+    expect(mockPrisma.mealEntry.create).not.toHaveBeenCalled();
+  });
+
   it("creates an entry, returns 201 with view shape, and invalidates user cache", async () => {
     const res = await createMeal(
       new Request("http://localhost/api/meals", {
@@ -360,7 +379,7 @@ describe("/api/meals/[id]", () => {
     expect(res.status).toBe(200);
     expect((await res.json()).completed).toBe(false);
     expect(mockPrisma.mealEntry.update).toHaveBeenCalledWith({
-      where: { id: "entry-1" },
+      where: { id: "entry-1", userId: "user-1" },
       data: { completed: false },
     });
     expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
@@ -394,6 +413,36 @@ describe("/api/meals/[id]", () => {
       { params: Promise.resolve({ id: "missing" }) },
     );
     expect(missing.status).toBe(404);
+  });
+
+  it("PATCH validates sourceEntryId ownership and rejects self references", async () => {
+    const self = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ sourceEntryId: "entry-1" }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(self.status).toBe(400);
+    expect((await self.json()).error).toBe(
+      "sourceEntryId cannot reference the same meal",
+    );
+
+    mockPrisma.mealEntry.findFirst
+      .mockResolvedValueOnce(entryRow())
+      .mockResolvedValueOnce(null);
+    const missing = await patchMeal(
+      new Request("http://localhost/api/meals/entry-1", {
+        method: "PATCH",
+        body: JSON.stringify({ sourceEntryId: "other-entry" }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+    expect(missing.status).toBe(400);
+    expect((await missing.json()).error).toBe(
+      "sourceEntryId must reference one of your meals",
+    );
+    expect(mockPrisma.mealEntry.update).not.toHaveBeenCalled();
   });
 
   it("PATCH can clear nullable JSON fields and update macros/ingredients", async () => {
@@ -589,7 +638,7 @@ describe("POST /api/meals/[id]/visual", () => {
     expect(await res.json()).toEqual({ visualUrl: imageUrl });
     expect(mockResolveMealVisualUrl).toHaveBeenCalledWith("Oats with banana");
     expect(mockPrisma.mealEntry.update).toHaveBeenCalledWith({
-      where: { id: "entry-1" },
+      where: { id: "entry-1", userId: "user-1" },
       data: { visualUrl: imageUrl },
     });
     expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");

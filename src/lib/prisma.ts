@@ -129,59 +129,15 @@ export async function withDatabaseRetry<T>(
 
 // Function to create or update user (for server-side use only)
 export async function createOrUpdateUserServer(userData: UserData) {
+  const { clerkId, email, ...profile } = userData;
   return withDatabaseRetry(async () => {
     try {
-
-      // Use transaction to ensure data consistency
-      const result = await prisma.$transaction(
-        async (tx) => {
-          // Check if user already exists
-          const existingUser = await tx.user.findUnique({
-            where: { clerkId: userData.clerkId },
-          });
-
-          if (existingUser) {
-            // Update existing user
-            const updatedUser = await tx.user.update({
-              where: { clerkId: userData.clerkId },
-              data: {
-                email: userData.email,
-                name: userData.name,
-                age: userData.age,
-                weight: userData.weight,
-                goals: userData.goals,
-                activityLevel: userData.activityLevel,
-                height: userData.height,
-                diet_preference: userData.diet_preference,
-                updatedAt: new Date(),
-              },
-            });
-            return updatedUser;
-          } else {
-            // Create new user
-            const newUser = await tx.user.create({
-              data: {
-                clerkId: userData.clerkId,
-                email: userData.email,
-                name: userData.name,
-                age: userData.age,
-                weight: userData.weight,
-                goals: userData.goals,
-                activityLevel: userData.activityLevel,
-                height: userData.height,
-                diet_preference: userData.diet_preference,
-              },
-            });
-            return newUser;
-          }
-        },
-        {
-          maxWait: 5000, // Wait for up to 5 seconds for the transaction to start
-          timeout: 10000, // Transaction timeout of 10 seconds
-        },
-      );
-
-      return result;
+      // Atomic upsert avoids find-then-create races on first sync/onboarding.
+      return await prisma.user.upsert({
+        where: { clerkId },
+        update: { email, ...profile, updatedAt: new Date() },
+        create: { clerkId, email, ...profile },
+      });
     } catch (error) {
       logger.error("db", "Failed to create or update user", error);
       throw error;

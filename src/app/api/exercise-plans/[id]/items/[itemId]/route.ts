@@ -23,6 +23,10 @@ function jsonError(message: string, status: number): NextResponse {
   return NextResponse.json({ error: message }, { status });
 }
 
+function isRecordNotFound(error: unknown): boolean {
+  return (error as { code?: string })?.code === "P2025";
+}
+
 async function resolveUserAndIds(
   params: Promise<{ id: string; itemId: string }>,
 ) {
@@ -52,22 +56,12 @@ export async function PATCH(
     if ("error" in resolved) return resolved.error;
     const { user, id, itemId } = resolved;
 
-    const plan = await prisma.exercisePlan.findFirst({
-      where: { id, userId: user.id },
-    });
-    if (!plan) return jsonError("Exercise plan not found", 404);
-
-    const item = await prisma.exercisePlanItem.findFirst({
-      where: { id: itemId, planId: plan.id },
-    });
-    if (!item) return jsonError("Exercise plan item not found", 404);
-
     const body: unknown = await request.json().catch(() => {
       throw new ValidationError("Invalid JSON body");
     });
     const patch = parseExercisePlanItemPatch(body);
 
-    const itemData: Prisma.ExercisePlanItemUpdateInput = {};
+    const itemData: Prisma.ExercisePlanItemUpdateManyMutationInput = {};
     if (patch.completed !== undefined) {
       itemData.completed = patch.completed;
       itemData.completedAt = patch.completed ? new Date() : null;
@@ -80,39 +74,66 @@ export async function PATCH(
     }
     if (patch.notes !== undefined) itemData.notes = patch.notes;
 
-    await prisma.exercisePlanItem.update({
-      where: { id: item.id },
-      data: itemData,
+    const result = await prisma.$transaction(async (tx) => {
+      const plan = await tx.exercisePlan.findFirst({
+        where: { id, userId: user.id },
+        include: { items: { orderBy: ITEMS_ORDER_BY } },
+      });
+      if (!plan) return { kind: "plan-missing" } as const;
+
+      const item = plan.items.find((entry) => entry.id === itemId);
+      if (!item) return { kind: "item-missing" } as const;
+
+      const updateResult = await tx.exercisePlanItem.updateMany({
+        where: {
+          id: item.id,
+          planId: plan.id,
+          plan: { userId: user.id },
+        },
+        data: itemData,
+      });
+      if (updateResult.count === 0) return { kind: "item-missing" } as const;
+
+      const itemsAfter = plan.items.map((entry) =>
+        entry.id === item.id
+          ? { ...entry, completed: patch.completed ?? entry.completed }
+          : entry,
+      );
+      const progress = computePlanProgress(itemsAfter);
+      const completedAt = progress.completed
+        ? (plan.completedAt ?? new Date())
+        : null;
+
+      const updated = await tx.exercisePlan.update({
+        where: { id: plan.id, userId: user.id },
+        data: {
+          completed: progress.completed,
+          completedAt,
+        },
+        include: { items: { orderBy: ITEMS_ORDER_BY } },
+      });
+
+      return { kind: "ok", plan: updated } as const;
     });
 
-    const refreshed = await prisma.exercisePlan.findFirst({
-      where: { id: plan.id, userId: user.id },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
-    });
-    if (!refreshed) return jsonError("Exercise plan not found", 404);
+    if (result.kind === "plan-missing") {
+      return jsonError("Exercise plan not found", 404);
+    }
+    if (result.kind === "item-missing") {
+      return jsonError("Exercise plan item not found", 404);
+    }
 
-    const progress = computePlanProgress(refreshed.items);
-    const completedAt = progress.completed
-      ? (refreshed.completedAt ?? new Date())
-      : null;
-
-    const updated = await prisma.exercisePlan.update({
-      where: { id: plan.id },
-      data: {
-        completed: progress.completed,
-        completedAt,
-      },
-      include: { items: { orderBy: ITEMS_ORDER_BY } },
-    });
     await invalidateUserCache(user.id);
-
-    return NextResponse.json(toExercisePlanView(updated));
+    return NextResponse.json(toExercisePlanView(result.plan));
   } catch (error) {
     if (error instanceof ValidationError) {
       return jsonError(error.message, 400);
     }
     if (error instanceof SyntaxError) {
       return jsonError("Invalid JSON body", 400);
+    }
+    if (isRecordNotFound(error)) {
+      return jsonError("Exercise plan not found", 404);
     }
     logger.error("api/exercise-plans/[id]/items/[itemId]", "PATCH failed", error);
     return jsonError("Failed to update exercise plan item", 500);

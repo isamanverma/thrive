@@ -1,7 +1,7 @@
 # Exercise Plans Page — Full-Stack Completion
 
 **Date:** 2026-12-26
-**Status:** In progress
+**Status:** Completed (dashboard active-plan panel wired in Phase 5)
 **Reference:** `src/app/dashboard/meal-plans/page.tsx` + `docs/refactor/phase-1-backend.md`
 
 ## Problem

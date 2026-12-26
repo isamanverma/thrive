@@ -45,7 +45,7 @@ export async function POST(
     }
 
     await prisma.mealEntry.update({
-      where: { id: existing.id },
+      where: { id: existing.id, userId: user.id },
       data: { visualUrl },
     });
     await invalidateUserCache(user.id);

@@ -309,5 +309,17 @@ describe("POST /api/meals/parse", () => {
       makeRequest({ message: "2 eggs and toast" }) as any,
     );
     expect(noKey.status).toBe(500);
+    expect((await noKey.json()).error).toBe("Meal parsing is not configured");
+  });
+
+  it("maps LLM timeouts to 504 with a clear client message", async () => {
+    mockParseMealMessage.mockRejectedValueOnce(
+      new LlmError("Request timed out", 504),
+    );
+    const res = await parseMeal(
+      makeRequest({ message: "2 eggs and toast" }) as any,
+    );
+    expect(res.status).toBe(504);
+    expect((await res.json()).error).toBe("Meal parsing timed out");
   });
 });

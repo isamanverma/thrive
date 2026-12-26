@@ -4,21 +4,10 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { THEME_OPTIONS } from "@/lib/profileOptions";
 import { invalidateUserCache } from "@/lib/redis";
+import { ensureUserForClerk } from "@/lib/userAccount";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-async function getOrCreateUser(clerkId: string) {
-  const existing = await prisma.user.findUnique({ where: { clerkId } });
-  if (existing) return existing;
-
-  return prisma.user.create({
-    data: {
-      clerkId,
-      email: `${clerkId}@placeholder.local`,
-    },
-  });
 }
 
 export async function GET() {
@@ -28,17 +17,12 @@ export async function GET() {
   }
 
   try {
-    const user = await getOrCreateUser(clerkId);
-
-    let preferences = await prisma.userPreference.findUnique({
+    const user = await ensureUserForClerk(clerkId);
+    const preferences = await prisma.userPreference.upsert({
       where: { userId: user.id },
+      update: {},
+      create: { userId: user.id },
     });
-
-    if (!preferences) {
-      preferences = await prisma.userPreference.create({
-        data: { userId: user.id },
-      });
-    }
 
     return NextResponse.json(preferences);
   } catch (error) {
@@ -117,7 +101,7 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const user = await getOrCreateUser(clerkId);
+    const user = await ensureUserForClerk(clerkId);
 
     const preferences = await prisma.userPreference.upsert({
       where: { userId: user.id },

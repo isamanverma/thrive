@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   Check,
   Dumbbell,
   Coffee,
@@ -14,10 +16,7 @@ import { isToday as isTodayFn } from "date-fns";
 
 import { DashboardDateNav } from "@/components/dashboard/DashboardDateNav";
 import { MealCard } from "@/components/dashboard/MealCard";
-import {
-  ExerciseCard,
-  type Exercise,
-} from "@/components/dashboard/ExerciseCard";
+import { ExerciseCard } from "@/components/dashboard/ExerciseCard";
 import { DailyProgressPanel } from "@/components/dashboard/DailyProgressPanel";
 import { MealComposerModal } from "@/components/meals";
 import { Button } from "@/components/ui/button";
@@ -27,25 +26,6 @@ import { toLocalDateKey } from "@/lib/mealDate";
 import type { MealEntryView, Slot } from "@/lib/mealEntry";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
-
-const dummyExercises: Exercise[] = [
-  {
-    id: "1",
-    name: "Morning Run",
-    duration: "30 minutes",
-    type: "cardio",
-    progress: 75,
-    completed: true,
-  },
-  {
-    id: "2",
-    name: "Full Body Workout",
-    duration: "45 minutes",
-    type: "strength",
-    progress: 25,
-    completed: false,
-  },
-];
 
 const mealSlots = [
   { label: "Breakfast", slot: "breakfast", icon: Coffee },
@@ -107,9 +87,16 @@ function MealSkeleton() {
 
 export default function DashboardPage() {
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const { data, loading, error, toggleMeal, removeMeal, refetch } =
-    useDashboardData(selectedDate);
-  const [exercises] = useState(dummyExercises);
+  const {
+    data,
+    loading,
+    error,
+    toggleMeal,
+    removeMeal,
+    refetch,
+    toggleExercise,
+    busyExerciseId,
+  } = useDashboardData(selectedDate);
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerSlot, setComposerSlot] = useState<Slot | undefined>(undefined);
   const [editingEntry, setEditingEntry] = useState<MealEntryView | null>(null);
@@ -141,12 +128,14 @@ export default function DashboardPage() {
     [mealData],
   );
 
+  const exercisePlan = data?.exercise ?? null;
+  const exercises = exercisePlan?.items ?? [];
   const exerciseTotal = exercises.length;
   const exerciseCompleted = exercises.filter((e) => e.completed).length;
-  const exerciseDuration = exercises.reduce((sum, e) => {
-    const match = e.duration.match(/(\d+)/);
-    return sum + (match ? parseInt(match[1], 10) : 0);
-  }, 0);
+  const exerciseDuration = exercises.reduce(
+    (sum, item) => sum + (item.durationMinutes ?? 0),
+    0,
+  );
 
   const mealStatuses = mealData.map((meal) => ({
     type: meal.type,
@@ -436,15 +425,46 @@ export default function DashboardPage() {
                   Exercise
                 </h2>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {exerciseDuration} min planned
-              </p>
+              <div className="text-right">
+                <p className="text-xs text-muted-foreground">
+                  {exerciseDuration} min planned
+                </p>
+                {exercisePlan?.planName && (
+                  <p className="mt-0.5 max-w-[180px] truncate text-[11px] text-muted-foreground/80">
+                    {exercisePlan.planName}
+                  </p>
+                )}
+              </div>
             </div>
-            {exercises.length === 0 ? (
+            {!exercisePlan?.planId ? (
               <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
                 <p className="text-sm text-muted-foreground">
-                  No exercise planned for this day.
+                  No active exercise plan yet.
                 </p>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="mt-3 rounded-full"
+                >
+                  <Link href="/dashboard/exercise-plans">
+                    Set up a plan
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </Button>
+              </div>
+            ) : exercises.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
+                <p className="text-sm text-muted-foreground">
+                  Rest day — nothing scheduled in {exercisePlan.planName}.
+                </p>
+                <Link
+                  href="/dashboard/exercise-plans"
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  View plan
+                  <ArrowRight className="size-3.5" />
+                </Link>
               </div>
             ) : (
               <div
@@ -453,11 +473,20 @@ export default function DashboardPage() {
                   exercises.length > 1 && "min-[480px]:grid-cols-2",
                 )}
               >
-                {exercises.map((exercise) => (
-                  <div key={exercise.id} className="min-w-0 [&>*]:h-full">
+                {exercises.map((item) => (
+                  <div key={item.id} className="min-w-0 [&>*]:h-full">
                     <ExerciseCard
-                      exercise={exercise}
-                      onToggleComplete={() => {}}
+                      item={item}
+                      busy={busyExerciseId === item.id}
+                      onToggleComplete={() => {
+                        if (exercisePlan.planId) {
+                          void toggleExercise(
+                            exercisePlan.planId,
+                            item.id,
+                            !item.completed,
+                          );
+                        }
+                      }}
                     />
                   </div>
                 ))}
