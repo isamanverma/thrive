@@ -1,6 +1,9 @@
 import { logger } from "./logger";
 import { addDays, formatDateKey, parseDateKey } from "./mealDate";
-import { createNotification } from "./notifications";
+import {
+  createNotification,
+  notificationExists,
+} from "./notifications";
 import { notifyWeeklyRecapReady } from "./notificationTriggers";
 import { computeTargets, resolveEffectiveWeight } from "./nutritionTargets";
 import { prisma } from "./prisma";
@@ -323,22 +326,34 @@ export async function runHourlyJobs(
       const local = getZonedDateParts(now, timezone);
       const hasEmail = isDeliverableEmail(user.email);
 
-      if (local.weekday === 1 && local.hour === 8) {
-        const result = await runWeeklyRecap(user, local.dateKey, hasEmail);
-        if (result.notification) summary.notificationsCreated += 1;
-        if (result.emailSent) summary.emailsSent += 1;
+      // Time windows are broader than the exact target hour so a delayed
+      // external scheduler still catches the job; dedupe keys guarantee each
+      // job sends at most once per period.
+      if (local.weekday === 1 && local.hour >= 8 && local.hour < 12) {
+        const recapKey = `recap:${getIsoWeekKey(local.dateKey)}`;
+        if (!(await notificationExists(user.id, recapKey))) {
+          const result = await runWeeklyRecap(user, local.dateKey, hasEmail);
+          if (result.notification) summary.notificationsCreated += 1;
+          if (result.emailSent) summary.emailsSent += 1;
+        }
       }
 
-      if (local.hour === 19) {
-        const result = await runMealReminder(user, local.dateKey, hasEmail);
-        if (result.notification) summary.notificationsCreated += 1;
-        if (result.emailSent) summary.emailsSent += 1;
+      if (local.hour >= 19 && local.hour <= 23) {
+        const reminderKey = `meal-reminder:${local.dateKey}`;
+        if (!(await notificationExists(user.id, reminderKey))) {
+          const result = await runMealReminder(user, local.dateKey, hasEmail);
+          if (result.notification) summary.notificationsCreated += 1;
+          if (result.emailSent) summary.emailsSent += 1;
+        }
       }
 
-      if (local.weekday === 0 && local.hour === 9) {
-        const result = await runWeighInNudge(user, local.dateKey, hasEmail);
-        if (result.notification) summary.notificationsCreated += 1;
-        if (result.emailSent) summary.emailsSent += 1;
+      if (local.weekday === 0 && local.hour >= 9 && local.hour < 14) {
+        const weighInKey = `weigh-in:${getIsoWeekKey(local.dateKey)}`;
+        if (!(await notificationExists(user.id, weighInKey))) {
+          const result = await runWeighInNudge(user, local.dateKey, hasEmail);
+          if (result.notification) summary.notificationsCreated += 1;
+          if (result.emailSent) summary.emailsSent += 1;
+        }
       }
     } catch (error) {
       summary.errors += 1;

@@ -105,7 +105,7 @@
 
 ## Phase 4 — Email + cron
 
-> **Status:** complete + verified (tsc/lint/372 tests/build). Additive SQL `2026-12-27-email-cron.sql` applied after fresh backup (`pre-phase4-2026-12-26T16-24-14-107Z`). `resend` installed; env vars documented in `.env.local.example` (`RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`). Real email delivery awaits adding Resend key + verified sender in `.env`/Vercel.
+> **Status:** complete + verified (tsc/lint/372 tests/build). Additive SQL `2026-12-27-email-cron.sql` applied after fresh backup (`pre-phase4-2026-12-26T16-24-14-107Z`). `resend` installed; env vars documented in `.env.local.example` (`RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`). **Scheduler note:** Vercel Hobby rejects hourly `vercel.json` crons (deploy error), so the job is triggered hourly by `.github/workflows/hourly-cron.yml` (requires GitHub repo secret `CRON_SECRET`); job windows are delayed-run tolerant + deduped. Re-add a `vercel.json` hourly cron only on Vercel Pro.
 
 ### 4A Schema & preferences
 - [x] **4.1** Add to `UserPreference` (additive): `timezone String @default("UTC")`, `emailRecap Boolean @default(true)`, `emailReminders Boolean @default(true)`. Additive SQL + generate.
@@ -121,7 +121,7 @@
 
 ### 4C Cron
 - [x] **4.9** `lib/userTimeZone.ts`: helpers for local date key + local hour using `Intl` (UTC-safe, tested).
-- [x] **4.10** `vercel.json` cron: `0 * * * *` → `/api/cron/hourly`. Route auth: `Authorization: Bearer ${CRON_SECRET}` (reject 401 otherwise); `export const dynamic = "force-dynamic"`.
+- [x] **4.10** `vercel.json` cron: `0 * * * *` → `/api/cron/hourly`. Route auth: `Authorization: Bearer ${CRON_SECRET}` (reject 401 otherwise); `export const dynamic = "force-dynamic"`. **Note:** Vercel Hobby rejects hourly cron, so trigger is `.github/workflows/hourly-cron.yml` (hourly) with the same protected route; use `vercel.json` only on Pro.
 - [x] **4.11** Hourly job (per user, local time):
   - Weekly recap: Monday local hour 08 → previous 7 days (meals logged, avg kcal vs target, days logged, workouts completed, weight delta, streak) → in-app notification + email if `emailRecap`; dedupeKey `recap:<ISO-week>`.
   - Meal reminder: local hour 19 → if 0 completed meals today → in-app notification + email if `emailReminders`; if today has a planned meal, title/body name it ("Dinner planned: 520 kcal — ate it?"), deep-link opens the board/composer with that meal; dedupeKey `meal-reminder:<date>`.

@@ -91,6 +91,19 @@ export async function createNotification(
   return toNotificationView(row);
 }
 
+export async function notificationExists(
+  userId: string,
+  dedupeKey: string,
+): Promise<boolean> {
+  const key = cleanDedupeKey(dedupeKey);
+  if (!key) return false;
+  const row = await prisma.notification.findUnique({
+    where: { userId_dedupeKey: { userId, dedupeKey: key } },
+    select: { id: true },
+  });
+  return Boolean(row);
+}
+
 export async function listNotifications(
   userId: string,
 ): Promise<NotificationsResponse> {

@@ -8,8 +8,10 @@ const mockPrisma: Record<string, any> = {
 jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
 
 const mockCreateNotification = jest.fn();
+const mockNotificationExists = jest.fn();
 jest.mock("../src/lib/notifications", () => ({
   createNotification: (...args: unknown[]) => mockCreateNotification(...args),
+  notificationExists: (...args: unknown[]) => mockNotificationExists(...args),
 }));
 
 const mockNotifyWeeklyRecapReady = jest.fn();
@@ -61,6 +63,7 @@ beforeEach(() => {
   mockPrisma.progress.findMany.mockResolvedValue([]);
   mockPrisma.progress.findFirst.mockResolvedValue(null);
   mockCreateNotification.mockResolvedValue({ id: "n-1" });
+  mockNotificationExists.mockResolvedValue(false);
   mockNotifyWeeklyRecapReady.mockResolvedValue(undefined);
   mockSendWeeklyRecapEmail.mockResolvedValue(emailable);
   mockSendMealReminderEmail.mockResolvedValue(emailable);
@@ -156,9 +159,7 @@ describe("runHourlyJobs — weekly recap", () => {
   });
 
   it("respects the user's timezone and local hour", async () => {
-    // 2026-12-27 20:30Z is Monday 02:00 in Asia/Kolkata? No: +5:30 => 02:00.
-    // 2026-12-28T02:30Z is Monday 08:00 in Asia/Kolkata.
-    mockPrisma.user.findMany.mockResolvedValueOnce([
+    mockPrisma.user.findMany.mockResolvedValue([
       baseUser({
         preferences: {
           timezone: "Asia/Kolkata",
@@ -167,20 +168,28 @@ describe("runHourlyJobs — weekly recap", () => {
         },
       }),
     ]);
+    // 01:30Z = 07:00 IST, too early.
+    await runHourlyJobs(new Date("2026-12-28T01:30:00.000Z"));
+    expect(mockNotifyWeeklyRecapReady).not.toHaveBeenCalled();
+
+    // 2026-12-28T02:30Z = Monday 08:00 in Asia/Kolkata.
     await runHourlyJobs(new Date("2026-12-28T02:30:00.000Z"));
     expect(mockNotifyWeeklyRecapReady).toHaveBeenCalledWith(
       "user-1",
       "2026-W53",
       expect.any(String),
     );
-
-    mockNotifyWeeklyRecapReady.mockClear();
-    await runHourlyJobs(new Date("2026-12-28T03:30:00.000Z")); // 09:00 local
-    expect(mockNotifyWeeklyRecapReady).not.toHaveBeenCalled();
   });
 
-  it("does not run at 09:00 local", async () => {
+  it("runs on later Monday hours for delayed schedulers, but skips when already notified", async () => {
     await runHourlyJobs(new Date("2026-12-28T09:00:00.000Z"));
+    expect(mockNotifyWeeklyRecapReady).toHaveBeenCalledTimes(1);
+    expect(mockSendWeeklyRecapEmail).toHaveBeenCalledTimes(1);
+
+    mockNotifyWeeklyRecapReady.mockClear();
+    mockSendWeeklyRecapEmail.mockClear();
+    mockNotificationExists.mockResolvedValueOnce(true);
+    await runHourlyJobs(new Date("2026-12-28T10:00:00.000Z"));
     expect(mockNotifyWeeklyRecapReady).not.toHaveBeenCalled();
     expect(mockSendWeeklyRecapEmail).not.toHaveBeenCalled();
   });
@@ -240,6 +249,24 @@ describe("runHourlyJobs — meal reminder", () => {
         dedupeKey: "meal-reminder:2026-12-28",
       }),
     );
+    expect(mockSendMealReminderEmail).not.toHaveBeenCalled();
+  });
+
+  it("sends at 7pm and catches a delayed run later in the evening", async () => {
+    mockPrisma.mealEntry.findMany.mockResolvedValue([]);
+    await runHourlyJobs(new Date("2026-12-28T21:00:00.000Z"));
+    expect(mockCreateNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dedupeKey: "meal-reminder:2026-12-28",
+      }),
+    );
+  });
+
+  it("skips after the reminder notification already exists", async () => {
+    mockNotificationExists.mockResolvedValueOnce(true);
+    await runHourlyJobs(at7pmUtc);
+    expect(mockPrisma.mealEntry.count).not.toHaveBeenCalled();
+    expect(mockCreateNotification).not.toHaveBeenCalled();
     expect(mockSendMealReminderEmail).not.toHaveBeenCalled();
   });
 

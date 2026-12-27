@@ -2,6 +2,7 @@ const mockPrisma: Record<string, any> = {
   user: { findUnique: jest.fn() },
   notification: {
     findMany: jest.fn(),
+    findUnique: jest.fn(),
     count: jest.fn(),
     create: jest.fn(),
     upsert: jest.fn(),
@@ -25,6 +26,7 @@ const {
   listNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  notificationExists,
 } = require("../src/lib/notifications");
 const {
   notifyPlanCompleted,
@@ -200,6 +202,19 @@ describe("notifications lib", () => {
 
     mockPrisma.notification.findFirst.mockResolvedValueOnce(null);
     expect(await markNotificationRead(userId, "missing")).toBeNull();
+  });
+
+  it("checks notification existence by user + dedupe key", async () => {
+    mockPrisma.notification.findUnique.mockResolvedValueOnce({ id: "n-1" });
+    expect(await notificationExists(userId, "welcome")).toBe(true);
+    expect(mockPrisma.notification.findUnique).toHaveBeenLastCalledWith({
+      where: { userId_dedupeKey: { userId, dedupeKey: "welcome" } },
+      select: { id: true },
+    });
+
+    mockPrisma.notification.findUnique.mockResolvedValueOnce(null);
+    expect(await notificationExists(userId, "missing")).toBe(false);
+    expect(await notificationExists(userId, "  ")).toBe(false);
   });
 
   it("marks all unread notifications read", async () => {

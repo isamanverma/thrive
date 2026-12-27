@@ -1,0 +1,31 @@
+name: Thrive hourly jobs
+
+on:
+  schedule:
+    # Hourly at :00 UTC. GitHub may delay scheduled runs; the cron route uses
+    # time windows + dedupe keys so jobs still fire exactly once per period.
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: thrive-hourly-cron
+  cancel-in-progress: false
+
+jobs:
+  run-hourly-jobs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Trigger /api/cron/hourly
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL || 'https://thrive.isamanverma.me' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "Missing CRON_SECRET repository secret"
+            exit 1
+          fi
+          curl --fail --silent --show-error --max-time 55 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$APP_URL/api/cron/hourly"
+          echo
