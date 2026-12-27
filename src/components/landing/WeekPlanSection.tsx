@@ -113,8 +113,10 @@ export default function WeekPlanSection() {
             </h2>
           </div>
           <p className="max-w-[46ch] text-[15px] leading-relaxed text-muted-foreground">
-            Every day holds breakfast, lunch, dinner and snacks. Swap a meal,
-            move it to another day or duplicate a day — the totals follow.
+            Every day holds breakfast, lunch, snack and dinner. Plan the week
+            ahead, then mark meals eaten as they happen — drag a card to another
+            day or slot, duplicate it, and totals follow. Planned calories stay
+            separate from eaten totals.
           </p>
         </Reveal>
 

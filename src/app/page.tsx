@@ -53,9 +53,10 @@ export default function LandingPage() {
                 className="lp-enter mt-5 max-w-[48ch] text-[1.05rem] leading-relaxed text-muted-foreground"
                 style={{ "--d": "140ms" } as CSSProperties}
               >
-                Describe what you ate in a sentence. Thrive turns it into
-                calories and macros, then keeps your meals and training on
-                track all week.
+                Describe what you ate in a sentence — typed or by voice.
+                Thrive turns it into calories and macros, asks food-specific
+                questions when details matter, then keeps your meals and
+                training on track all week.
               </p>
 
               <div

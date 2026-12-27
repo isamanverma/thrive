@@ -4,14 +4,17 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import {
   AlertCircle,
   ArrowLeft,
+  CalendarDays,
   Check,
   CheckCircle2,
   Loader2,
   Mic,
   Send,
   Bot,
+  Utensils,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
+import { toast } from "sonner";
 
 import { BlurFade } from "@/components/magicui/blur-fade";
 import { Button } from "@/components/ui/button";
@@ -25,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 import { ComposerPreviewCard } from "./ComposerPreviewCard";
+import { MealReceiptSheet } from "./MealReceiptSheet";
 import {
   SLOTS,
   SLOT_LABELS,
@@ -50,6 +54,7 @@ function MealComposerContent({
     messageId: string;
     answers: Record<string, string>;
   }>({ messageId: "", answers: {} });
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -106,18 +111,28 @@ function MealComposerContent({
     [answerProgress, composer],
   );
 
-  const handleCommit = useCallback(async () => {
-    const saved = await composer.commit();
-    if (saved) {
-      onCommitted?.(saved);
-      onClose();
-    }
-  }, [composer, onCommitted, onClose]);
+  const handleCommit = useCallback(
+    async (overrideCompleted?: boolean) => {
+      const saved = await composer.commit(overrideCompleted);
+      if (saved) {
+        const slotLabel = SLOT_LABELS[saved.slot].toLowerCase();
+        toast.success(
+          saved.completed
+            ? `Logged to ${slotLabel}`
+            : `Planned for ${slotLabel}`,
+        );
+        onCommitted?.(saved);
+        onClose();
+      }
+    },
+    [composer, onCommitted, onClose],
+  );
 
   const canCommit =
     !composer.isSaving &&
     composer.draft.title.trim().length > 0 &&
     composer.draft.ingredients.length > 0;
+  const isPlanned = composer.draft.completed === false;
 
   const lastMessageIndex = composer.messages.length - 1;
 
@@ -219,7 +234,11 @@ function MealComposerContent({
             </BlurFade>
           )}
 
-        <ComposerPreviewCard draft={composer.draft} entryId={editingId} />
+        <ComposerPreviewCard
+          draft={composer.draft}
+          entryId={editingId}
+          onOpenReceipt={() => setReceiptOpen(true)}
+        />
 
         {/* Conversational refine thread */}
         {composer.messages.length > 0 && (
@@ -389,7 +408,7 @@ function MealComposerContent({
         {composer.readyToCommit && composer.messages.length > 0 && (
           <p className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
             <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-            Looks good — tap Save below, or keep refining in chat.
+            Looks good — choose Ate it or Plan it below, or keep refining in chat.
           </p>
         )}
 
@@ -439,21 +458,113 @@ function MealComposerContent({
           </Button>
         </form>
 
-        <Button
-          type="button"
-          onClick={handleCommit}
-          disabled={!canCommit}
-          className="h-11 w-full gap-2 rounded-full px-4 text-sm font-semibold"
-        >
-          {composer.isSaving ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Check className="h-4 w-4" />
+        <div className="flex items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Save this meal as"
+            className="inline-flex items-center rounded-full bg-muted/60 p-0.5"
+          >
+            <button
+              type="button"
+              aria-pressed={!isPlanned}
+              disabled={composer.isSaving}
+              onClick={() => composer.updateDraft({ completed: true })}
+              className={cn(
+                "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50",
+                !isPlanned
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Utensils className="size-3.5" aria-hidden="true" />
+              Ate it
+            </button>
+            <button
+              type="button"
+              aria-pressed={isPlanned}
+              disabled={composer.isSaving}
+              onClick={() => composer.updateDraft({ completed: false })}
+              className={cn(
+                "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50",
+                isPlanned
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <CalendarDays className="size-3.5" aria-hidden="true" />
+              Plan it
+            </button>
+          </div>
+          <span className="hidden text-right text-[11px] text-muted-foreground min-[380px]:block">
+            {isPlanned
+              ? "Shown as planned until eaten"
+              : "Counts toward your daily totals"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {!editingId && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handleCommit(isPlanned ? true : false)}
+              disabled={!canCommit}
+              className="h-11 flex-1 gap-1.5 rounded-full px-3 text-sm font-semibold"
+            >
+              {isPlanned ? (
+                <Utensils className="size-4" aria-hidden="true" />
+              ) : (
+                <CalendarDays className="size-4" aria-hidden="true" />
+              )}
+              {isPlanned ? "Ate it" : "Plan it"}
+            </Button>
           )}
-          {editingId ? "Save changes" : `Save to ${composer.slotLabel}`} ·{" "}
-          {composer.draft.macros.calories} kcal
-        </Button>
+          <Button
+            type="button"
+            onClick={() => void handleCommit(isPlanned ? false : true)}
+            disabled={!canCommit}
+            className="h-11 flex-[1.4] gap-2 rounded-full px-4 text-sm font-semibold"
+          >
+            {composer.isSaving ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : isPlanned ? (
+              <CalendarDays className="h-4 w-4" />
+            ) : (
+              <Check className="h-4 w-4" />
+            )}
+            {editingId ? "Save changes" : isPlanned ? "Plan it" : "Ate it"} ·{" "}
+            {composer.draft.macros.calories} kcal
+          </Button>
+        </div>
+        <span role="status" aria-live="polite" className="sr-only">
+          {composer.isSaving
+            ? "Saving meal"
+            : composer.error
+              ? composer.error
+              : ""}
+        </span>
       </div>
+
+      <MealReceiptSheet
+        open={receiptOpen}
+        onOpenChange={setReceiptOpen}
+        draft={{
+          ...composer.draft,
+          chatNote:
+            composer.draft.chatNote ??
+            composer.messages.find((message) => message.role === "user")
+              ?.content,
+          transcript: composer.messages.map((message) => ({
+            role: message.role,
+            content: message.questions?.length
+              ? message.questions
+                  .map((question) => question.question)
+                  .join(" ")
+              : message.content,
+          })),
+        }}
+        onDraftChange={(patch) => composer.updateDraft(patch)}
+      />
     </DialogContent>
   );
 }

@@ -92,6 +92,49 @@ describe("GET /api/dashboard/overview", () => {
     expect(missing.status).toBe(404);
   });
 
+  it("orders today's meals breakfast, lunch, snack, dinner", async () => {
+    mockPrisma.mealEntry.findMany
+      .mockResolvedValueOnce([
+        entry({
+          id: "dinner",
+          title: "Dinner bowl",
+          slot: "dinner",
+          timestamp: new Date(`${today}T19:30:00.000Z`),
+        }),
+        entry({
+          id: "snack",
+          title: "Snack",
+          slot: "snack",
+          timestamp: new Date(`${today}T16:00:00.000Z`),
+        }),
+        entry({
+          id: "lunch",
+          title: "Lunch",
+          slot: "lunch",
+          timestamp: new Date(`${today}T12:30:00.000Z`),
+        }),
+        entry({
+          id: "breakfast",
+          title: "Breakfast",
+          slot: "breakfast",
+          timestamp: new Date(`${today}T08:00:00.000Z`),
+        }),
+      ])
+      .mockResolvedValueOnce([{ date: today }]);
+
+    const res = await getOverview(
+      new Request(`http://localhost/api/dashboard/overview?date=${today}`) as any,
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.todayMeals.map((meal: { type: string }) => meal.type)).toEqual([
+      "Breakfast",
+      "Lunch",
+      "Snack",
+      "Dinner",
+    ]);
+  });
+
   it("rejects invalid date", async () => {
     const res = await getOverview(
       new Request("http://localhost/api/dashboard/overview?date=24-12-2026") as any,

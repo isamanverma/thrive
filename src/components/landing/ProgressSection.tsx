@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { Flame, Layers, TrendingUp } from "lucide-react";
+import { Award, Flame, TrendingDown } from "lucide-react";
 
 import Reveal from "@/components/landing/Reveal";
 
-const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const mealValues = [100, 86, 100, 71, 95, 78, 100];
-const exerciseValues = [80, 20, 60, 90, 50, 0, 70];
+const weeks = ["Wk 1", "Wk 2", "Wk 3", "Wk 4", "Wk 5", "Wk 6", "Wk 7", "Wk 8"];
+const weightValues = [74.2, 73.9, 74.1, 73.5, 73.1, 72.8, 72.5, 72.2];
 
 const W = 560;
 const H = 230;
@@ -16,9 +15,16 @@ const PAD_X = 34;
 const TOP = 18;
 const BOTTOM = 196;
 
-const xAt = (index: number) => PAD_X + (index * (W - PAD_X * 2)) / 6;
+const minWeight = Math.min(...weightValues);
+const maxWeight = Math.max(...weightValues);
+const weightPad = Math.max((maxWeight - minWeight) * 0.25, 0.4);
+const yMin = minWeight - weightPad;
+const yMax = maxWeight + weightPad;
+
+const xAt = (index: number) =>
+  PAD_X + (index * (W - PAD_X * 2)) / (weeks.length - 1);
 const yAt = (value: number) =>
-  TOP + ((100 - value) / 100) * (BOTTOM - TOP);
+  TOP + ((yMax - value) / (yMax - yMin)) * (BOTTOM - TOP);
 
 function smoothPath(values: number[]) {
   let d = `M ${xAt(0)} ${yAt(values[0])}`;
@@ -33,13 +39,13 @@ function smoothPath(values: number[]) {
   return d;
 }
 
-const mealPath = smoothPath(mealValues);
-const exercisePath = smoothPath(exerciseValues);
+const weightPath = smoothPath(weightValues);
+const gridValues = [yMax, (yMin + yMax) / 2, yMin];
 
 const stats = [
-  { icon: Layers, value: "26 / 28", label: "meals logged" },
-  { icon: TrendingUp, value: "4 / 5", label: "sessions completed" },
-  { icon: Flame, value: "1,850", label: "average kcal a day" },
+  { icon: TrendingDown, value: "-2.0 kg", label: "weight change, 8 weeks" },
+  { icon: Flame, value: "26 / 30", label: "active days" },
+  { icon: Award, value: "2 of 3", label: "milestones earned" },
 ];
 
 export default function ProgressSection() {
@@ -78,11 +84,12 @@ export default function ProgressSection() {
             id="progress-title"
             className="mt-2 max-w-[15ch] font-heading text-3xl font-semibold tracking-[-0.02em] sm:text-4xl"
           >
-            See the week you actually had.
+            See the progress you actually made.
           </h2>
           <p className="mt-3 max-w-[44ch] text-base leading-relaxed text-muted-foreground">
-            Meals completed, sessions done and daily calories sit on one chart.
-            See what held through the week and where to adjust.
+            Log your weight, meals and workouts, and Thrive turns them into an
+            8-week weight trend, a 30-day consistency streak, workout adherence
+            and milestones.
           </p>
         </Reveal>
 
@@ -94,22 +101,15 @@ export default function ProgressSection() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                  Example week
+                  Example progress
                 </p>
                 <h3 className="mt-0.5 font-heading text-lg font-semibold tracking-tight">
-                  Weekly progress
+                  Weight trend
                 </h3>
               </div>
-              <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-primary" />
-                  Meals
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-[var(--chart-2)]" />
-                  Exercise
-                </span>
-              </div>
+              <span className="inline-flex shrink-0 items-center rounded-full border border-border/70 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                Last 8 weeks
+              </span>
             </div>
 
             <div className="mt-4">
@@ -117,11 +117,11 @@ export default function ProgressSection() {
                 viewBox={`0 0 ${W} ${H}`}
                 className="w-full"
                 role="img"
-                aria-label="Weekly progress chart: meals stay between 71 and 100 percent, exercise varies from 0 to 90 percent across the week."
+                aria-label="Example weight trend over 8 weeks, from 74.2 kilograms to 72.2 kilograms."
               >
-                {[0, 33, 66, 100].map((value) => (
+                {gridValues.map((value, index) => (
                   <line
-                    key={value}
+                    key={index}
                     x1={PAD_X}
                     x2={W - PAD_X}
                     y1={yAt(value)}
@@ -132,7 +132,7 @@ export default function ProgressSection() {
                 ))}
 
                 <motion.path
-                  d={mealPath}
+                  d={weightPath}
                   fill="none"
                   stroke="var(--primary)"
                   strokeWidth="3"
@@ -140,19 +140,10 @@ export default function ProgressSection() {
                   pathLength={1}
                   style={{ pathLength: pathProgress }}
                 />
-                <motion.path
-                  d={exercisePath}
-                  fill="none"
-                  stroke="var(--chart-2)"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  pathLength={1}
-                  style={{ pathLength: pathProgress }}
-                />
 
-                {mealValues.map((value, index) => (
+                {weightValues.map((value, index) => (
                   <motion.circle
-                    key={`meal-${days[index]}`}
+                    key={weeks[index]}
                     cx={xAt(index)}
                     cy={yAt(value)}
                     r="3.5"
@@ -162,29 +153,17 @@ export default function ProgressSection() {
                     style={{ opacity: pathProgress }}
                   />
                 ))}
-                {exerciseValues.map((value, index) => (
-                  <motion.circle
-                    key={`exercise-${days[index]}`}
-                    cx={xAt(index)}
-                    cy={yAt(value)}
-                    r="3.5"
-                    fill="var(--card)"
-                    stroke="var(--chart-2)"
-                    strokeWidth="2.5"
-                    style={{ opacity: pathProgress }}
-                  />
-                ))}
 
-                {days.map((day, index) => (
+                {weeks.map((week, index) => (
                   <text
-                    key={day}
+                    key={week}
                     x={xAt(index)}
                     y={H - 8}
                     textAnchor="middle"
                     fontSize="11"
                     fill="var(--muted-foreground)"
                   >
-                    {day}
+                    {week}
                   </text>
                 ))}
               </svg>

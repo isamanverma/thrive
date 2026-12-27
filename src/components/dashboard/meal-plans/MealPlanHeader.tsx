@@ -6,13 +6,17 @@ import { motion, useReducedMotion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
+import { MealPlanToolsMenu } from "./MealPlanToolsMenu";
 import type { ViewMode } from "./types";
 
 interface MealPlanHeaderProps {
   viewMode: ViewMode;
   currentDate: Date;
   rangeEnd: Date;
+  plannedCount: number;
+  planningDisabled?: boolean;
   onViewModeChange: (mode: ViewMode) => void;
   onNavigate: (
     direction: "prev" | "next" | "today" | "date",
@@ -20,6 +24,9 @@ interface MealPlanHeaderProps {
     newRangeEnd?: Date,
   ) => void;
   onLogMeal?: () => void;
+  onPlanLikeLastWeek?: () => void;
+  onCopyDay?: () => void;
+  onClearPlans?: () => void;
 }
 
 function startOfDay(date: Date): Date {
@@ -32,9 +39,14 @@ export function MealPlanHeader({
   viewMode,
   currentDate,
   rangeEnd,
+  plannedCount,
+  planningDisabled = false,
   onViewModeChange,
   onNavigate,
   onLogMeal,
+  onPlanLikeLastWeek,
+  onCopyDay,
+  onClearPlans,
 }: MealPlanHeaderProps) {
   const isDaily = viewMode === "daily";
   const prefersReducedMotion = useReducedMotion();
@@ -78,21 +90,39 @@ export function MealPlanHeader({
       variant="outline"
       size="sm"
       onClick={() => onNavigate("today")}
-      className="h-8 rounded-full px-3 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary animate-in fade-in-0 zoom-in-95"
+      className="h-10 rounded-full px-3 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary animate-in fade-in-0 zoom-in-95 sm:h-8"
     >
       Today
     </Button>
   ) : null;
 
   return (
-    <div className="mb-3 grid shrink-0 grid-cols-1 items-center gap-x-3 gap-y-2.5 border-b border-border/60 pb-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+    <div className="mb-3 shrink-0 space-y-3">
+      <PageHeader
+        eyebrow="Planner"
+        title="Meal Plans"
+        subtitle="Plan the week ahead, then mark meals eaten on the day — planned meals stay out of eaten totals"
+        className="border-b-0 pb-0"
+        actions={
+          onPlanLikeLastWeek && onCopyDay && onClearPlans ? (
+            <MealPlanToolsMenu
+              disabled={planningDisabled}
+              plannedCount={plannedCount}
+              onPlanLikeLastWeek={onPlanLikeLastWeek}
+              onCopyDay={onCopyDay}
+              onClearPlans={onClearPlans}
+            />
+          ) : null
+        }
+      />
+      <div className="grid shrink-0 grid-cols-1 items-center gap-x-3 gap-y-2.5 border-b border-border/60 pb-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
       {/* Center: date navigation */}
       <div className="order-1 flex items-center justify-center gap-1 lg:order-2">
         <Button
           variant="ghost"
           size="icon"
           onClick={() => onNavigate("prev")}
-          className="h-8 w-8 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+          className="h-10 w-10 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:h-8 sm:w-8"
         >
           <ChevronLeft className="w-4 h-4" />
           <span className="sr-only">
@@ -117,7 +147,7 @@ export function MealPlanHeader({
           variant="ghost"
           size="icon"
           onClick={() => onNavigate("next")}
-          className="h-8 w-8 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+          className="h-10 w-10 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:h-8 sm:w-8"
         >
           <ChevronRight className="w-4 h-4" />
           <span className="sr-only">
@@ -145,7 +175,7 @@ export function MealPlanHeader({
               aria-pressed={isDaily}
               onClick={() => onViewModeChange("daily")}
               className={cn(
-                "relative isolate rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                "relative isolate min-h-10 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background sm:min-h-0",
                 isDaily
                   ? "text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -165,7 +195,7 @@ export function MealPlanHeader({
               aria-pressed={!isDaily}
               onClick={() => onViewModeChange("weekly")}
               className={cn(
-                "relative isolate rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+                "relative isolate min-h-10 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background sm:min-h-0",
                 !isDaily
                   ? "text-primary-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -185,12 +215,13 @@ export function MealPlanHeader({
             type="button"
             size="sm"
             onClick={onLogMeal}
-            className="h-8 gap-1.5 rounded-full px-3.5 text-xs font-semibold"
+            className="h-10 gap-1.5 rounded-full px-3.5 text-xs font-semibold sm:h-8"
           >
             <Plus className="h-3.5 w-3.5" />
             Log meal
           </Button>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -7,16 +7,13 @@ import type {
 } from "./types";
 
 import {
+  CalendarDays,
   Check,
   Cookie,
-  Copy,
   Coffee,
   Flame,
   GripVertical,
   MoreVertical,
-  Pencil,
-  Plus,
-  Trash2,
   Utensils,
   UtensilsCrossed,
 } from "lucide-react";
@@ -25,25 +22,22 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ContextMenu,
   ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { kcalConfidenceClass } from "@/components/meals/mealState";
 import { cn } from "@/lib/utils";
 import { MealCardArt } from "./MealCardArt";
+import {
+  SlotContextItems,
+  SlotDropdownItems,
+  SlotTouchMenu,
+  type SlotMenuActions,
+} from "./MealSlotMenus";
 
 const mealTypeIcons: Record<MealTypeCapitalized, React.ElementType> = {
   Breakfast: Coffee,
@@ -52,28 +46,31 @@ const mealTypeIcons: Record<MealTypeCapitalized, React.ElementType> = {
   Dinner: Utensils,
 };
 
-const statusDotOnArt: Record<MealTypeCapitalized, string> = {
-  Breakfast: "bg-orange-300",
-  Lunch: "bg-sky-300",
-  Snack: "bg-amber-300",
-  Dinner: "bg-rose-300",
-};
-
 const LONG_PRESS_MS = 320;
 const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
+const TOUCH_MENU_PRESS_MS = 450;
 
 interface MealSlotCardProps {
   entries: MealEntryView[];
   mealType: MealTypeCapitalized;
   mealKey: MealType;
   dayIndex: number;
+  dayLabels: string[];
   isToday?: boolean;
+  isFuture?: boolean;
   isDropTarget?: boolean;
+  isEatDropTarget?: boolean;
   isDragging?: boolean;
+  showEatStrip?: boolean;
   disabled?: boolean;
   onAdd: () => void;
   onEditEntry: (entry: MealEntryView) => void;
+  onOpenReceipt?: (entry: MealEntryView) => void;
+  onMarkEaten?: () => void;
+  onMarkPlanned?: () => void;
+  onMoveTo?: (targetDayIndex: number, targetSlot: MealType) => void;
   onDuplicateCard: () => void;
+  onDuplicateAsPlanned?: () => void;
   onDeleteEntries: (entries: MealEntryView[]) => void;
   onDragStart: (event: React.DragEvent) => void;
   onDragEnd: () => void;
@@ -83,6 +80,8 @@ interface MealSlotCardProps {
   onTouchDragCancel: () => void;
   onDragOver: (event: React.DragEvent<HTMLDivElement>) => void;
   onDrop: (event: React.DragEvent<HTMLDivElement>) => void;
+  onEatDragOver?: (event: React.DragEvent<HTMLDivElement>) => void;
+  onEatDrop?: (event: React.DragEvent<HTMLDivElement>) => void;
 }
 
 function MealSlotCardInner({
@@ -90,13 +89,22 @@ function MealSlotCardInner({
   mealType,
   mealKey,
   dayIndex,
+  dayLabels,
   isToday = false,
+  isFuture = false,
   isDropTarget = false,
+  isEatDropTarget = false,
   isDragging = false,
+  showEatStrip = false,
   disabled = false,
   onAdd,
   onEditEntry,
+  onOpenReceipt,
+  onMarkEaten,
+  onMarkPlanned,
+  onMoveTo,
   onDuplicateCard,
+  onDuplicateAsPlanned,
   onDeleteEntries,
   onDragStart,
   onDragEnd,
@@ -106,26 +114,45 @@ function MealSlotCardInner({
   onTouchDragCancel,
   onDragOver,
   onDrop,
+  onEatDragOver,
+  onEatDrop,
 }: MealSlotCardProps) {
-  const totalCalories = entries.reduce(
-    (sum, entry) => sum + entry.macros.calories,
-    0,
-  );
+  const eatenCalories = entries
+    .filter((entry) => entry.completed)
+    .reduce((sum, entry) => sum + entry.macros.calories, 0);
+  const plannedCalories = entries
+    .filter((entry) => !entry.completed)
+    .reduce((sum, entry) => sum + entry.macros.calories, 0);
   const hasEntries = entries.length > 0;
   const singleEntry = entries.length === 1;
   const primaryEntry = entries[0];
+  const hasPlanned = entries.some((entry) => !entry.completed);
+  const hasEaten = entries.some((entry) => entry.completed);
+  const allPlanned = hasEntries && !hasEaten;
+  const plannedCount = entries.filter((entry) => !entry.completed).length;
   const MealIcon = mealTypeIcons[mealType];
 
   const [isPressing, setIsPressing] = useState(false);
+  const [touchMenuOpen, setTouchMenuOpen] = useState(false);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const touchDraggingRef = useRef(false);
+  const menuTimerRef = useRef<number | null>(null);
+  const menuStartRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressClickRef = useRef(false);
 
   const clearLongPressTimer = useCallback(() => {
     if (longPressTimerRef.current !== null) {
       window.clearTimeout(longPressTimerRef.current);
       longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const clearMenuTimer = useCallback(() => {
+    if (menuTimerRef.current !== null) {
+      window.clearTimeout(menuTimerRef.current);
+      menuTimerRef.current = null;
     }
   }, []);
 
@@ -140,11 +167,13 @@ function MealSlotCardInner({
   useEffect(
     () => () => {
       clearLongPressTimer();
+      clearMenuTimer();
       longPressStartRef.current = null;
       lastPointRef.current = null;
       touchDraggingRef.current = false;
+      menuStartRef.current = null;
     },
-    [clearLongPressTimer],
+    [clearLongPressTimer, clearMenuTimer],
   );
 
   const handleTouchPointerDown = (event: React.PointerEvent<HTMLSpanElement>) => {
@@ -228,365 +257,393 @@ function MealSlotCardInner({
     if (wasDragging) onTouchDragCancel();
   };
 
+  const handleCardPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (disabled || !hasEntries || event.pointerType !== "touch") return;
+    const target = event.target as HTMLElement;
+    if (target.closest("button, [data-drag-handle]")) return;
+    const start = { x: event.clientX, y: event.clientY };
+    menuStartRef.current = start;
+    clearMenuTimer();
+    menuTimerRef.current = window.setTimeout(() => {
+      menuTimerRef.current = null;
+      suppressClickRef.current = true;
+      setTouchMenuOpen(true);
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate(10);
+      }
+    }, TOUCH_MENU_PRESS_MS);
+  };
+
+  const handleCardPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "touch" || !menuStartRef.current) return;
+    const start = menuStartRef.current;
+    if (
+      Math.hypot(event.clientX - start.x, event.clientY - start.y) >
+      LONG_PRESS_MOVE_TOLERANCE_PX
+    ) {
+      clearMenuTimer();
+      menuStartRef.current = null;
+    }
+  };
+
+  const clearCardMenuPress = () => {
+    clearMenuTimer();
+    menuStartRef.current = null;
+  };
+
+  const menuActions: SlotMenuActions = {
+    entries,
+    mealType,
+    mealKey,
+    dayIndex,
+    dayLabels,
+    hasPlanned,
+    hasEaten,
+    onEditEntry,
+    onMarkEaten: onMarkEaten ?? (() => {}),
+    onMarkPlanned: onMarkPlanned ?? (() => {}),
+    onMoveTo: onMoveTo ?? (() => {}),
+    onDuplicateCard,
+    onDuplicateAsPlanned: onDuplicateAsPlanned ?? onDuplicateCard,
+    onDeleteEntries,
+  };
+
+  const kcalPillContent = (
+    <>
+      <Flame
+        className="h-2.5 w-2.5 shrink-0 text-orange-300"
+        aria-hidden="true"
+      />
+      {hasPlanned && hasEaten ? (
+        <span className="tabular-nums">
+          {eatenCalories}
+          <span className="ml-1 text-[9px] font-medium text-emerald-200">
+            +{plannedCalories} planned
+          </span>
+        </span>
+      ) : (
+        <span className="tabular-nums">{eatenCalories || plannedCalories}</span>
+      )}
+      <span className="ml-0.5 text-[9px] font-medium text-white">kcal</span>
+    </>
+  );
+
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild disabled={disabled || !hasEntries}>
-        <div
-          role="group"
-          tabIndex={hasEntries && !disabled ? 0 : -1}
-          aria-label={
-            hasEntries
-              ? `${mealType} for day ${dayIndex + 1}: ${entries.length} ${
-                  entries.length === 1 ? "entry" : "entries"
-                }, ${totalCalories} kcal. Press Enter to add another meal.`
-              : undefined
-          }
-          data-drop-day-index={dayIndex}
-          data-drop-slot={mealKey}
-          draggable={hasEntries && !disabled}
-          title={
-            hasEntries
-              ? entries.map((entry) => entry.title).join(" · ")
-              : undefined
-          }
-          onDragStart={(event) => {
-            if (disabled || !hasEntries) {
-              event.preventDefault();
-              return;
+    <>
+      <ContextMenu>
+        <ContextMenuTrigger asChild disabled={disabled || !hasEntries}>
+          <div
+            role="group"
+            tabIndex={hasEntries && !disabled ? 0 : -1}
+            data-meal-state={allPlanned ? "planned" : "eaten"}
+            aria-label={
+              hasEntries
+                ? `${mealType} for day ${dayIndex + 1}: ${entries.length} ${
+                    entries.length === 1 ? "entry" : "entries"
+                  }, ${allPlanned ? "planned" : "eaten"}, ${
+                    allPlanned ? plannedCalories : eatenCalories
+                  } kcal. Press Enter to add another meal; use the actions menu to eat, move, edit or delete.`
+                : undefined
             }
-            onDragStart(event);
-          }}
-          onDragEnd={onDragEnd}
-          onDragOver={onDragOver}
-          onDrop={onDrop}
-          onKeyDown={(event) => {
-            if (event.target !== event.currentTarget || disabled) return;
-            if (!hasEntries) return;
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
+            data-drop-day-index={dayIndex}
+            data-drop-slot={mealKey}
+            draggable={hasEntries && !disabled}
+            title={
+              hasEntries
+                ? entries.map((entry) => entry.title).join(" · ")
+                : undefined
+            }
+            onPointerDown={handleCardPointerDown}
+            onPointerMove={handleCardPointerMove}
+            onPointerUp={clearCardMenuPress}
+            onPointerCancel={clearCardMenuPress}
+            onDragStart={(event) => {
+              if (disabled || !hasEntries) {
+                event.preventDefault();
+                return;
+              }
+              onDragStart(event);
+            }}
+            onDragEnd={onDragEnd}
+            onDragOver={onDragOver}
+            onDrop={onDrop}
+            onKeyDown={(event) => {
+              if (event.target !== event.currentTarget || disabled) return;
+              if (!hasEntries) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onAdd();
+              }
+            }}
+            onClick={(event) => {
+              if (suppressClickRef.current) {
+                suppressClickRef.current = false;
+                return;
+              }
+              if (disabled || !hasEntries) return;
+              const target = event.target as Node;
+              if (!event.currentTarget.contains(target)) return;
+              if (
+                (target as HTMLElement).closest(
+                  "button, [data-drag-handle], [data-eat-strip]",
+                )
+              ) {
+                return;
+              }
               onAdd();
-            }
-          }}
-          onClick={(event) => {
-            if (disabled || !hasEntries) return;
-            const target = event.target as Node;
-            if (!event.currentTarget.contains(target)) return;
-            if ((target as HTMLElement).closest("button, [data-drag-handle]")) {
-              return;
-            }
-            onAdd();
-          }}
-          className={cn(
-            "group/slot relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border bg-card text-left transition-[border-color,background-color,box-shadow,opacity] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background motion-reduce:transition-none",
-            hasEntries
-              ? "border-border/70 shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-18px_rgba(15,23,42,0.35)] hover:shadow-[0_4px_10px_rgba(15,23,42,0.08),0_18px_34px_-18px_rgba(15,23,42,0.45)]"
-              : "border-dashed border-border/70 bg-muted/15 hover:border-primary/40 hover:bg-muted/30",
-            isDropTarget &&
-              "border-solid border-primary bg-primary/10 ring-2 ring-inset ring-primary/35",
-            isToday && !isDropTarget && "border-primary/60 ring-1 ring-primary/15",
-            hasEntries && !disabled && "cursor-grab active:cursor-grabbing",
-            isDragging && "opacity-45 ring-2 ring-primary/35",
-            isPressing && !isDragging && "border-primary/50",
-            disabled && "opacity-60",
-          )}
-        >
-          {hasEntries ? (
-            <>
-              <div className="absolute inset-0 overflow-hidden">
-                <MealCardArt
-                  entryId={primaryEntry.id}
-                  title={primaryEntry.title}
-                  mealType={mealType}
-                  visualUrl={primaryEntry.visualUrl}
-                  className="transition-transform duration-500 ease-out group-hover/slot:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover/slot:scale-100"
+            }}
+            className={cn(
+              "group/slot relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border text-left transition-[border-color,background-color,box-shadow,opacity,transform] duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background motion-reduce:transition-none",
+              hasEntries
+                ? allPlanned
+                  ? "border-dashed border-border/80 bg-muted/20 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                  : "border-solid border-border/70 bg-card shadow-[0_1px_2px_rgba(15,23,42,0.06),0_12px_28px_-18px_rgba(15,23,42,0.35)] hover:shadow-[0_4px_10px_rgba(15,23,42,0.08),0_18px_34px_-18px_rgba(15,23,42,0.45)]"
+                : "border-dashed border-border/70 bg-muted/15 hover:border-primary/40 hover:bg-muted/30",
+              isDropTarget &&
+                "border-solid border-primary bg-primary/10 ring-2 ring-inset ring-primary/35",
+              isEatDropTarget &&
+                "border-solid border-emerald-500 ring-2 ring-inset ring-emerald-500/50",
+              isToday && !isDropTarget && !isEatDropTarget && "border-primary/60 ring-1 ring-primary/15",
+              hasEntries && !disabled && "cursor-grab active:cursor-grabbing",
+              isDragging && "opacity-45 ring-2 ring-primary/35",
+              isPressing && !isDragging && "border-primary/50",
+              disabled && "opacity-60",
+            )}
+          >
+            {hasEntries ? (
+              <>
+                <div className="absolute inset-0 overflow-hidden">
+                  <MealCardArt
+                    entryId={primaryEntry.id}
+                    title={primaryEntry.title}
+                    mealType={mealType}
+                    visualUrl={primaryEntry.visualUrl}
+                    className={cn(
+                      "transition-transform duration-500 ease-out motion-reduce:transition-none motion-reduce:group-hover/slot:scale-100 group-hover/slot:scale-[1.04]",
+                      allPlanned && "opacity-75 saturate-50",
+                    )}
+                  />
+                </div>
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: allPlanned
+                      ? "linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.42) 45%, rgba(0,0,0,0.12) 78%, rgba(0,0,0,0.04) 100%)"
+                      : "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.48) 45%, rgba(0,0,0,0.04) 78%, rgba(0,0,0,0) 100%)",
+                  }}
                 />
-              </div>
-              <div
-                className="absolute inset-0"
-                style={{
-                  background:
-                    "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.48) 45%, rgba(0,0,0,0.04) 78%, rgba(0,0,0,0) 100%)",
-                }}
-              />
 
-              <span className="absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] backdrop-blur-md shadow-sm">
-                <MealIcon className="h-3 w-3" />
-              </span>
-
-              <div className="relative z-10 flex min-h-0 flex-1 flex-col justify-end p-2.5 pt-9">
-                <div className="mb-1.5 space-y-0.5">
-                  {singleEntry ? (
-                    <div className="flex items-start gap-1.5">
-                      {primaryEntry.completed ? (
-                        <Check className="mt-[1px] h-3 w-3 shrink-0 text-white" />
-                      ) : (
-                        <span
-                          className={cn(
-                            "mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full",
-                            statusDotOnArt[mealType],
-                          )}
-                        />
-                      )}
-                      <p
-                        className={cn(
-                          "line-clamp-3 text-[11px] font-semibold leading-[1.25] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]",
-                          primaryEntry.completed && "text-white",
-                        )}
-                      >
-                        {primaryEntry.title}
-                      </p>
-                    </div>
+                <span className="absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md">
+                  {allPlanned ? (
+                    <CalendarDays className="h-3 w-3" aria-hidden="true" />
                   ) : (
-                    <>
-                      {entries.slice(0, 2).map((entry) => (
-                        <div
-                          key={entry.id}
-                          className="flex items-center gap-1.5"
-                        >
-                          {entry.completed ? (
-                            <Check className="h-2.5 w-2.5 shrink-0 text-white" />
-                          ) : (
-                            <span
-                              className={cn(
-                                "h-1.5 w-1.5 shrink-0 rounded-full",
-                                statusDotOnArt[mealType],
-                              )}
-                            />
-                          )}
-                          <p
-                            className={cn(
-                              "truncate text-[10px] font-semibold leading-[1.25] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]",
-                              entry.completed && "text-white",
-                            )}
-                          >
-                            {entry.title}
-                          </p>
-                        </div>
-                      ))}
-                      {entries.length > 2 && (
-                        <p className="pl-4 text-[9px] font-medium text-white">
-                          +{entries.length - 2} more
-                        </p>
-                      )}
-                    </>
+                    <MealIcon className="h-3 w-3" aria-hidden="true" />
                   )}
-                </div>
+                </span>
 
-                <div className="flex items-center justify-between gap-1">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-1 text-[10px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md">
-                    <Flame className="h-2.5 w-2.5 shrink-0 text-orange-300" />
-                    <span className="tabular-nums">{totalCalories}</span>
-                    <span className="text-[9px] font-medium text-white">
-                      kcal
-                    </span>
-                  </span>
-
-                  <span
-                    role="presentation"
-                    data-drag-handle
-                    title="Drag to move this card"
-                    onPointerDown={handleTouchPointerDown}
-                    onPointerMove={handleTouchPointerMove}
-                    onPointerUp={handleTouchPointerUp}
-                    onPointerCancel={handleTouchPointerCancel}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                    }}
-                    className="-mb-1 -mr-1 flex h-6 w-6 touch-none select-none items-center justify-center rounded-full text-white transition-colors hover:bg-[rgba(255,255,255,0.14)] hover:text-white"
-                  >
-                    <GripVertical className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </div>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    onClick={(event) => event.stopPropagation()}
-                    aria-label={`Actions for ${mealType} on day ${dayIndex + 1}`}
-                    className="absolute right-2 top-2 z-20 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] backdrop-blur-md shadow-sm transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,255,255,0.6)] disabled:pointer-events-none disabled:opacity-50"
-                  >
-                    <MoreVertical className="h-3 w-3" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-40">
-                  <DropdownMenuItem
-                    onSelect={onDuplicateCard}
-                    className="text-xs"
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    Duplicate
-                  </DropdownMenuItem>
-
-                  {singleEntry ? (
-                    <>
-                      <DropdownMenuItem
-                        onSelect={() => onEditEntry(entries[0])}
-                        className="text-xs"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onSelect={() => onDeleteEntries(entries)}
-                        className="text-xs"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete
-                      </DropdownMenuItem>
-                    </>
-                  ) : (
-                    <>
-                      <DropdownMenuSub>
-                        <DropdownMenuSubTrigger className="text-xs">
-                          <Pencil className="h-3.5 w-3.5" />
-                          Edit
-                        </DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent className="max-h-64 min-w-48 overflow-y-auto">
-                          {entries.map((entry) => (
-                            <DropdownMenuItem
-                              key={entry.id}
-                              onSelect={() => onEditEntry(entry)}
-                              className="text-xs"
-                            >
-                              <span className="truncate">{entry.title}</span>
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuSubContent>
-                      </DropdownMenuSub>
-                      <DropdownMenuSub>
-                        <DropdownMenuSubTrigger className="text-xs text-destructive focus:text-destructive">
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Delete
-                        </DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent className="max-h-64 min-w-48 overflow-y-auto">
-                          <DropdownMenuItem
-                            variant="destructive"
-                            onSelect={() => onDeleteEntries(entries)}
-                            className="text-xs"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete whole card
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          {entries.map((entry) => (
-                            <DropdownMenuItem
-                              key={entry.id}
-                              variant="destructive"
-                              onSelect={() => onDeleteEntries([entry])}
-                              className="text-xs"
-                            >
-                              <span className="truncate">{entry.title}</span>
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuSubContent>
-                      </DropdownMenuSub>
-                    </>
+                <div
+                  className={cn(
+                    "relative z-10 flex min-h-0 flex-1 flex-col justify-end p-2.5 pt-9",
+                    showEatStrip && "pb-11",
                   )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          ) : (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={onAdd}
-              aria-label={`Add ${mealType.toLowerCase()} for day ${dayIndex + 1}`}
-              className={cn(
-                "group flex h-full min-h-0 w-full flex-col items-center justify-center rounded-2xl p-2 text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
-                isToday &&
-                  !isDropTarget &&
-                  "bg-primary/5 ring-1 ring-inset ring-primary/25",
-                isDropTarget && "bg-primary/5",
-              )}
-            >
-              {isDropTarget ? (
-                <span className="text-[10px] font-semibold text-primary">
-                  Drop here
-                </span>
-              ) : (
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-background/60 text-muted-foreground shadow-sm ring-1 ring-border/60 transition-transform group-hover:scale-105 group-hover:text-primary">
-                  <Plus className="h-3.5 w-3.5" />
-                </span>
-              )}
-            </button>
-          )}
-        </div>
-      </ContextMenuTrigger>
-
-      <ContextMenuContent className="min-w-40">
-        <ContextMenuItem onSelect={onDuplicateCard}>
-          <Copy className="h-3.5 w-3.5" />
-          Duplicate
-        </ContextMenuItem>
-
-        {singleEntry ? (
-          <>
-            <ContextMenuItem onSelect={() => onEditEntry(entries[0])}>
-              <Pencil className="h-3.5 w-3.5" />
-              Edit
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            <ContextMenuItem
-              variant="destructive"
-              onSelect={() => onDeleteEntries(entries)}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete
-            </ContextMenuItem>
-          </>
-        ) : (
-          <>
-            <ContextMenuSub>
-              <ContextMenuSubTrigger>
-                <Pencil className="h-3.5 w-3.5" />
-                Edit
-              </ContextMenuSubTrigger>
-              <ContextMenuSubContent className="max-h-64 min-w-48 overflow-y-auto">
-                {entries.map((entry) => (
-                  <ContextMenuItem
-                    key={entry.id}
-                    onSelect={() => onEditEntry(entry)}
-                  >
-                    <span className="truncate">{entry.title}</span>
-                  </ContextMenuItem>
-                ))}
-              </ContextMenuSubContent>
-            </ContextMenuSub>
-            <ContextMenuSub>
-              <ContextMenuSubTrigger className="text-destructive data-[state=open]:text-destructive">
-                <Trash2 className="h-3.5 w-3.5" />
-                Delete
-              </ContextMenuSubTrigger>
-              <ContextMenuSubContent className="max-h-64 min-w-48 overflow-y-auto">
-                <ContextMenuItem
-                  variant="destructive"
-                  onSelect={() => onDeleteEntries(entries)}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Delete whole card
-                </ContextMenuItem>
-                <ContextMenuSeparator />
-                {entries.map((entry) => (
-                  <ContextMenuItem
-                    key={entry.id}
-                    variant="destructive"
-                    onSelect={() => onDeleteEntries([entry])}
-                  >
-                    <span className="truncate">{entry.title}</span>
-                  </ContextMenuItem>
-                ))}
-              </ContextMenuSubContent>
-            </ContextMenuSub>
-          </>
-        )}
-      </ContextMenuContent>
-    </ContextMenu>
+                  <div className="mb-1.5 space-y-0.5">
+                    {singleEntry ? (
+                      <div className="flex items-start gap-1.5">
+                        {primaryEntry.completed ? (
+                          <Check className="mt-[1px] h-3 w-3 shrink-0 text-white" aria-hidden="true" />
+                        ) : (
+                          <CalendarDays className="mt-[1px] h-3 w-3 shrink-0 text-white" aria-hidden="true" />
+                        )}
+                        <p className="line-clamp-3 text-[11px] font-semibold leading-[1.25] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]">
+                          {primaryEntry.title}
+                        </p>
+                      </div>
+                    ) : (
+                      <>
+                        {entries.slice(0, 2).map((entry) => (
+                          <div
+                            key={entry.id}
+                            className="flex items-center gap-1.5"
+                          >
+                            {entry.completed ? (
+                              <Check className="h-2.5 w-2.5 shrink-0 text-white" aria-hidden="true" />
+                            ) : (
+                              <CalendarDays className="h-2.5 w-2.5 shrink-0 text-white" aria-hidden="true" />
+                            )}
+                            <p className="truncate text-[10px] font-semibold leading-[1.25] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]">
+                              {entry.title}
+                            </p>
+                          </div>
+                        ))}
+                        {entries.length > 2 && (
+                          <p className="pl-4 text-[9px] font-medium text-white">
+                            +{entries.length - 2} more
+                          </p>
+                        )}
+                      </>
+                    )}
+                    {hasPlanned && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-black/50 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wide text-white ring-1 ring-white/20 backdrop-blur-md">
+                        <CalendarDays className="h-2 w-2" aria-hidden="true" />
+                        {allPlanned
+                          ? "Planned"
+                          : `${plannedCount} planned`}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-1">
+                    {onOpenReceipt ? (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onOpenReceipt(primaryEntry);
+                        }}
+                        aria-label={`Open calorie receipt for ${primaryEntry.title}`}
+                        className="inline-flex min-h-7 items-center gap-1 rounded-full bg-black/45 px-2 py-1 text-[10px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                      >
+                        <span
+                          className={kcalConfidenceClass(
+                            primaryEntry.reviewedAt,
+                          )}
+                        >
+                          {kcalPillContent}
+                        </span>
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-1 text-[10px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md">
+                        <span
+                          className={kcalConfidenceClass(
+                            primaryEntry.reviewedAt,
+                          )}
+                        >
+                          {kcalPillContent}
+                        </span>
+                      </span>
+                    )}
+
+                    <span
+                      role="presentation"
+                      data-drag-handle
+                      title="Drag to move this card"
+                      onPointerDown={handleTouchPointerDown}
+                      onPointerMove={handleTouchPointerMove}
+                      onPointerUp={handleTouchPointerUp}
+                      onPointerCancel={handleTouchPointerCancel}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }}
+                      className="-mb-1 -mr-1 flex h-8 w-8 touch-none select-none items-center justify-center rounded-full text-white transition-colors hover:bg-[rgba(255,255,255,0.14)] hover:text-white"
+                    >
+                      <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </div>
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={(event) => event.stopPropagation()}
+                      aria-label={`Actions for ${mealType} on ${dayLabels[dayIndex] ?? `day ${dayIndex + 1}`}`}
+                      className="absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,255,255,0.6)] disabled:pointer-events-none disabled:opacity-50 sm:h-6 sm:w-6"
+                    >
+                      <MoreVertical className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-44">
+                    <SlotDropdownItems actions={menuActions} />
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={onAdd}
+                aria-label={`${isFuture ? "Plan" : "Add"} ${mealType.toLowerCase()} for ${dayLabels[dayIndex] ?? `day ${dayIndex + 1}`}`}
+                className={cn(
+                  "group flex h-full min-h-0 w-full flex-col items-center justify-center rounded-2xl p-2 text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
+                  isToday &&
+                    !isDropTarget &&
+                    "bg-primary/5 ring-1 ring-inset ring-primary/25",
+                  isDropTarget && "bg-primary/5",
+                )}
+              >
+                {isDropTarget ? (
+                  <span className="text-[10px] font-semibold text-primary">
+                    Drop here
+                  </span>
+                ) : (
+                  <>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-background/60 text-muted-foreground shadow-sm ring-1 ring-border/60 transition-transform group-hover:scale-105 group-hover:text-primary">
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      >
+                        <path d="M12 5v14M5 12h14" />
+                      </svg>
+                    </span>
+                    <span className="mt-1 text-center text-[10px] font-medium leading-tight">
+                      {isFuture ? "Plan" : "Add"} {mealType.toLowerCase()}
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
+
+            {showEatStrip && (
+              <div
+                data-eat-strip
+                data-eat-day-index={dayIndex}
+                data-eat-slot={mealKey}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+                  onEatDragOver?.(event);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onEatDrop?.(event);
+                }}
+                className={cn(
+                  "absolute inset-x-0 bottom-0 z-30 flex h-9 items-center justify-center gap-1 bg-emerald-500 text-[10px] font-semibold uppercase tracking-wide text-white shadow-[0_-4px_12px_rgba(0,0,0,0.25)] transition-colors",
+                  isEatDropTarget &&
+                    "bg-emerald-400 ring-2 ring-inset ring-white/80",
+                )}
+              >
+                <Check className="size-3" aria-hidden="true" />
+                Ate it ✓
+              </div>
+            )}
+          </div>
+        </ContextMenuTrigger>
+
+        <ContextMenuContent className="min-w-44">
+          <SlotContextItems actions={menuActions} />
+        </ContextMenuContent>
+      </ContextMenu>
+
+      <SlotTouchMenu
+        open={touchMenuOpen}
+        onOpenChange={(open) => {
+          setTouchMenuOpen(open);
+          if (!open) suppressClickRef.current = false;
+        }}
+        actions={menuActions}
+      />
+    </>
   );
 }
 

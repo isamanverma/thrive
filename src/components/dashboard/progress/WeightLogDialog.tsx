@@ -2,6 +2,7 @@
 
 import { type FormEvent, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -14,32 +15,51 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toLocalDateKey } from "@/lib/mealDate";
-import { logWeightEntry } from "@/lib/progressClient";
+import type { ProgressEntryView } from "@/lib/progress";
+import {
+  logWeightEntry,
+  updateWeightEntry,
+} from "@/lib/progressClient";
 
 interface WeightLogDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved?: () => void | Promise<void>;
+  /** When set, edits this entry instead of creating a new weigh-in. */
+  initialEntry?: ProgressEntryView | null;
 }
 
 export function WeightLogDialog({
   open,
   onOpenChange,
   onSaved,
+  initialEntry,
 }: WeightLogDialogProps) {
   const [date, setDate] = useState(() => toLocalDateKey(new Date()));
   const [weight, setWeight] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const isEditing = Boolean(initialEntry);
 
   useEffect(() => {
     if (!open) return;
-    setDate(toLocalDateKey(new Date()));
-    setWeight("");
-    setNotes("");
+    if (initialEntry) {
+      setDate(initialEntry.date);
+      setWeight(
+        typeof initialEntry.weight === "number" &&
+          Number.isFinite(initialEntry.weight)
+          ? String(initialEntry.weight)
+          : "",
+      );
+      setNotes(initialEntry.notes ?? "");
+    } else {
+      setDate(toLocalDateKey(new Date()));
+      setWeight("");
+      setNotes("");
+    }
     setError(null);
-  }, [open]);
+  }, [open, initialEntry]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -63,17 +83,28 @@ export function WeightLogDialog({
     setSaving(true);
     setError(null);
     try {
-      await logWeightEntry({
+      const payload = {
         date,
         weight: parsedWeight,
         notes: notes.trim() || null,
-      });
+      };
+      if (initialEntry) {
+        await updateWeightEntry(initialEntry.id, payload);
+      } else {
+        await logWeightEntry(payload);
+      }
       await onSaved?.();
+      toast.success(initialEntry ? "Weigh-in updated" : "Weight logged");
       onOpenChange(false);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to save weight entry",
-      );
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : initialEntry
+            ? "Failed to update weight entry"
+            : "Failed to save weight entry";
+      setError(message);
+      toast.error(message);
     } finally {
       setSaving(false);
     }
@@ -83,10 +114,11 @@ export function WeightLogDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Log weight</DialogTitle>
+          <DialogTitle>{isEditing ? "Edit weigh-in" : "Log weight"}</DialogTitle>
           <DialogDescription>
-            Record today&apos;s weigh-in or backfill a previous day. Logging the
-            same date again updates that entry.
+            {isEditing
+              ? "Update the date, weight, or notes for this weigh-in."
+              : "Record today's weigh-in or backfill a previous day. Logging the same date again updates that entry."}
           </DialogDescription>
         </DialogHeader>
 
@@ -163,14 +195,19 @@ export function WeightLogDialog({
             <Button
               type="button"
               variant="outline"
+              className="h-10 rounded-full sm:h-9"
               onClick={() => onOpenChange(false)}
               disabled={saving}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button
+              type="submit"
+              className="h-10 rounded-full sm:h-9"
+              disabled={saving}
+            >
               {saving && <Loader2 className="size-4 animate-spin" />}
-              Save weight
+              {isEditing ? "Save changes" : "Save weight"}
             </Button>
           </DialogFooter>
         </form>

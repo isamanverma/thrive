@@ -94,8 +94,8 @@ export function DashboardDateNav({
                 className={cn(
                   "text-[9px] font-semibold uppercase leading-none tracking-[0.12em]",
                   selected
-                    ? "text-primary-foreground/75"
-                    : "text-muted-foreground/75",
+                    ? "text-primary-foreground/90"
+                    : "text-muted-foreground",
                 )}
               >
                 {format(day, "EEE")}

@@ -43,15 +43,15 @@ export default function TrainingSection() {
             A plan you&apos;ll actually follow.
           </h2>
           <p className="mt-3 max-w-[46ch] text-base leading-relaxed text-muted-foreground">
-            Six starter plans cover strength, cardio, mobility and
-            high-intensity work. Pick one, or start from a template and make it
-            yours.
+            Six starter plans cover strength, cardio, flexibility and
+            high-intensity work. Pick one, edit it to fit, or build your own.
           </p>
 
           <ul className="mt-5 space-y-2.5">
             {[
               "Starter plans are editable, and you can switch any time.",
-              "Every exercise lists sets, reps and estimated calories.",
+              "Every starter exercise lists sets and reps or duration, plus estimated calories.",
+              "Tick off sessions by date — each day keeps its own completion history.",
             ].map((line) => (
               <li
                 key={line}

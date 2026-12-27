@@ -6,22 +6,27 @@ const faqs = [
   {
     question: "Do I have to weigh my food?",
     answer:
-      "No. Describe the meal in words or amounts you know. Thrive estimates the rest, asks a short follow-up only when it matters, and saves the ingredients with the entry.",
+      "No. Describe the meal in a sentence — type it or use your browser's voice input. Thrive estimates the calories and macros, asks a few food-specific questions with calorie differences, and saves the ingredients with the entry.",
   },
   {
     question: "Can I change a meal after logging it?",
     answer:
-      "Yes. Edit a meal or delete it from the day. The daily balance and macro totals follow the change.",
+      "Yes. Edit or delete it, move it to another day or slot on the weekly board, or mark a planned meal as eaten when the time comes. The daily balance and macro totals follow the change.",
   },
   {
     question: "Where do workout plans come from?",
     answer:
-      "Start with a template such as Full Body Strength, Morning Cardio Blast or Yoga Flow, or build your own plan and choose which days you train.",
+      "Start with a template such as Full Body Strength, Morning Cardio Blast or Yoga Flow, or build your own plan and choose which days you train. Tick off sessions by date — each day keeps its own completion history.",
   },
   {
     question: "Does Thrive work on my phone?",
     answer:
       "Yes. Thrive runs in the browser and the layout adapts to phone, tablet and desktop.",
+  },
+  {
+    question: "Can Thrive remind me to log?",
+    answer:
+      "Yes. In-app notifications cover milestones and reminders, and Settings lets you turn the weekly recap email, evening meal reminder and weekly weigh-in nudge on or off.",
   },
 ];
 

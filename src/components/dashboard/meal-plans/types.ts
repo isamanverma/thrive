@@ -15,6 +15,8 @@ export interface WeeklyMeals {
 export interface MealDropTarget {
   dayIndex: number;
   slot: MealType;
+  /** Dropping on the card area moves the plan; the bottom strip eats it. */
+  action?: "move" | "eat";
 }
 
 export interface WeeklyStats {

@@ -8,7 +8,11 @@ import {
   fetchMeals,
   updateMeal,
 } from "@/lib/mealsClient";
-import { addDays, toLocalSlotTimestamp } from "@/lib/mealDate";
+import {
+  addDays,
+  toLocalDateKey,
+  toLocalSlotTimestamp,
+} from "@/lib/mealDate";
 import type {
   ChatTurn,
   MealDraft,
@@ -36,6 +40,7 @@ export function buildInitialDraft(
   slot?: Slot,
   initialDraft?: ComposerInitialDraft | null,
 ): ComposerDraft {
+  const isFutureDate = date > toLocalDateKey(new Date());
   const base: ComposerDraft = {
     date,
     timestamp: new Date().toISOString(),
@@ -46,7 +51,8 @@ export function buildInitialDraft(
     assumptions: [],
     visualMode: "none",
     visualUrl: null,
-    completed: true,
+    // Smart default: future dates plan ahead; today/past log as eaten.
+    completed: !isFutureDate,
   };
   if (!initialDraft) return base;
 
@@ -124,9 +130,13 @@ export function useMealComposer({
 
   const chooseRecent = useCallback(
     (entry: MealEntryView) => {
+      const currentCompleted = draft.completed ?? true;
       setDraft({
         date,
-        timestamp: new Date().toISOString(),
+        timestamp:
+          currentCompleted === false
+            ? toLocalSlotTimestamp(date, entry.slot)
+            : new Date().toISOString(),
         slot: entry.slot,
         title: entry.title,
         ingredients: entry.ingredients,
@@ -136,7 +146,7 @@ export function useMealComposer({
         visualUrl: entry.visualUrl ?? null,
         chatNote: entry.chatNote ?? entry.title,
         sourceEntryId: entry.id,
-        completed: true,
+        completed: currentCompleted,
         reviewedAt: entry.reviewedAt ?? null,
       });
       setMessages([
@@ -149,7 +159,7 @@ export function useMealComposer({
       setReadyToCommit(true);
       setError(null);
     },
-    [date],
+    [date, draft.completed],
   );
 
   const sendMessage = useCallback(
@@ -230,7 +240,7 @@ export function useMealComposer({
         const assistantContent =
           questions.length > 0
             ? `${questions.length} quick question${questions.length === 1 ? "" : "s"} to get your calories right:`
-            : "Updated the meal. Tap Save below, or keep refining.";
+            : "Updated the meal. Choose Ate it or Plan it below, or keep refining.";
         setMessages((prev) => [
           ...prev,
           {
@@ -258,7 +268,8 @@ export function useMealComposer({
     setDraft((prev) => ({ ...prev, ...patch }));
   }, []);
 
-  const commit = useCallback(async (): Promise<MealEntryView | null> => {
+  const commit = useCallback(
+    async (overrideCompleted?: boolean): Promise<MealEntryView | null> => {
     if (isSaving) return null;
     if (!draft.title.trim() || draft.ingredients.length === 0) {
       setError("Add a meal name and at least one ingredient first.");
@@ -278,11 +289,20 @@ export function useMealComposer({
       (message) => message.role === "user",
     )?.content;
 
-    const completed = draft.completed ?? true;
-    const timestamp =
-      completed === false && !editingId
-        ? toLocalSlotTimestamp(draft.date, draft.slot)
-        : draft.timestamp;
+    const completed = overrideCompleted ?? draft.completed ?? true;
+    const wasPlanned = initialDraft?.completed === false;
+    const isToday = draft.date === toLocalDateKey(new Date());
+    let timestamp = draft.timestamp;
+    if (completed === false) {
+      // Planned entries always sit at their local slot anchor.
+      timestamp = toLocalSlotTimestamp(draft.date, draft.slot);
+    } else if (editingId && wasPlanned) {
+      // Planned → eaten follows the API rule: today stamps now, other dates
+      // keep the existing slot anchor.
+      timestamp = isToday ? new Date().toISOString() : draft.timestamp;
+    } else if (!editingId) {
+      timestamp = new Date().toISOString();
+    }
     const payload: MealDraft = {
       date: draft.date,
       timestamp,
@@ -318,7 +338,7 @@ export function useMealComposer({
     } finally {
       setIsSaving(false);
     }
-  }, [draft, messages, editingId, isSaving]);
+  }, [draft, messages, editingId, isSaving, initialDraft?.completed]);
 
   return {
     draft,

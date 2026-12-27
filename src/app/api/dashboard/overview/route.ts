@@ -30,7 +30,7 @@ import { computeMealStreak } from "@/lib/streak";
 
 export const dynamic = "force-dynamic";
 
-const SLOT_LABELS: Record<string, "Breakfast" | "Lunch" | "Dinner" | "Snack"> =
+const SLOT_LABELS: Record<string, "Breakfast" | "Lunch" | "Snack" | "Dinner"> =
   {
     breakfast: "Breakfast",
     lunch: "Lunch",
@@ -40,7 +40,7 @@ const SLOT_LABELS: Record<string, "Breakfast" | "Lunch" | "Dinner" | "Snack"> =
 
 type TodayMeal = MealEntryView & {
   name: string;
-  type: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  type: "Breakfast" | "Lunch" | "Snack" | "Dinner";
   image: string;
   calories: number;
 };
@@ -182,7 +182,7 @@ export async function GET(request: NextRequest) {
         calories: entry.macros.calories,
       }))
       .sort((a, b) => {
-        const order = { Breakfast: 0, Lunch: 1, Dinner: 2, Snack: 3 };
+        const order = { Breakfast: 0, Lunch: 1, Snack: 2, Dinner: 3 };
         return order[a.type] - order[b.type];
       });
 

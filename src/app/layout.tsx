@@ -11,6 +11,8 @@ import {
 } from "next/font/google";
 import UserSyncProvider from "@/components/UserSyncProvider";
 import ScrollToTop from "@/components/ScrollToTop";
+import { MotionProvider } from "@/components/motion-provider";
+import { Toaster } from "@/components/ui/toaster";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +73,10 @@ export default function RootLayout({
             disableTransitionOnChange
           >
             <ScrollToTop />
-            <UserSyncProvider>{children}</UserSyncProvider>
+            <MotionProvider>
+              <UserSyncProvider>{children}</UserSyncProvider>
+            </MotionProvider>
+            <Toaster />
           </ThemeProvider>
         </body>
       </html>

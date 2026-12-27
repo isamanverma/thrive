@@ -8,11 +8,13 @@ import type {
   WeeklyMeals,
 } from "./types";
 
-import { Flame } from "lucide-react";
-import React, { useCallback, useRef, useState } from "react";
+import { CalendarDays, Check, Flame } from "lucide-react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { toLocalDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
+import { resolveDropTargetFromPoint } from "./dropTarget";
 import { MealTypeRow } from "./MealTypeRow";
 
 interface WeeklyMealGridProps {
@@ -23,8 +25,9 @@ interface WeeklyMealGridProps {
   dayDates: Date[];
   onAddEntry: (mealType: string, dayIndex: number) => void;
   onEditEntry: (entry: MealEntryView) => void;
-  onDuplicateCard: (dayIndex: number, slot: MealType) => void;
-  onDeleteEntries: (entries: MealEntryView[]) => void;
+  onOpenReceipt: (entry: MealEntryView) => void;
+  onMarkEaten: (dayIndex: number, slot: MealType) => void;
+  onMarkPlanned: (dayIndex: number, slot: MealType) => void;
   onMoveCard: (
     sourceDayIndex: number,
     sourceSlot: MealType,
@@ -32,6 +35,16 @@ interface WeeklyMealGridProps {
     targetDayIndex: number,
     targetSlot: MealType,
   ) => void;
+  onDropEat: (
+    sourceDayIndex: number,
+    sourceSlot: MealType,
+    entries: MealEntryView[],
+    targetDayIndex: number,
+    targetSlot: MealType,
+  ) => void;
+  onDuplicateCard: (dayIndex: number, slot: MealType) => void;
+  onDuplicateAsPlanned: (dayIndex: number, slot: MealType) => void;
+  onDeleteEntries: (entries: MealEntryView[]) => void;
   disabled?: boolean;
 }
 
@@ -39,6 +52,7 @@ interface ActiveDrag {
   entries: MealEntryView[];
   sourceDayIndex: number;
   sourceSlot: MealType;
+  hasPlanned: boolean;
 }
 
 interface TouchDrag extends ActiveDrag {
@@ -46,7 +60,6 @@ interface TouchDrag extends ActiveDrag {
   y: number;
 }
 
-const MEAL_SLOT_KEYS = ["breakfast", "lunch", "snack", "dinner"] as const;
 const MEAL_TYPES: MealTypeCapitalized[] = [
   "Breakfast",
   "Lunch",
@@ -60,27 +73,35 @@ function isSameDropTarget(
 ): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  return a.dayIndex === b.dayIndex && a.slot === b.slot;
+  return (
+    a.dayIndex === b.dayIndex &&
+    a.slot === b.slot &&
+    (a.action ?? "move") === (b.action ?? "move")
+  );
 }
 
 function findDropTargetAtPoint(x: number, y: number): MealDropTarget | null {
   if (typeof document === "undefined") return null;
   const element = document.elementFromPoint(x, y);
-  const zone = element?.closest<HTMLElement>(
+  if (!element) return null;
+
+  const eatStrip = element.closest<HTMLElement>(
+    "[data-eat-strip][data-eat-day-index][data-eat-slot]",
+  );
+  if (eatStrip) {
+    return resolveDropTargetFromPoint({
+      eatStripDayIndex: eatStrip.dataset.eatDayIndex,
+      eatStripSlot: eatStrip.dataset.eatSlot,
+    });
+  }
+
+  const zone = element.closest<HTMLElement>(
     "[data-drop-day-index][data-drop-slot]",
   );
-  if (!zone) return null;
-
-  const dayIndex = Number(zone.dataset.dropDayIndex);
-  const slot = zone.dataset.dropSlot;
-  if (
-    !Number.isInteger(dayIndex) ||
-    !slot ||
-    !(MEAL_SLOT_KEYS as readonly string[]).includes(slot)
-  ) {
-    return null;
-  }
-  return { dayIndex, slot: slot as MealType };
+  return resolveDropTargetFromPoint({
+    cardDayIndex: zone?.dataset.dropDayIndex,
+    cardSlot: zone?.dataset.dropSlot,
+  });
 }
 
 export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
@@ -91,9 +112,14 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
   dayDates,
   onAddEntry,
   onEditEntry,
-  onDuplicateCard,
-  onDeleteEntries,
+  onOpenReceipt,
+  onMarkEaten,
+  onMarkPlanned,
   onMoveCard,
+  onDropEat,
+  onDuplicateCard,
+  onDuplicateAsPlanned,
+  onDeleteEntries,
   disabled = false,
 }: WeeklyMealGridProps) {
   const [nativeDrag, setNativeDrag] = useState<ActiveDrag | null>(null);
@@ -103,8 +129,32 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
   const nativeDragRef = useRef<ActiveDrag | null>(null);
   const touchDragRef = useRef<TouchDrag | null>(null);
 
+  const dayLabels = useMemo(
+    () =>
+      dayDates.map(
+        (date) =>
+          `${date.toLocaleDateString("en-US", { weekday: "short" })} ${date.getDate()}`,
+      ),
+    [dayDates],
+  );
+  const futureDays = useMemo(() => {
+    const todayKey = toLocalDateKey(new Date());
+    return dayDates.map((date) => toLocalDateKey(date) > todayKey);
+  }, [dayDates]);
+
   const commitMove = useCallback(
     (drag: ActiveDrag, target: MealDropTarget) => {
+      if ((target.action ?? "move") === "eat") {
+        if (!drag.hasPlanned) return;
+        onDropEat(
+          drag.sourceDayIndex,
+          drag.sourceSlot,
+          drag.entries,
+          target.dayIndex,
+          target.slot,
+        );
+        return;
+      }
       if (
         drag.sourceDayIndex === target.dayIndex &&
         drag.sourceSlot === target.slot
@@ -119,7 +169,33 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
         target.slot,
       );
     },
-    [onMoveCard],
+    [onDropEat, onMoveCard],
+  );
+
+  const handleMoveMenu = useCallback(
+    (
+      sourceDayIndex: number,
+      sourceSlot: MealType,
+      targetDayIndex: number,
+      targetSlot: MealType,
+    ) => {
+      if (
+        sourceDayIndex === targetDayIndex &&
+        sourceSlot === targetSlot
+      ) {
+        return;
+      }
+      const entries = weeklyMeals[sourceDayIndex]?.[sourceSlot] ?? [];
+      if (entries.length === 0) return;
+      onMoveCard(
+        sourceDayIndex,
+        sourceSlot,
+        entries,
+        targetDayIndex,
+        targetSlot,
+      );
+    },
+    [onMoveCard, weeklyMeals],
   );
 
   const handleCardDragStart = useCallback(
@@ -138,6 +214,7 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
         entries,
         sourceDayIndex: dayIndex,
         sourceSlot: slot,
+        hasPlanned: entries.some((entry) => !entry.completed),
       };
       nativeDragRef.current = drag;
       setNativeDrag(drag);
@@ -175,7 +252,7 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
 
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-      const next = { dayIndex, slot };
+      const next: MealDropTarget = { dayIndex, slot, action: "move" };
       setDropTarget((prev) => (isSameDropTarget(prev, next) ? prev : next));
     },
     [disabled],
@@ -194,7 +271,40 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
       nativeDragRef.current = null;
       setNativeDrag(null);
       setDropTarget(null);
-      commitMove(drag, { dayIndex, slot });
+      commitMove(drag, { dayIndex, slot, action: "move" });
+    },
+    [commitMove],
+  );
+
+  const handleEatDragOver = useCallback(
+    (
+      dayIndex: number,
+      slot: MealType,
+      event: React.DragEvent<HTMLDivElement>,
+    ) => {
+      const drag = nativeDragRef.current;
+      if (!drag || disabled || !drag.hasPlanned) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+      const next: MealDropTarget = { dayIndex, slot, action: "eat" };
+      setDropTarget((prev) => (isSameDropTarget(prev, next) ? prev : next));
+    },
+    [disabled],
+  );
+
+  const handleEatDrop = useCallback(
+    (
+      dayIndex: number,
+      slot: MealType,
+      event: React.DragEvent<HTMLDivElement>,
+    ) => {
+      const drag = nativeDragRef.current;
+      if (!drag || !drag.hasPlanned) return;
+      event.preventDefault();
+      nativeDragRef.current = null;
+      setNativeDrag(null);
+      setDropTarget(null);
+      commitMove(drag, { dayIndex, slot, action: "eat" });
     },
     [commitMove],
   );
@@ -213,6 +323,7 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
         entries,
         sourceDayIndex: dayIndex,
         sourceSlot: slot,
+        hasPlanned: entries.some((entry) => !entry.completed),
         x: clientX,
         y: clientY,
       };
@@ -228,14 +339,19 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
     if (!drag) return;
 
     const target = findDropTargetAtPoint(clientX, clientY);
-    const validTarget =
-      target &&
-      !(
-        target.dayIndex === drag.sourceDayIndex &&
-        target.slot === drag.sourceSlot
-      )
-        ? target
-        : null;
+    let validTarget: MealDropTarget | null = null;
+    if (target) {
+      if (target.action === "eat") {
+        validTarget = drag.hasPlanned ? target : null;
+      } else if (
+        !(
+          target.dayIndex === drag.sourceDayIndex &&
+          target.slot === drag.sourceSlot
+        )
+      ) {
+        validTarget = target;
+      }
+    }
 
     const next = { ...drag, x: clientX, y: clientY };
     touchDragRef.current = next;
@@ -253,6 +369,14 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
       setTouchDrag(null);
       setDropTarget(null);
       if (!drag || !target) return;
+      if (target.action === "eat" && !drag.hasPlanned) return;
+      if (
+        target.action !== "eat" &&
+        target.dayIndex === drag.sourceDayIndex &&
+        target.slot === drag.sourceSlot
+      ) {
+        return;
+      }
       commitMove(drag, target);
     },
     [commitMove],
@@ -265,10 +389,23 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
   }, []);
 
   const draggingCell: MealDropTarget | null = nativeDrag
-    ? { dayIndex: nativeDrag.sourceDayIndex, slot: nativeDrag.sourceSlot }
+    ? {
+        dayIndex: nativeDrag.sourceDayIndex,
+        slot: nativeDrag.sourceSlot,
+        action: "move",
+      }
     : touchDrag
-      ? { dayIndex: touchDrag.sourceDayIndex, slot: touchDrag.sourceSlot }
+      ? {
+          dayIndex: touchDrag.sourceDayIndex,
+          slot: touchDrag.sourceSlot,
+          action: "move",
+        }
       : null;
+
+  const showEatStrip = Boolean(
+    (nativeDrag && nativeDrag.hasPlanned) ||
+      (touchDrag && touchDrag.hasPlanned),
+  );
 
   const touchTotalCalories = touchDrag
     ? touchDrag.entries.reduce(
@@ -279,6 +416,32 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
+      <div className="mb-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 text-[10px] font-medium text-muted-foreground">
+        <div className="flex items-center gap-4">
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-3.5 items-center justify-center rounded border border-dashed border-border/90 bg-muted/30"
+            />
+            Planned — not in eaten totals
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="inline-flex size-3.5 items-center justify-center rounded border border-solid border-border/70 bg-card text-emerald-600 dark:text-emerald-400"
+            >
+              <Check className="size-2.5" strokeWidth={3} />
+            </span>
+            Eaten — counts toward totals
+          </span>
+        </div>
+        {showEatStrip && (
+          <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+            <CalendarDays className="size-3" aria-hidden="true" />
+            Drop on a bottom strip to mark eaten
+          </span>
+        )}
+      </div>
       <div className="min-h-0 flex-1 overflow-auto overscroll-contain pb-1 [scrollbar-width:thin]">
         <div
           className="flex h-full min-h-[420px] flex-col"
@@ -334,17 +497,27 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
                 weeklyMeals={weeklyMeals}
                 todayInCurrentWeek={todayInCurrentWeek}
                 dayCount={dayCount}
+                dayLabels={dayLabels}
+                futureDays={futureDays}
                 dropTarget={dropTarget}
                 draggingCell={draggingCell}
+                showEatStrip={showEatStrip}
                 disabled={disabled}
                 onAddEntry={onAddEntry}
                 onEditEntry={onEditEntry}
+                onOpenReceipt={onOpenReceipt}
+                onMarkEaten={onMarkEaten}
+                onMarkPlanned={onMarkPlanned}
+                onMoveTo={handleMoveMenu}
                 onDuplicateCard={onDuplicateCard}
+                onDuplicateAsPlanned={onDuplicateAsPlanned}
                 onDeleteEntries={onDeleteEntries}
                 onCardDragStart={handleCardDragStart}
                 onCardDragEnd={handleCardDragEnd}
                 onSlotDragOver={handleSlotDragOver}
                 onSlotDrop={handleSlotDrop}
+                onSlotEatDragOver={handleEatDragOver}
+                onSlotEatDrop={handleEatDrop}
                 onTouchDragStart={handleTouchDragStart}
                 onTouchDragMove={handleTouchDragMove}
                 onTouchDragEnd={handleTouchDragEnd}

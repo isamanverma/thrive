@@ -115,6 +115,7 @@ export default function OnboardingPage() {
     dietType: [],
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const currentQuestion = questions[step];
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -138,6 +139,7 @@ export default function OnboardingPage() {
     }
 
     setIsSubmitting(true);
+    setSubmitError(null);
 
     try {
       const userData = {
@@ -177,13 +179,18 @@ export default function OnboardingPage() {
       router.push("/dashboard");
     } catch (error) {
       logger.warn("onboarding", "Failed to save user", error);
-      alert("Failed to save your information. Please try again.");
+      setSubmitError(
+        error instanceof Error && error.message
+          ? error.message
+          : "Failed to save your information. Please try again.",
+      );
     } finally {
       setIsSubmitting(false);
     }
   }, [user, formData, router]);
 
   const handleNext = useCallback(() => {
+    setSubmitError(null);
     if (step < questions.length - 1) {
       setStep(step + 1);
     } else {
@@ -192,6 +199,7 @@ export default function OnboardingPage() {
   }, [step, handleSubmit]);
 
   const handlePrev = useCallback(() => {
+    setSubmitError(null);
     if (step > 0) setStep(step - 1);
   }, [step]);
 
@@ -554,20 +562,31 @@ export default function OnboardingPage() {
                   )}
                 </div>
 
+                {submitError && (
+                  <p
+                    role="alert"
+                    aria-live="assertive"
+                    className="mt-4 rounded-xl border border-destructive/30 bg-destructive/[0.07] px-3 py-2 text-center text-xs font-medium text-destructive"
+                  >
+                    {submitError}
+                  </p>
+                )}
+
                 {/* Navigation */}
                 <div className="mt-5 flex items-center justify-between gap-4">
                   <button
+                    type="button"
                     onClick={handlePrev}
                     disabled={step === 0}
-                    className="rounded-xl border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-40"
+                    className="min-h-11 rounded-xl border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     Back
                   </button>
                   <button
                     type="button"
                     onClick={handleNext}
-                    disabled={!isAnswered(currentQuestion)}
-                    className="rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={!isAnswered(currentQuestion) || isSubmitting}
+                    className="min-h-11 rounded-xl bg-primary px-6 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {step === questions.length - 1 ? "Complete" : "Continue"}
                   </button>

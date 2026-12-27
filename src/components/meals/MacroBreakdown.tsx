@@ -1,5 +1,6 @@
 "use client";
 
+import { MACRO_COLORS } from "@/lib/macroColors";
 import { cn } from "@/lib/utils";
 
 interface MacroBreakdownProps {
@@ -42,7 +43,10 @@ export function MacroBreakdown({
       )}
     >
       <div
-        className="flex min-w-0 items-center justify-center overflow-hidden bg-sky-500 transition-[flex-grow] duration-500 ease-out motion-reduce:transition-none"
+        className={cn(
+          "flex min-w-0 items-center justify-center overflow-hidden transition-[flex-grow] duration-500 ease-out motion-reduce:transition-none",
+          MACRO_COLORS.protein.bg,
+        )}
         style={{ flexGrow: pct(protein), flexBasis: 0 }}
         title={`Protein ${protein}g`}
       >
@@ -51,7 +55,10 @@ export function MacroBreakdown({
         </span>
       </div>
       <div
-        className="flex min-w-0 items-center justify-center overflow-hidden bg-orange-500 transition-[flex-grow] duration-500 ease-out motion-reduce:transition-none"
+        className={cn(
+          "flex min-w-0 items-center justify-center overflow-hidden transition-[flex-grow] duration-500 ease-out motion-reduce:transition-none",
+          MACRO_COLORS.carbs.bg,
+        )}
         style={{ flexGrow: pct(carbs), flexBasis: 0 }}
         title={`Carbs ${carbs}g`}
       >
@@ -60,7 +67,10 @@ export function MacroBreakdown({
         </span>
       </div>
       <div
-        className="flex min-w-0 items-center justify-center overflow-hidden bg-rose-500 transition-[flex-grow] duration-500 ease-out motion-reduce:transition-none"
+        className={cn(
+          "flex min-w-0 items-center justify-center overflow-hidden transition-[flex-grow] duration-500 ease-out motion-reduce:transition-none",
+          MACRO_COLORS.fat.bg,
+        )}
         style={{ flexGrow: pct(fat), flexBasis: 0 }}
         title={`Fat ${fat}g`}
       >

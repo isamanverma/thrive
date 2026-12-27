@@ -55,6 +55,8 @@ export interface ProgressNutritionSummary {
   date: string;
   caloriesConsumed: number;
   caloriesTarget: number;
+  /** Planned calories shown separately; never included in caloriesConsumed. */
+  plannedCalories: number;
   macros: MacroSnapshot;
   targets: MacroSnapshot;
   mealCount: number;
@@ -272,11 +274,20 @@ export function summarizeNutrition(
     },
     { calories: 0, protein: 0, carbs: 0, fat: 0 },
   );
+  const plannedCalories = Math.round(
+    todayEntries
+      .filter((entry) => !entry.completed)
+      .reduce(
+        (sum, entry) => sum + readMacros(entry.macros).calories,
+        0,
+      ),
+  );
 
   return {
     date: todayKey,
     caloriesConsumed: Math.round(macros.calories),
     caloriesTarget: targets.calories,
+    plannedCalories,
     macros: {
       calories: Math.round(macros.calories),
       protein: Math.round(macros.protein),

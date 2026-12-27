@@ -6,12 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toLocalDateKey } from "@/lib/mealDate";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
 import type { MealEntryView, MacroTargets } from "@/lib/mealsClient";
-import { deleteMeal, updateMeal } from "@/lib/mealsClient";
 import { updateExercisePlanItem } from "@/lib/exercisePlansClient";
+import { useMealMutations } from "@/hooks/useMealMutations";
 
 export interface DashboardMeal extends MealEntryView {
   name: string;
-  type: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+  type: "Breakfast" | "Lunch" | "Snack" | "Dinner";
   image: string;
   calories: number;
 }
@@ -143,60 +143,45 @@ export function useDashboardData(date: Date) {
     await fetchDashboard(false, { force: true });
   }, [fetchDashboard]);
 
-  const toggleMeal = useCallback(
-    async (mealId: string) => {
-      const current = data?.todayMeals.find((meal) => meal.id === mealId);
-      if (!current) return;
-      const nextCompleted = !current.completed;
-
+  const applyOptimisticToggle = useCallback(
+    (mealId: string, completed: boolean) => {
       setData((prev) => {
         if (!prev) return prev;
         return {
           ...prev,
           todayMeals: prev.todayMeals.map((meal) =>
-            meal.id === mealId
-              ? { ...meal, completed: nextCompleted }
-              : meal,
+            meal.id === mealId ? { ...meal, completed } : meal,
           ),
         };
       });
-
-      try {
-        await updateMeal(mealId, { completed: nextCompleted });
-        await fetchDashboard(false, { force: true });
-      } catch (err) {
-        logger.warn("dashboard", "Failed to toggle meal", err);
-        const message =
-          err instanceof Error ? err.message : "Failed to update meal";
-        setData((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            todayMeals: prev.todayMeals.map((meal) =>
-              meal.id === mealId
-                ? { ...meal, completed: current.completed }
-                : meal,
-            ),
-          };
-        });
-        await fetchDashboard(false, { force: true });
-        setError(message);
-      }
     },
-    [data, fetchDashboard],
+    [],
+  );
+
+  const { toggle: toggleMealMutation, remove: removeMealMutation } =
+    useMealMutations({
+      onChanged: async () => {
+        await fetchDashboard(false, { force: true });
+      },
+      onToggleStart: applyOptimisticToggle,
+      onToggleError: applyOptimisticToggle,
+    });
+
+  const toggleMeal = useCallback(
+    async (mealId: string): Promise<boolean> => {
+      const current = data?.todayMeals.find((meal) => meal.id === mealId);
+      if (!current) return false;
+      return toggleMealMutation(mealId, !current.completed, {
+        title: current.name,
+        slotLabel: current.type,
+      });
+    },
+    [data, toggleMealMutation],
   );
 
   const removeMeal = useCallback(
-    async (mealId: string) => {
-      try {
-        await deleteMeal(mealId);
-        await fetchDashboard(false, { force: true });
-      } catch (err) {
-        logger.warn("dashboard", "Failed to delete meal", err);
-        setError(err instanceof Error ? err.message : "Failed to delete meal");
-      }
-    },
-    [fetchDashboard],
+    async (mealId: string): Promise<boolean> => removeMealMutation(mealId),
+    [removeMealMutation],
   );
 
   const toggleExercise = useCallback(

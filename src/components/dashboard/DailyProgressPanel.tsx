@@ -7,8 +7,9 @@ import { cn } from "@/lib/utils";
 interface DailyProgressPanelProps {
   caloriesConsumed: number;
   caloriesTarget: number;
+  plannedCalories?: number;
   meals: {
-    type: "Breakfast" | "Lunch" | "Dinner" | "Snack";
+    type: "Breakfast" | "Lunch" | "Snack" | "Dinner";
     completed: boolean;
   }[];
   exerciseDuration: number;
@@ -16,11 +17,12 @@ interface DailyProgressPanelProps {
   exerciseTotal: number;
 }
 
-const mealTypeOrder = ["Breakfast", "Lunch", "Dinner", "Snack"] as const;
+const mealTypeOrder = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
 
 export function DailyProgressPanel({
   caloriesConsumed,
   caloriesTarget,
+  plannedCalories = 0,
   meals,
   exerciseDuration,
   exerciseCompleted,
@@ -78,6 +80,11 @@ export function DailyProgressPanel({
                 ? "over your daily target"
                 : "remaining today"}
           </p>
+          {plannedCalories > 0 && (
+            <p className="mt-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+              +{plannedCalories.toLocaleString()} kcal planned
+            </p>
+          )}
         </div>
         <CalorieRing consumed={caloriesConsumed} target={caloriesTarget} />
       </div>

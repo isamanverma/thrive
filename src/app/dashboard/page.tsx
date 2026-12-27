@@ -12,15 +12,18 @@ import {
   Cookie,
   Plus,
 } from "lucide-react";
-import { isToday as isTodayFn } from "date-fns";
+import { format, isToday as isTodayFn } from "date-fns";
 
 import { DashboardDateNav } from "@/components/dashboard/DashboardDateNav";
 import { MealCard } from "@/components/dashboard/MealCard";
+import { MealReceiptSheet } from "@/components/meals/MealReceiptSheet";
 import { ExerciseCard } from "@/components/dashboard/ExerciseCard";
 import { DailyProgressPanel } from "@/components/dashboard/DailyProgressPanel";
 import { WeeklyCalorieStrip } from "@/components/dashboard/WeeklyCalorieStrip";
 import { MealComposerModal } from "@/components/meals";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { toLocalDateKey } from "@/lib/mealDate";
@@ -28,11 +31,12 @@ import type { MealEntryView, Slot } from "@/lib/mealEntry";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 
+// Canonical order everywhere: breakfast, lunch, snack, dinner.
 const mealSlots = [
   { label: "Breakfast", slot: "breakfast", icon: Coffee },
   { label: "Lunch", slot: "lunch", icon: UtensilsCrossed },
-  { label: "Dinner", slot: "dinner", icon: Utensils },
   { label: "Snack", slot: "snack", icon: Cookie },
+  { label: "Dinner", slot: "dinner", icon: Utensils },
 ] as const;
 
 function inferSlot(date: Date): Slot {
@@ -101,15 +105,22 @@ export default function DashboardPage() {
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerSlot, setComposerSlot] = useState<Slot | undefined>(undefined);
   const [editingEntry, setEditingEntry] = useState<MealEntryView | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deletingMeal, setDeletingMeal] = useState(false);
+  const [receiptEntry, setReceiptEntry] = useState<MealEntryView | null>(null);
 
   const mealData = useMemo(
     () =>
       data?.todayMeals.map((meal) => ({
         ...meal,
         completed: meal.completed,
+        reviewedAt: meal.reviewedAt ?? null,
       })) ?? [],
     [data],
   );
+  const selectedDateKey = toLocalDateKey(selectedDate);
+  const todayKey = toLocalDateKey(new Date());
+  const isFutureDate = selectedDateKey > todayKey;
 
   const mealGroups = useMemo(
     () => ({
@@ -161,41 +172,54 @@ export default function DashboardPage() {
     setComposerOpen(true);
   };
 
-  const handleDelete = async (id: string) => {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm("Delete this meal entry?")
-    ) {
-      return;
+  const handleDelete = (id: string) => {
+    setDeleteTargetId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTargetId || deletingMeal) return;
+    setDeletingMeal(true);
+    try {
+      const ok = await removeMeal(deleteTargetId);
+      if (ok) setDeleteTargetId(null);
+    } finally {
+      setDeletingMeal(false);
     }
-    await removeMeal(id);
   };
 
   const mealsCompleted = mealData.filter((meal) => meal.completed).length;
 
-  const renderShell = (content: ReactNode) => (
-    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
-      <div className="mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col gap-4 overflow-y-auto px-0 pb-28 sm:gap-5 lg:overflow-hidden lg:pb-0">
-        <div className="relative flex shrink-0 justify-center">
-          <DashboardDateNav
-            selectedDate={selectedDate}
-            onSelectDate={setSelectedDate}
+  const renderShell = (content: ReactNode) => {
+    const selectedIsToday = isTodayFn(selectedDate);
+    return (
+      <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+        <div className="mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col gap-4 overflow-y-auto px-0 pb-28 sm:gap-5 lg:overflow-hidden lg:pb-0">
+          <PageHeader
+            eyebrow="Dashboard"
+            title={selectedIsToday ? "Today" : format(selectedDate, "EEEE")}
+            subtitle={`${format(selectedDate, "MMMM d, yyyy")} · Meals, movement and daily target`}
+            actions={
+              <Button
+                type="button"
+                onClick={() => openCreate()}
+                className="hidden h-10 gap-2 rounded-full px-4 text-sm sm:inline-flex"
+              >
+                <Plus className="size-4" />
+                Log meal
+              </Button>
+            }
           />
-          <div className="absolute right-0 top-0 hidden lg:block">
-            <Button
-              type="button"
-              onClick={() => openCreate()}
-              className="h-9 gap-2 rounded-full px-4 text-sm"
-            >
-              <Plus className="size-4" />
-              Log meal
-            </Button>
+          <div className="relative flex shrink-0 justify-center">
+            <DashboardDateNav
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+            />
           </div>
+          {content}
         </div>
-        {content}
       </div>
-    </div>
-  );
+    );
+  };
 
   if (loading) {
     return renderShell(
@@ -246,10 +270,22 @@ export default function DashboardPage() {
 
   if (error && !data) {
     return renderShell(
-      <div className="rounded-xl border border-destructive/30 bg-destructive/[0.06] p-5">
+      <div
+        role="alert"
+        className="rounded-2xl border border-destructive/30 bg-destructive/[0.06] p-5"
+      >
         <p className="text-sm font-medium text-destructive">
           Failed to load dashboard data: {error}
         </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3 rounded-full"
+          onClick={() => void refetch()}
+        >
+          Try again
+        </Button>
       </div>,
     );
   }
@@ -275,12 +311,21 @@ export default function DashboardPage() {
       )}
 
       {error && (
-        <p
+        <div
           role="alert"
-          className="shrink-0 rounded-2xl border border-destructive/30 bg-destructive/[0.07] px-4 py-2.5 text-xs font-medium text-destructive"
+          className="flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/[0.07] px-4 py-2.5 text-xs font-medium text-destructive"
         >
-          {error}
-        </p>
+          <span className="min-w-0">{error}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 shrink-0 rounded-full px-3 text-[11px]"
+            onClick={() => void refetch()}
+          >
+            Try again
+          </Button>
+        </div>
       )}
 
       <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-6">
@@ -332,7 +377,7 @@ export default function DashboardPage() {
                             ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                             : slotMeals.length > 0
                               ? "border-border bg-background text-foreground"
-                              : "border-dashed border-border text-muted-foreground/60",
+                              : "border-dashed border-border text-muted-foreground/80",
                         )}
                       >
                         {allComplete ? (
@@ -377,6 +422,7 @@ export default function DashboardPage() {
                             {slotMeals.map((meal) => (
                               <MealCard
                                 key={meal.id}
+                                isFuture={isFutureDate}
                                 meal={{
                                   id: meal.id,
                                   name: meal.name,
@@ -385,10 +431,17 @@ export default function DashboardPage() {
                                   completed: meal.completed,
                                   calories: meal.calories,
                                   timestamp: meal.timestamp,
+                                  reviewedAt: meal.reviewedAt,
                                 }}
                                 onToggleComplete={(id) => void toggleMeal(id)}
                                 onEdit={openEdit}
                                 onDelete={(id) => void handleDelete(id)}
+                                onOpenReceipt={() => {
+                                  const fullMeal = data?.todayMeals.find(
+                                    (item) => item.id === meal.id,
+                                  );
+                                  if (fullMeal) setReceiptEntry(fullMeal);
+                                }}
                               />
                             ))}
                           </div>
@@ -402,9 +455,10 @@ export default function DashboardPage() {
                           >
                             <span className="flex items-center gap-2">
                               <Plus className="size-3.5" />
-                              Log {label.toLowerCase()}
+                              {isFutureDate ? "Plan" : "Log"}{" "}
+                              {label.toLowerCase()}
                             </span>
-                            <span className="text-[11px] text-muted-foreground/60">
+                            <span className="text-[11px] text-muted-foreground">
                               empty
                             </span>
                           </button>
@@ -425,6 +479,7 @@ export default function DashboardPage() {
               <DailyProgressPanel
                 caloriesConsumed={caloriesConsumed}
                 caloriesTarget={data.stats.targets.calories}
+                plannedCalories={data.stats.plannedCaloriesToday}
                 meals={mealStatuses}
                 exerciseDuration={exerciseDuration}
                 exerciseCompleted={exerciseCompleted}
@@ -550,6 +605,30 @@ export default function DashboardPage() {
         onCommitted={() => {
           void refetch();
         }}
+      />
+
+      <MealReceiptSheet
+        open={receiptEntry !== null}
+        onOpenChange={(open) => {
+          if (!open) setReceiptEntry(null);
+        }}
+        entry={receiptEntry}
+        onSaved={() => {
+          void refetch();
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteTargetId !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTargetId(null);
+        }}
+        title="Delete this meal?"
+        description="This removes the meal entry and its calories from your day. This can't be undone."
+        confirmLabel="Delete meal"
+        destructive
+        loading={deletingMeal}
+        onConfirm={confirmDelete}
       />
     </>,
   );

@@ -32,7 +32,7 @@ export default function FinalCta() {
             <p className="mt-3 max-w-[48ch] text-base leading-relaxed text-muted-foreground">
               {signedIn
                 ? "Pick up where you left off — your meals, plans and progress are in your dashboard."
-                : "One sentence is enough to log it. Your daily target, meal plan and training week follow from there."}
+                : "One sentence is enough to log it. Your daily target, weekly meal board and training plan live in the same place."}
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
               {!isLoaded ? null : signedIn ? (

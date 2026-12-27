@@ -71,12 +71,16 @@ export default function TargetsSection() {
             Set your numbers once.
           </h2>
           <p className="mt-3 max-w-[44ch] text-base leading-relaxed text-muted-foreground">
-            Pick a goal and Thrive turns it into a daily calorie target and
-            macro split. Every meal you log is measured against the same
+            Tell Thrive your profile, goal and activity level, and it calculates
+            a daily calorie target and macro split from your latest weigh-in (or
+            starting weight). Every meal you log is measured against the same
             numbers.
           </p>
           <ul className="mt-5 space-y-2.5 text-sm text-muted-foreground">
-            <li>Change your goal later without losing your log.</li>
+            <li>
+              Change your goal or log a new weight and targets recalculate —
+              your meal log stays.
+            </li>
             <li>The daily balance updates after every meal.</li>
           </ul>
 
@@ -96,7 +100,7 @@ export default function TargetsSection() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                  Daily targets
+                  Example daily targets
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {goal.note}
@@ -185,7 +189,7 @@ export default function TargetsSection() {
                     </div>
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full transition-[width] duration-500 ease-out"
+                        className="h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none"
                         style={{
                           width: `${share}%`,
                           background: macroColors[index],

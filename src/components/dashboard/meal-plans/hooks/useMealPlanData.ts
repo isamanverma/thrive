@@ -4,17 +4,20 @@ import { logger } from "@/lib/logger";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useUserPreferences } from "@/hooks/useUserPreferences";
-import { toLocalDateKey } from "@/lib/mealDate";
+import { addDays, toLocalDateKey, toLocalSlotTimestamp } from "@/lib/mealDate";
 import {
-  deleteMeal,
+  createMeal,
   duplicateMeal,
   fetchMeals,
   updateMeal,
   type MealEntryView,
-  type MealUpdate,
 } from "@/lib/mealsClient";
 import {
+  buildCopyDayDrafts,
+  buildPlanLikeLastWeekDrafts,
+  collectBoardEntries,
   planSlotDuplicate,
+  planSlotEat,
   planSlotMove,
 } from "../mealPlanMutations";
 
@@ -253,6 +256,7 @@ export function useMealPlanData() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isViewReady, setIsViewReady] = useState(false);
   const requestIdRef = useRef(0);
 
@@ -361,6 +365,7 @@ export function useMealPlanData() {
 
         if (!data) {
           setWeeklyMeals({});
+          setLoadError("Failed to load meals for this range.");
           return;
         }
 
@@ -389,10 +394,12 @@ export function useMealPlanData() {
 
         setWeeklyMeals(next);
         setTargets(data.targets ?? FALLBACK_TARGETS);
+        setLoadError(null);
       } catch (error) {
         if (requestId !== requestIdRef.current) return;
         logger.warn("meal-plans", "Failed to load meals", error);
         setWeeklyMeals({});
+        setLoadError("Failed to load meals for this range.");
       } finally {
         if (requestId === requestIdRef.current) {
           setIsLoading(false);
@@ -412,43 +419,29 @@ export function useMealPlanData() {
     await loadMeals({ preserveUI: true });
   }, [loadMeals]);
 
-  const updateEntry = useCallback(
-    async (id: string, patch: MealUpdate) => {
-      await updateMeal(id, patch);
-      await loadMeals({ preserveUI: true });
-    },
-    [loadMeals],
-  );
-
-  const deleteEntry = useCallback(
-    async (id: string) => {
-      await deleteMeal(id);
-      await loadMeals({ preserveUI: true });
-    },
-    [loadMeals],
-  );
-
-  const deleteEntries = useCallback(
-    async (ids: string[]) => {
-      if (ids.length === 0) return;
-      await Promise.all(ids.map((id) => deleteMeal(id)));
-      await loadMeals({ preserveUI: true });
-    },
-    [loadMeals],
-  );
-
   const duplicateSlot = useCallback(
-    async (dayIndex: number, slot: MealType) => {
+    async (
+      dayIndex: number,
+      slot: MealType,
+      options?: { asPlanned?: boolean },
+    ) => {
       const sourceEntries = weeklyMeals[dayIndex]?.[slot] ?? [];
       if (sourceEntries.length === 0) return;
 
+      const asPlanned = options?.asPlanned === true;
       const previous = weeklyMeals;
       setWeeklyMeals(
-        planSlotDuplicate(previous, dayIndex, slot),
+        planSlotDuplicate(previous, dayIndex, slot, Date.now(), undefined, {
+          asPlanned,
+        }),
       );
       setIsMutating(true);
       try {
-        await Promise.all(sourceEntries.map((entry) => duplicateMeal(entry.id)));
+        await Promise.all(
+          sourceEntries.map((entry) =>
+            duplicateMeal(entry.id, asPlanned ? { asPlanned: true } : undefined),
+          ),
+        );
         await loadMeals({ preserveUI: true });
       } catch (error) {
         setWeeklyMeals(previous);
@@ -459,6 +452,208 @@ export function useMealPlanData() {
       }
     },
     [weeklyMeals, loadMeals],
+  );
+
+  /** Mark every entry in a cell as eaten (same-cell drop or menu action). */
+  const markSlotEaten = useCallback(
+    async (dayIndex: number, slot: MealType): Promise<number> => {
+      const targetDateKey = dayKeys[dayIndex];
+      if (!targetDateKey) return 0;
+      const todayKey = toLocalDateKey(new Date());
+      const plan = planSlotEat(
+        weeklyMeals,
+        dayIndex,
+        slot,
+        dayIndex,
+        slot,
+        targetDateKey,
+        todayKey,
+        new Date(),
+      );
+      if (!plan || plan.updates.length === 0) return 0;
+
+      const previous = weeklyMeals;
+      setWeeklyMeals(plan.weeklyMeals);
+      setIsMutating(true);
+      try {
+        await Promise.all(
+          plan.updates.map((update) =>
+            updateMeal(update.id, {
+              date: update.date,
+              slot: update.slot,
+              timestamp: update.timestamp,
+              completed: true,
+            }),
+          ),
+        );
+        await loadMeals({ preserveUI: true });
+        return plan.updates.length;
+      } catch (error) {
+        setWeeklyMeals(previous);
+        await loadMeals({ preserveUI: true });
+        throw error;
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [dayKeys, weeklyMeals, loadMeals],
+  );
+
+  /**
+   * Drop a planned card onto an "Ate it ✓" strip: move it into the target
+   * day/slot and mark it eaten (same-cell drops work too).
+   */
+  const eatSlot = useCallback(
+    async (
+      sourceDayIndex: number,
+      sourceSlot: MealType,
+      targetDayIndex: number,
+      targetSlot: MealType,
+    ): Promise<number> => {
+      const targetDateKey = dayKeys[targetDayIndex];
+      if (!targetDateKey) return 0;
+      const todayKey = toLocalDateKey(new Date());
+      const plan = planSlotEat(
+        weeklyMeals,
+        sourceDayIndex,
+        sourceSlot,
+        targetDayIndex,
+        targetSlot,
+        targetDateKey,
+        todayKey,
+        new Date(),
+      );
+      if (!plan || plan.updates.length === 0) return 0;
+
+      const previous = weeklyMeals;
+      setWeeklyMeals(plan.weeklyMeals);
+      setIsMutating(true);
+      try {
+        await Promise.all(
+          plan.updates.map((update) =>
+            updateMeal(update.id, {
+              date: update.date,
+              slot: update.slot,
+              timestamp: update.timestamp,
+              completed: true,
+            }),
+          ),
+        );
+        await loadMeals({ preserveUI: true });
+        return plan.updates.length;
+      } catch (error) {
+        setWeeklyMeals(previous);
+        await loadMeals({ preserveUI: true });
+        throw error;
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [dayKeys, weeklyMeals, loadMeals],
+  );
+
+  /** Move every eaten entry in a cell back to planned (menu action). */
+  const unplanSlot = useCallback(
+    async (dayIndex: number, slot: MealType): Promise<number> => {
+      const entries = (weeklyMeals[dayIndex]?.[slot] ?? []).filter(
+        (entry) => entry.completed,
+      );
+      if (entries.length === 0) return 0;
+
+      const previous = weeklyMeals;
+      const next = { ...weeklyMeals };
+      const day = { ...(next[dayIndex] ?? {}) };
+      const remaining = (day[slot] ?? []).filter((entry) => !entry.completed);
+      const unplanned = entries.map((entry) => ({
+        ...entry,
+        completed: false,
+        timestamp: toLocalSlotTimestamp(entry.date, entry.slot),
+      }));
+      day[slot] = [...remaining, ...unplanned].sort((a, b) => {
+        const byTime = a.timestamp.localeCompare(b.timestamp);
+        return byTime !== 0 ? byTime : a.id.localeCompare(b.id);
+      });
+      next[dayIndex] = day;
+      setWeeklyMeals(next);
+      setIsMutating(true);
+      try {
+        await Promise.all(
+          unplanned.map((entry) =>
+            updateMeal(entry.id, {
+              completed: false,
+              timestamp: entry.timestamp,
+            }),
+          ),
+        );
+        await loadMeals({ preserveUI: true });
+        return unplanned.length;
+      } catch (error) {
+        setWeeklyMeals(previous);
+        await loadMeals({ preserveUI: true });
+        throw error;
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [weeklyMeals, loadMeals],
+  );
+
+  /** Copy previous week's meals into this board as planned (skipping existing). */
+  const planLikeLastWeek = useCallback(async (): Promise<number> => {
+    const from = addDays(dayKeys[0], -7);
+    const to = addDays(dayKeys[dayKeys.length - 1], -7);
+    setIsMutating(true);
+    try {
+      const previousData = await fetchMeals(from, to, { force: true });
+      if (!previousData) throw new Error("Failed to load last week's meals");
+      const drafts = buildPlanLikeLastWeekDrafts(
+        previousData.entries,
+        dayKeys,
+        collectBoardEntries(weeklyMeals),
+      );
+      if (drafts.length === 0) return 0;
+      await Promise.all(drafts.map((draft) => createMeal(draft)));
+      await loadMeals({ preserveUI: true });
+      return drafts.length;
+    } finally {
+      setIsMutating(false);
+    }
+  }, [dayKeys, weeklyMeals, loadMeals]);
+
+  /** Copy a day's meals to another date as planned (idempotent). */
+  const copyDayToDate = useCallback(
+    async (sourceDateKey: string, targetDateKey: string): Promise<number> => {
+      const sourceEntries = collectBoardEntries(weeklyMeals).filter(
+        (entry) => entry.date === sourceDateKey,
+      );
+      if (sourceEntries.length === 0) return 0;
+      setIsMutating(true);
+      try {
+        let targetExisting = collectBoardEntries(weeklyMeals).filter(
+          (entry) => entry.date === targetDateKey,
+        );
+        if (!dayKeys.includes(targetDateKey)) {
+          const targetData = await fetchMeals(
+            targetDateKey,
+            targetDateKey,
+            { force: true },
+          );
+          targetExisting = targetData?.entries ?? targetExisting;
+        }
+        const drafts = buildCopyDayDrafts(
+          sourceEntries,
+          targetDateKey,
+          targetExisting,
+        );
+        if (drafts.length === 0) return 0;
+        await Promise.all(drafts.map((draft) => createMeal(draft)));
+        await loadMeals({ preserveUI: true });
+        return drafts.length;
+      } finally {
+        setIsMutating(false);
+      }
+    },
+    [weeklyMeals, dayKeys, loadMeals],
   );
 
   const moveSlot = useCallback(
@@ -672,13 +867,16 @@ export function useMealPlanData() {
     isLoading,
     isRefreshing,
     isMutating,
+    loadError,
     navigateDate,
     refresh,
-    updateEntry,
-    deleteEntry,
-    deleteEntries,
     duplicateSlot,
     moveSlot,
+    markSlotEaten,
+    unplanSlot,
+    eatSlot,
+    planLikeLastWeek,
+    copyDayToDate,
   };
 }
 

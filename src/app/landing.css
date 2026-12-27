@@ -185,6 +185,19 @@ html:has(.landing) {
     animation: none;
   }
 
+  .reveal-pending,
+  .reveal-pending.reveal-in {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .story-state,
+  .story-state.is-active .story-pop,
+  .story-pop {
+    transition: none;
+  }
+
   .story-inline {
     display: block !important;
   }

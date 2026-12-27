@@ -1,6 +1,6 @@
 "use client";
 
-import { parseDateKey } from "@/lib/mealDate";
+import { formatShortDate } from "@/lib/format";
 import type { ProgressEntryView } from "@/lib/progress";
 
 interface WeightTrendChartProps {
@@ -20,14 +20,6 @@ const CHART = {
   padTop: 12,
   padBottom: 24,
 };
-
-function formatShortDate(dateKey: string): string {
-  return parseDateKey(dateKey).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 function buildXAxisIndices(count: number): number[] {
   if (count <= 6) return Array.from({ length: count }, (_, i) => i);

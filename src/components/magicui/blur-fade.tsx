@@ -1,45 +1,46 @@
-"use client"
+"use client";
 
-import { useRef } from "react"
+import { useRef } from "react";
 import {
   AnimatePresence,
   motion,
   useInView,
+  useReducedMotion,
   type MotionProps,
   type UseInViewOptions,
   type Variants,
-} from "motion/react"
+} from "motion/react";
 
-type MarginType = UseInViewOptions["margin"]
+type MarginType = UseInViewOptions["margin"];
 
 interface BlurFadeProps extends MotionProps {
   /** The content to be animated. */
-  children: React.ReactNode
+  children: React.ReactNode;
   /** The class name to be applied to the component. */
-  className?: string
+  className?: string;
   /** Custom animation variants for motion component. */
   variant?: {
-    hidden: { y: number }
-    visible: { y: number }
-  }
+    hidden: { y: number };
+    visible: { y: number };
+  };
   /** Duration (seconds) for the animation. */
-  duration?: number
+  duration?: number;
   /** Delay (seconds) before the animation starts. */
-  delay?: number
+  delay?: number;
   /** Offset for the animation. */
-  offset?: number
+  offset?: number;
   /** Direction for the animation (`up`, `down`, `left`, `right`). */
-  direction?: "up" | "down" | "left" | "right"
+  direction?: "up" | "down" | "left" | "right";
   /** Whether to trigger animation when component is in view. */
-  inView?: boolean
+  inView?: boolean;
   /** Margin for triggering the in-view animation. */
-  inViewMargin?: MarginType
+  inViewMargin?: MarginType;
   /** Amount of blur to apply during the animation. */
-  blur?: string
+  blur?: string;
 }
 
 const getFilter = (v: Variants[string]) =>
-  typeof v === "function" ? undefined : v.filter
+  typeof v === "function" ? undefined : v.filter;
 
 export function BlurFade({
   children,
@@ -54,9 +55,10 @@ export function BlurFade({
   blur = "6px",
   ...props
 }: BlurFadeProps) {
-  const ref = useRef(null)
-  const inViewResult = useInView(ref, { once: true, margin: inViewMargin })
-  const isInView = !inView || inViewResult
+  const ref = useRef(null);
+  const inViewResult = useInView(ref, { once: true, margin: inViewMargin });
+  const shouldReduceMotion = useReducedMotion();
+  const isInView = !inView || inViewResult;
   const defaultVariants: Variants = {
     hidden: {
       [direction === "left" || direction === "right" ? "x" : "y"]:
@@ -67,18 +69,22 @@ export function BlurFade({
     visible: {
       [direction === "left" || direction === "right" ? "x" : "y"]: 0,
       opacity: 1,
-      filter: `blur(0px)`,
+      filter: "blur(0px)",
     },
-  }
-  const combinedVariants = variant ?? defaultVariants
+  };
+  const combinedVariants = variant ?? defaultVariants;
 
-  const hiddenFilter = getFilter(combinedVariants.hidden)
-  const visibleFilter = getFilter(combinedVariants.visible)
+  if (shouldReduceMotion) {
+    return <div className={className}>{children}</div>;
+  }
+
+  const hiddenFilter = getFilter(combinedVariants.hidden);
+  const visibleFilter = getFilter(combinedVariants.visible);
 
   const shouldTransitionFilter =
     hiddenFilter != null &&
     visibleFilter != null &&
-    hiddenFilter !== visibleFilter
+    hiddenFilter !== visibleFilter;
 
   return (
     <AnimatePresence>
@@ -100,5 +106,5 @@ export function BlurFade({
         {children}
       </motion.div>
     </AnimatePresence>
-  )
+  );
 }

@@ -19,12 +19,25 @@ interface MealTypeRowProps {
   weeklyMeals: WeeklyMeals;
   todayInCurrentWeek: number | null;
   dayCount: number;
+  dayLabels: string[];
+  futureDays: boolean[];
   dropTarget: MealDropTarget | null;
   draggingCell: MealDropTarget | null;
+  showEatStrip: boolean;
   disabled?: boolean;
   onAddEntry: (mealType: string, dayIndex: number) => void;
   onEditEntry: (entry: MealEntryView) => void;
+  onOpenReceipt?: (entry: MealEntryView) => void;
+  onMarkEaten?: (dayIndex: number, slot: MealType) => void;
+  onMarkPlanned?: (dayIndex: number, slot: MealType) => void;
+  onMoveTo?: (
+    sourceDayIndex: number,
+    sourceSlot: MealType,
+    targetDayIndex: number,
+    targetSlot: MealType,
+  ) => void;
   onDuplicateCard: (dayIndex: number, slot: MealType) => void;
+  onDuplicateAsPlanned?: (dayIndex: number, slot: MealType) => void;
   onDeleteEntries: (entries: MealEntryView[]) => void;
   onCardDragStart: (
     dayIndex: number,
@@ -38,6 +51,16 @@ interface MealTypeRowProps {
     event: React.DragEvent<HTMLDivElement>,
   ) => void;
   onSlotDrop: (
+    dayIndex: number,
+    slot: MealType,
+    event: React.DragEvent<HTMLDivElement>,
+  ) => void;
+  onSlotEatDragOver?: (
+    dayIndex: number,
+    slot: MealType,
+    event: React.DragEvent<HTMLDivElement>,
+  ) => void;
+  onSlotEatDrop?: (
     dayIndex: number,
     slot: MealType,
     event: React.DragEvent<HTMLDivElement>,
@@ -83,17 +106,27 @@ function MealTypeRowInner({
   weeklyMeals,
   todayInCurrentWeek,
   dayCount,
+  dayLabels,
+  futureDays,
   dropTarget,
   draggingCell,
+  showEatStrip,
   disabled = false,
   onAddEntry,
   onEditEntry,
+  onOpenReceipt,
+  onMarkEaten,
+  onMarkPlanned,
+  onMoveTo,
   onDuplicateCard,
+  onDuplicateAsPlanned,
   onDeleteEntries,
   onCardDragStart,
   onCardDragEnd,
   onSlotDragOver,
   onSlotDrop,
+  onSlotEatDragOver,
+  onSlotEatDrop,
   onTouchDragStart,
   onTouchDragMove,
   onTouchDragEnd,
@@ -119,7 +152,13 @@ function MealTypeRowInner({
         const isToday =
           todayInCurrentWeek !== null && index === todayInCurrentWeek;
         const isDropTarget =
-          dropTarget?.dayIndex === index && dropTarget.slot === mealKey;
+          dropTarget?.dayIndex === index &&
+          dropTarget.slot === mealKey &&
+          (dropTarget.action ?? "move") === "move";
+        const isEatDropTarget =
+          dropTarget?.dayIndex === index &&
+          dropTarget.slot === mealKey &&
+          dropTarget.action === "eat";
         const isDragging =
           draggingCell?.dayIndex === index && draggingCell.slot === mealKey;
 
@@ -133,13 +172,26 @@ function MealTypeRowInner({
               mealType={mealType}
               mealKey={mealKey}
               dayIndex={index}
+              dayLabels={dayLabels}
               isToday={isToday}
+              isFuture={futureDays[index] ?? false}
               isDropTarget={isDropTarget}
+              isEatDropTarget={isEatDropTarget}
               isDragging={isDragging}
+              showEatStrip={showEatStrip}
               disabled={disabled}
               onAdd={() => onAddEntry(mealType, index)}
               onEditEntry={onEditEntry}
+              onOpenReceipt={onOpenReceipt}
+              onMarkEaten={() => onMarkEaten?.(index, mealKey)}
+              onMarkPlanned={() => onMarkPlanned?.(index, mealKey)}
+              onMoveTo={(targetDayIndex, targetSlot) =>
+                onMoveTo?.(index, mealKey, targetDayIndex, targetSlot)
+              }
               onDuplicateCard={() => onDuplicateCard(index, mealKey)}
+              onDuplicateAsPlanned={() =>
+                onDuplicateAsPlanned?.(index, mealKey)
+              }
               onDeleteEntries={onDeleteEntries}
               onDragStart={(event) => onCardDragStart(index, mealKey, event)}
               onDragEnd={onCardDragEnd}
@@ -151,6 +203,10 @@ function MealTypeRowInner({
               onTouchDragCancel={onTouchDragCancel}
               onDragOver={(event) => onSlotDragOver(index, mealKey, event)}
               onDrop={(event) => onSlotDrop(index, mealKey, event)}
+              onEatDragOver={(event) =>
+                onSlotEatDragOver?.(index, mealKey, event)
+              }
+              onEatDrop={(event) => onSlotEatDrop?.(index, mealKey, event)}
             />
           </div>
         );

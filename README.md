@@ -1,14 +1,15 @@
 # Thrive
 
-AI meal logger and planner — describe what you ate in plain language, review a structured nutrition snapshot, plan ahead, and track daily/weekly progress. Exercise plans and data-backed progress insights are live.
+AI meal logger and planner — describe what you ate in plain language (typed or by browser voice), plan and eat meals on one weekly board, follow exercise plans, and track weight, consistency and milestones. In-app notifications and scheduled recap/reminder emails are built in.
 
 ## Features
 
 - **Conversational meal logging** — text or browser voice input → structured preview card with ingredients, macros, assumptions, and 4–5 food-specific clarifying questions (with calorie deltas) → save. Planned meals (`completed: false`) stay separate from eaten totals until marked eaten.
 - **AI context & targets** — meal parsing receives diet preferences, goals, activity level, and daily targets; targets use Mifflin-St Jeor with the latest weigh-in (fallback profile starting weight) and onboarded sex.
-- **Daily timeline & weekly meal planner** — dated/timestamped `MealEntry` snapshots, grouped meal cards with lazy food imagery, duplicate/move/edit/toggle/delete actions, nutrition summary and weekly macros vs your targets. Eaten-only totals; planned kcal tracked separately.
-- **Exercise plans** — weekly workout plans, starter templates, custom builder, per-date completion history (`ExerciseCompletion`), active-plan scheduling on the dashboard, weekly progress.
-- **Progress & insights** — weight logging with trend chart, 30-day consistency/streak, workout adherence, and milestones.
+- **One weekly board — planned vs eaten** — Day and Multi-Day views (desktop defaults to the full week, phone to 3 days; honors week-start preference). Dated/timestamped `MealEntry` snapshots, grouped meal cards with automatic food artwork loaded lazily, drag-to-move cards (drop on the "Ate it ✓" strip to eat in that day/slot), duplicate/edit/toggle/delete actions, accessible Move-to menu, planning tools ("Plan like last week", copy day as planned, clear planned only), nutrition summary and weekly macro chart. Planned and eaten meals share the board, while eaten-only totals and planned kcal are shown separately.
+- **Calorie receipt** — tap kcal/assumptions on a meal (Dashboard, Meal Plans, Composer preview) to edit ingredient amounts/calories and assumptions with live recalculation; confirm to persist `reviewedAt` and switch estimated (dashed) to confirmed (solid) styling. Composer edits stay local until Save.
+- **Exercise plans** — weekly workout plans, 6 starter templates, custom builder, per-date completion history (`ExerciseCompletion`), active-plan scheduling on the dashboard, weekly progress.
+- **Progress & insights** — 8-week weight trend from logged weigh-ins, 30-day consistency dots and meal-logging streak, workout adherence, today's nutrition vs targets, and milestones.
 - **Profile, settings, data export** — Clerk auth, onboarding, week start/theme preferences, JSON export (profile, targets, progress, meals incl. `reviewedAt`, exercise plans + per-date completions).
 - **In-app notifications** — persisted notification feed (`/api/notifications`), unread badge, mark one/all read, triggers for welcome, 7-day streak, weigh-in milestones and completed plans; export includes read state.
 - **Email & scheduled jobs** — Resend-powered welcome, weekly recap, evening meal reminder (names planned meals) and weekly weigh-in nudge; Settings toggles + synced timezone; hourly `/api/cron/hourly` (protected by `CRON_SECRET`) with per-user local-time windows and idempotent dedupe via `EmailLog`; triggered by `.github/workflows/hourly-cron.yml` on GitHub Actions (because Vercel Hobby blocks hourly crons). Export includes email preferences + send log metadata. Without `RESEND_API_KEY`/`EMAIL_FROM`, sends are skipped safely.

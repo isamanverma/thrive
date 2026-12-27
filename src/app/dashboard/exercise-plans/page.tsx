@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 
 import { BlurFade } from "@/components/magicui/blur-fade";
 import {
@@ -15,6 +16,7 @@ import {
   type ExercisePlanView,
 } from "@/components/dashboard/exercise-plans";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ExercisePlanDraft } from "@/lib/exercisePlans";
 import { toLocalDateKey } from "@/lib/mealDate";
@@ -120,6 +122,8 @@ export default function ExercisePlansPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState<ExercisePlanView | null>(null);
   const [isSeeding, setIsSeeding] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deletingPlan, setDeletingPlan] = useState(false);
 
   const selectedPlan =
     plans.find((plan) => plan.id === selectedPlanId) ?? null;
@@ -155,40 +159,70 @@ export default function ExercisePlansPage() {
     if (!open) setEditingPlan(null);
   };
 
-  const handleDelete = async (planId: string) => {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm("Delete this exercise plan?")
-    ) {
-      return;
-    }
+  const handleDelete = (planId: string) => {
+    setDeleteTargetId(planId);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTargetId || deletingPlan) return;
+    setDeletingPlan(true);
     try {
-      const ok = await deletePlan(planId);
-      if (ok && selectedPlanId === planId) {
-        setDetailOpen(false);
-        setSelectedPlanId(null);
+      const ok = await deletePlan(deleteTargetId);
+      if (ok) {
+        toast.success("Exercise plan deleted");
+        if (selectedPlanId === deleteTargetId) {
+          setDetailOpen(false);
+          setSelectedPlanId(null);
+        }
+        setDeleteTargetId(null);
+      } else {
+        toast.error("Couldn't delete that exercise plan. Try again.");
       }
     } catch (error) {
       logger.warn("exercise-plans", "Failed to delete exercise plan", error);
+      toast.error("Couldn't delete that exercise plan. Try again.");
+    } finally {
+      setDeletingPlan(false);
     }
   };
 
   const handleSetActive = (planId: string) => {
-    void setActivePlan(planId).catch((error) => {
-      logger.warn("exercise-plans", "Failed to set active plan", error);
-    });
+    void setActivePlan(planId)
+      .then((ok) => {
+        if (ok) toast.success("Active exercise plan updated");
+      })
+      .catch((error) => {
+        logger.warn("exercise-plans", "Failed to set active plan", error);
+        toast.error("Couldn't update the active plan. Try again.");
+      });
   };
 
   const handleToggleCompleted = (plan: ExercisePlanView) => {
-    void markCompleted(plan.id, !plan.completed).catch((error) => {
-      logger.warn("exercise-plans", "Failed to update plan completion", error);
-    });
+    void markCompleted(plan.id, !plan.completed)
+      .then((ok) => {
+        if (ok) {
+          toast.success(
+            plan.completed ? "Plan reopened" : "Plan marked complete",
+          );
+        }
+      })
+      .catch((error) => {
+        logger.warn("exercise-plans", "Failed to update plan completion", error);
+        toast.error("Couldn't update the plan. Try again.");
+      });
   };
 
   const handleDetailToggleCompleted = (planId: string, completed: boolean) => {
-    void markCompleted(planId, completed).catch((error) => {
-      logger.warn("exercise-plans", "Failed to update plan completion", error);
-    });
+    void markCompleted(planId, completed)
+      .then((ok) => {
+        if (ok) {
+          toast.success(completed ? "Plan marked complete" : "Plan reopened");
+        }
+      })
+      .catch((error) => {
+        logger.warn("exercise-plans", "Failed to update plan completion", error);
+        toast.error("Couldn't update the plan. Try again.");
+      });
   };
 
   const handleToggleItem = (
@@ -197,20 +231,29 @@ export default function ExercisePlansPage() {
     completed: boolean,
     dateKey?: string,
   ) => {
-    void toggleItem(planId, itemId, completed, dateKey ?? todayKey).catch(
-      (error) => {
+    void toggleItem(planId, itemId, completed, dateKey ?? todayKey)
+      .then((ok) => {
+        if (ok) toast.success(completed ? "Exercise checked off" : "Exercise unchecked");
+      })
+      .catch((error) => {
         logger.warn("exercise-plans", "Failed to toggle exercise item", error);
-      },
-    );
+        toast.error("Couldn't update that exercise. Try again.");
+      });
   };
 
   const handleSeedStarterPlans = async () => {
     if (isSeeding) return;
     setIsSeeding(true);
     try {
-      await seedStarterPlans();
+      const created = await seedStarterPlans();
+      if (created > 0) {
+        toast.success(
+          `Added ${created} starter ${created === 1 ? "plan" : "plans"}`,
+        );
+      }
     } catch (error) {
       logger.warn("exercise-plans", "Failed to add starter plans", error);
+      toast.error("Couldn't add starter plans. Try again.");
     } finally {
       setIsSeeding(false);
     }
@@ -353,17 +396,33 @@ export default function ExercisePlansPage() {
         templates={STARTER_PLAN_TEMPLATES}
         onCreate={async (draft: ExercisePlanDraft) => {
           const created = await createPlan(draft);
+          if (created) toast.success("Exercise plan created");
           return created !== null;
         }}
         onUpdate={async (id: string, draft: ExercisePlanDraft) => {
           const updated = await updatePlan(id, draft);
+          if (updated) toast.success("Exercise plan saved");
           return updated !== null;
         }}
         onCreateFromTemplate={async (template: ExercisePlanTemplate) => {
           const created = await createFromTemplate(template);
+          if (created) toast.success("Plan created from template");
           return created !== null;
         }}
         onSeedStarterPlans={seedStarterPlans}
+      />
+
+      <ConfirmDialog
+        open={deleteTargetId !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTargetId(null);
+        }}
+        title="Delete this exercise plan?"
+        description="This removes the plan and its completion history. This can't be undone."
+        confirmLabel="Delete plan"
+        destructive
+        loading={deletingPlan}
+        onConfirm={confirmDelete}
       />
     </div>
   );

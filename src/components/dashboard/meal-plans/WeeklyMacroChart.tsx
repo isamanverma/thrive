@@ -7,6 +7,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { MACRO_COLORS } from "@/lib/macroColors";
 
 interface WeeklyMacroChartProps {
   weeklyMeals: WeeklyMeals;
@@ -16,15 +17,15 @@ interface WeeklyMacroChartProps {
 const chartConfig = {
   protein: {
     label: "Protein",
-    color: "hsl(199, 89%, 48%)",
+    color: MACRO_COLORS.protein.hex,
   },
   carbs: {
     label: "Carbs",
-    color: "hsl(25, 95%, 53%)",
+    color: MACRO_COLORS.carbs.hex,
   },
   fat: {
     label: "Fat",
-    color: "hsl(350, 89%, 60%)",
+    color: MACRO_COLORS.fat.hex,
   },
 } satisfies ChartConfig;
 
@@ -114,7 +115,7 @@ export function WeeklyMacroChart({
           <Bar
             dataKey="protein"
             fill="currentColor"
-            className="text-sky-500"
+            className={MACRO_COLORS.protein.chart}
             radius={[3, 3, 0, 0]}
             barSize={8}
           >
@@ -128,7 +129,7 @@ export function WeeklyMacroChart({
           <Bar
             dataKey="carbs"
             fill="currentColor"
-            className="text-orange-500"
+            className={MACRO_COLORS.carbs.chart}
             radius={[3, 3, 0, 0]}
             barSize={8}
           >
@@ -142,7 +143,7 @@ export function WeeklyMacroChart({
           <Bar
             dataKey="fat"
             fill="currentColor"
-            className="text-rose-500"
+            className={MACRO_COLORS.fat.chart}
             radius={[3, 3, 0, 0]}
             barSize={8}
           >
@@ -158,15 +159,19 @@ export function WeeklyMacroChart({
       {/* Legend */}
       <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10px] font-medium text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${MACRO_COLORS.protein.bg}`}
+          />
           Protein
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${MACRO_COLORS.carbs.bg}`}
+          />
           Carbs
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+          <span className={`h-1.5 w-1.5 rounded-full ${MACRO_COLORS.fat.bg}`} />
           Fat
         </span>
       </div>

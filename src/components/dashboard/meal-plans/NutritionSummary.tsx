@@ -10,10 +10,12 @@ import {
   Radar,
 } from "recharts";
 import { AlertTriangle, CheckCircle2, Lightbulb } from "lucide-react";
+import { CalorieRing } from "@/components/dashboard/CalorieRing";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { BlurFade } from "@/components/magicui/blur-fade";
 import { NumberTicker } from "@/components/magicui/number-ticker";
 import { WeeklyMacroChart } from "./WeeklyMacroChart";
+import { MACRO_COLORS } from "@/lib/macroColors";
 import { cn } from "@/lib/utils";
 
 interface NutritionSummaryProps {
@@ -110,52 +112,6 @@ const radarChartConfig = {
     color: "var(--primary)",
   },
 } satisfies ChartConfig;
-
-function CalorieRing({
-  value,
-  colorClass,
-}: {
-  value: number;
-  colorClass: string;
-}) {
-  const radius = 28;
-  const circumference = 2 * Math.PI * radius;
-  const clamped = Math.min(100, Math.max(0, value));
-  const offset = circumference - (clamped / 100) * circumference;
-
-  return (
-    <div className="relative size-[68px] shrink-0">
-      <svg viewBox="0 0 68 68" className="size-full -rotate-90" aria-hidden="true">
-        <circle
-          cx="34"
-          cy="34"
-          r={radius}
-          fill="none"
-          strokeWidth="6"
-          className="stroke-muted"
-        />
-        <circle
-          cx="34"
-          cy="34"
-          r={radius}
-          fill="none"
-          strokeWidth="6"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          className={cn(
-            "stroke-current transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none",
-            colorClass,
-          )}
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums text-foreground">
-        {Math.round(clamped)}
-        <span className="text-[8px] font-medium text-muted-foreground">%</span>
-      </span>
-    </div>
-  );
-}
 
 function MacroBar({
   label,
@@ -361,7 +317,7 @@ export function NutritionSummary({
   ];
 
   return (
-    <aside className="sticky top-4 rounded-xl border border-border/60 bg-card p-4 sm:p-5">
+    <aside className="sticky top-4 rounded-2xl border border-border/60 bg-card p-4 sm:p-5">
       {/* Headline — the anchor */}
       <div className="mb-4 flex items-center gap-3">
         <div className="min-w-0 flex-1">
@@ -393,12 +349,24 @@ export function NutritionSummary({
               <span>kcal</span>
             </span>{" "}
             {isOver ? "over" : "remaining"} ·{" "}
-            <span className="font-medium text-foreground/70">
+            <span className="font-medium text-foreground/80">
               {caloriePct}% of daily goal
             </span>
           </p>
         </div>
-        <CalorieRing value={caloriePct} colorClass={headlineStyle.ring} />
+        <CalorieRing
+          consumed={stats.totalCalories}
+          target={targets.calories}
+          variant="percent"
+          size="sm"
+          tone={
+            headline.variant === "over"
+              ? "over"
+              : headline.variant === "warning"
+                ? "warning"
+                : "good"
+          }
+        />
       </div>
 
       {/* Radar — flat primary fill */}
@@ -459,25 +427,25 @@ export function NutritionSummary({
             label="Protein"
             value={stats.protein}
             target={targets.protein}
-            color="bg-sky-500"
+            color={MACRO_COLORS.protein.bg}
           />
           <MacroBar
             label="Carbs"
             value={stats.carbs}
             target={targets.carbs}
-            color="bg-orange-500"
+            color={MACRO_COLORS.carbs.bg}
           />
           <MacroBar
             label="Fat"
             value={stats.fat}
             target={targets.fat}
-            color="bg-rose-500"
+            color={MACRO_COLORS.fat.bg}
           />
           <MacroBar
             label="Calories"
             value={stats.totalCalories}
             target={targets.calories}
-            color="bg-amber-500"
+            color={MACRO_COLORS.calories.bg}
           />
         </div>
       </div>

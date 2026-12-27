@@ -18,6 +18,7 @@ interface DailyMealGridProps {
   onEditEntry: (entry: MealEntryView) => void;
   onToggleEntry: (entry: MealEntryView) => void;
   onDeleteEntry: (entry: MealEntryView) => void;
+  onOpenReceipt?: (entry: MealEntryView) => void;
   busyEntryId?: string | null;
 }
 
@@ -119,6 +120,7 @@ export function DailyMealGrid({
   onEditEntry,
   onToggleEntry,
   onDeleteEntry,
+  onOpenReceipt,
   busyEntryId,
 }: DailyMealGridProps) {
   const entriesByType = (type: MealTypeCapitalized) =>
@@ -151,6 +153,9 @@ export function DailyMealGrid({
             const config = mealTypeConfig[type];
             const Icon = config.icon;
             const macros = sumMacros(typeEntries);
+            const plannedCalories = typeEntries
+              .filter((entry) => !entry.completed)
+              .reduce((sum, entry) => sum + entry.macros.calories, 0);
             const hasEntries = typeEntries.length > 0;
 
             const firstEntryHour = hasEntries
@@ -188,7 +193,11 @@ export function DailyMealGrid({
                       {hasEntries
                         ? `${typeEntries.length} ${
                             typeEntries.length === 1 ? "meal" : "meals"
-                          } · ${macros.calories} kcal`
+                          } · ${macros.calories} kcal eaten${
+                            plannedCalories > 0
+                              ? ` · +${plannedCalories} planned`
+                              : ""
+                          }`
                         : "No meals"}
                     </p>
                   </div>
@@ -217,6 +226,7 @@ export function DailyMealGrid({
                           onEdit={onEditEntry}
                           onToggle={onToggleEntry}
                           onDelete={onDeleteEntry}
+                          onOpenReceipt={onOpenReceipt}
                         />
                       ))
                     ) : (
@@ -247,6 +257,9 @@ export function DailyMealGrid({
           const config = mealTypeConfig[type];
           const Icon = config.icon;
           const macros = sumMacros(typeEntries);
+          const plannedCalories = typeEntries
+            .filter((entry) => !entry.completed)
+            .reduce((sum, entry) => sum + entry.macros.calories, 0);
           const hasEntries = typeEntries.length > 0;
 
           return (
@@ -280,7 +293,11 @@ export function DailyMealGrid({
                       {hasEntries
                         ? `${typeEntries.length} ${
                             typeEntries.length === 1 ? "meal" : "meals"
-                          } · ${macros.calories} kcal`
+                          } · ${macros.calories} kcal eaten${
+                            plannedCalories > 0
+                              ? ` · +${plannedCalories} planned`
+                              : ""
+                          }`
                         : "No meals logged"}
                     </p>
                   </div>
@@ -308,6 +325,7 @@ export function DailyMealGrid({
                       onEdit={onEditEntry}
                       onToggle={onToggleEntry}
                       onDelete={onDeleteEntry}
+                      onOpenReceipt={onOpenReceipt}
                     />
                   ))}
                 </div>

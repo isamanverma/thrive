@@ -1,10 +1,17 @@
 import type { MealEntryView } from "../src/components/dashboard/meal-plans/types";
 import {
+  buildCopyDayDrafts,
+  buildPlanLikeLastWeekDrafts,
+  collectBoardEntries,
+  collectPlannedEntries,
   locateEntry,
   nextEntryTimestamp,
   planSlotDuplicate,
+  planSlotEat,
   planSlotMove,
 } from "../src/components/dashboard/meal-plans/mealPlanMutations";
+import { resolveDropTargetFromPoint } from "../src/components/dashboard/meal-plans/dropTarget";
+import { toLocalSlotTimestamp } from "../src/lib/mealDate";
 
 function entry(
   id: string,
@@ -188,5 +195,263 @@ describe("meal plan mutations", () => {
     expect(
       nextEntryTimestamp(entries, Date.parse("2026-12-26T00:00:00.000Z")),
     ).toBe("2030-01-01T00:00:00.001Z");
+  });
+});
+
+describe("planned/eaten board mutations", () => {
+  const today = "2026-12-27";
+  const now = new Date("2026-12-27T15:45:00.000Z");
+
+  it("duplicates a card as planned (completed false, no reviewed receipt)", () => {
+    const source = entry("a1", {
+      reviewedAt: "2026-12-27T08:00:00.000Z",
+      completed: true,
+    });
+    const weekly = { 0: { breakfast: [source] } };
+    const next = planSlotDuplicate(weekly, 0, "breakfast", 123, "copy-planned", {
+      asPlanned: true,
+    });
+    const copied = next[0].breakfast?.find((item) => item.id === "copy-planned-0");
+    expect(copied).toMatchObject({
+      id: "copy-planned-0",
+      completed: false,
+      reviewedAt: null,
+      sourceEntryId: "a1",
+      date: source.date,
+      slot: "breakfast",
+    });
+    expect(copied?.timestamp).toBe(
+      toLocalSlotTimestamp(source.date, "breakfast"),
+    );
+  });
+
+  it("marks a same-cell card eaten on today with the drop time", () => {
+    const planned = entry("p1", {
+      date: today,
+      slot: "lunch",
+      completed: false,
+      timestamp: toLocalSlotTimestamp(today, "lunch"),
+    });
+    const weekly = { 0: { lunch: [planned] } };
+    const plan = planSlotEat(weekly, 0, "lunch", 0, "lunch", today, today, now);
+    expect(plan).not.toBeNull();
+    expect(plan!.updates).toEqual([
+      {
+        id: "p1",
+        date: today,
+        slot: "lunch",
+        timestamp: now.toISOString(),
+        completed: true,
+      },
+    ]);
+    expect(plan!.weeklyMeals[0].lunch?.[0]).toMatchObject({
+      completed: true,
+      timestamp: now.toISOString(),
+    });
+  });
+
+  it("keeps the existing anchor for a same-cell drop on a future day", () => {
+    const future = "2026-12-30";
+    const anchor = toLocalSlotTimestamp(future, "dinner");
+    const planned = entry("p2", {
+      date: future,
+      slot: "dinner",
+      completed: false,
+      timestamp: anchor,
+    });
+    const weekly = { 2: { dinner: [planned] } };
+    const plan = planSlotEat(weekly, 2, "dinner", 2, "dinner", future, today, now);
+    expect(plan!.updates[0].timestamp).toBe(anchor);
+    expect(plan!.weeklyMeals[2].dinner?.[0].completed).toBe(true);
+  });
+
+  it("moves a planned card to another cell, marks it eaten, and anchors it", () => {
+    const targetDate = "2026-12-29";
+    const planned = entry("p3", {
+      date: "2026-12-28",
+      slot: "breakfast",
+      completed: false,
+    });
+    const existing = entry("e1", {
+      date: targetDate,
+      slot: "snack",
+      completed: true,
+      timestamp: "2026-12-29T00:00:00.000Z",
+    });
+    const weekly = {
+      0: { breakfast: [planned] },
+      1: { snack: [existing] },
+    };
+    const plan = planSlotEat(weekly, 0, "breakfast", 1, "snack", targetDate, today, now);
+    expect(plan).not.toBeNull();
+    expect(plan!.weeklyMeals[0].breakfast).toEqual([]);
+    expect(plan!.weeklyMeals[1].snack?.map((item) => item.id)).toEqual([
+      "e1",
+      "p3",
+    ]);
+    expect(plan!.weeklyMeals[1].snack?.[1]).toMatchObject({
+      date: targetDate,
+      slot: "snack",
+      completed: true,
+      timestamp: toLocalSlotTimestamp(targetDate, "snack"),
+    });
+    expect(plan!.updates[0]).toMatchObject({
+      id: "p3",
+      date: targetDate,
+      slot: "snack",
+      completed: true,
+    });
+  });
+
+  it("marks only planned entries in a mixed same-cell card", () => {
+    const eaten = entry("e1", {
+      date: today,
+      slot: "lunch",
+      completed: true,
+      timestamp: "2026-12-27T12:30:00.000Z",
+    });
+    const planned = entry("p1", {
+      date: today,
+      slot: "lunch",
+      completed: false,
+      timestamp: toLocalSlotTimestamp(today, "lunch"),
+    });
+    const weekly = { 0: { lunch: [eaten, planned] } };
+    const plan = planSlotEat(weekly, 0, "lunch", 0, "lunch", today, today, now);
+    expect(plan).not.toBeNull();
+    expect(plan!.updates.map((item) => item.id)).toEqual(["p1"]);
+    const entries = plan!.weeklyMeals[0].lunch ?? [];
+    expect(entries.find((item) => item.id === "e1")?.timestamp).toBe(
+      "2026-12-27T12:30:00.000Z",
+    );
+    expect(entries.find((item) => item.id === "p1")?.timestamp).toBe(
+      now.toISOString(),
+    );
+  });
+
+  it("returns null when trying to eat an empty card", () => {
+    expect(
+      planSlotEat({ 0: {} }, 0, "breakfast", 0, "breakfast", today, today, now),
+    ).toBeNull();
+  });
+
+  it("collects only planned entries for clear plans (never eaten)", () => {
+    const weekly = {
+      0: {
+        breakfast: [
+          entry("p1", { completed: false }),
+          entry("e1", { completed: true }),
+        ],
+      },
+      1: { dinner: [entry("p2", { completed: false, slot: "dinner" })] },
+    };
+    expect(collectPlannedEntries(weekly).map((item) => item.id)).toEqual([
+      "p1",
+      "p2",
+    ]);
+    expect(collectBoardEntries(weekly)).toHaveLength(3);
+  });
+
+  it("builds copy-day drafts as planned and skips duplicates", () => {
+    const source = [
+      entry("a1", {
+        date: "2026-12-21",
+        slot: "lunch",
+        title: "Dal bowl",
+        chatNote: "dal and rice",
+      }),
+      entry("a2", {
+        date: "2026-12-21",
+        slot: "dinner",
+        title: "Paneer curry",
+      }),
+    ];
+    const existing = [
+      entry("target-existing", {
+        date: "2026-12-22",
+        slot: "lunch",
+        title: "dal bowl",
+      }),
+    ];
+    const target = "2026-12-22";
+    const drafts = buildCopyDayDrafts(source, target, existing);
+    expect(drafts.map((draft) => draft.slot)).toEqual(["dinner"]);
+    expect(drafts[0]).toMatchObject({
+      date: target,
+      slot: "dinner",
+      title: "Paneer curry",
+      completed: false,
+      sourceEntryId: "a2",
+      visualMode: "none",
+    });
+    expect(drafts[0].timestamp).toBe(toLocalSlotTimestamp(target, "dinner"));
+    // Running again with the new draft present adds nothing (idempotent).
+    const again = buildCopyDayDrafts(source, target, [
+      ...existing,
+      { ...entry("new", { date: target, slot: "dinner", title: "Paneer curry" }) },
+    ]);
+    expect(again).toEqual([]);
+  });
+
+  it("plans like last week only into target dates and skips existing meals", () => {
+    const previous = [
+      entry("mon", { date: "2026-12-21", slot: "breakfast", title: "Oats" }),
+      entry("mon-dup", {
+        date: "2026-12-21",
+        slot: "breakfast",
+        title: "Oats",
+      }),
+      entry("tue", { date: "2026-12-22", slot: "lunch", title: "Salad" }),
+      entry("outside", { date: "2026-12-20", slot: "dinner", title: "Pasta" }),
+    ];
+    const targetKeys = ["2026-12-28", "2026-12-29"];
+    const existing = [
+      entry("already", {
+        date: "2026-12-29",
+        slot: "lunch",
+        title: "Salad",
+      }),
+    ];
+    const drafts = buildPlanLikeLastWeekDrafts(previous, targetKeys, existing);
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({
+      date: "2026-12-28",
+      slot: "breakfast",
+      title: "Oats",
+      completed: false,
+      sourceEntryId: "mon",
+    });
+  });
+});
+
+describe("drop target resolution", () => {
+  it("prefers the eat strip over the card area", () => {
+    expect(
+      resolveDropTargetFromPoint({
+        eatStripDayIndex: "2",
+        eatStripSlot: "lunch",
+        cardDayIndex: "0",
+        cardSlot: "lunch",
+      }),
+    ).toEqual({ dayIndex: 2, slot: "lunch", action: "eat" });
+  });
+
+  it("resolves card areas as moves", () => {
+    expect(
+      resolveDropTargetFromPoint({ cardDayIndex: 1, cardSlot: "dinner" }),
+    ).toEqual({ dayIndex: 1, slot: "dinner", action: "move" });
+  });
+
+  it("rejects invalid day indexes or slots", () => {
+    expect(
+      resolveDropTargetFromPoint({ cardDayIndex: "-1", cardSlot: "lunch" }),
+    ).toBeNull();
+    expect(
+      resolveDropTargetFromPoint({ cardDayIndex: "x", cardSlot: "lunch" }),
+    ).toBeNull();
+    expect(
+      resolveDropTargetFromPoint({ cardDayIndex: "0", cardSlot: "brunch" }),
+    ).toBeNull();
+    expect(resolveDropTargetFromPoint({})).toBeNull();
   });
 });
