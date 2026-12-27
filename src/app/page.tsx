@@ -34,7 +34,7 @@ const footerLinks = [
 
 export default function LandingPage() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div data-skeleton-root="landing" className="min-h-screen bg-background text-foreground">
       <LandingNav />
 
       <main id="main">

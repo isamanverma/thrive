@@ -4,9 +4,9 @@ import { useCallback, useMemo } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 
+import { DesktopHeaderNotifications } from "@/components/dashboard/HeaderNotifications";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
-import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
 import { MealPlanToolsMenu } from "./MealPlanToolsMenu";
 import type { ViewMode } from "./types";
@@ -85,46 +85,36 @@ export function MealPlanHeader({
     ? { duration: 0 }
     : { type: "spring" as const, stiffness: 420, damping: 34 };
 
-  const todayButton = !includesToday() ? (
+  const alreadyIncluded = includesToday();
+  const todayButton = (
     <Button
       variant="outline"
       size="sm"
       onClick={() => onNavigate("today")}
-      className="h-10 rounded-full px-3 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary animate-in fade-in-0 zoom-in-95 sm:h-8"
+      aria-hidden={alreadyIncluded || undefined}
+      tabIndex={alreadyIncluded ? -1 : undefined}
+      className={cn(
+        "h-9 rounded-full px-3 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary",
+        alreadyIncluded && "invisible pointer-events-none",
+      )}
     >
       Today
     </Button>
-  ) : null;
+  );
 
   return (
-    <div className="mb-3 shrink-0 space-y-3">
-      <PageHeader
-        eyebrow="Planner"
-        title="Meal Plans"
-        subtitle="Plan the week ahead, then mark meals eaten on the day — planned meals stay out of eaten totals"
-        className="border-b-0 pb-0"
-        actions={
-          onPlanLikeLastWeek && onCopyDay && onClearPlans ? (
-            <MealPlanToolsMenu
-              disabled={planningDisabled}
-              plannedCount={plannedCount}
-              onPlanLikeLastWeek={onPlanLikeLastWeek}
-              onCopyDay={onCopyDay}
-              onClearPlans={onClearPlans}
-            />
-          ) : null
-        }
-      />
-      <div className="grid shrink-0 grid-cols-1 items-center gap-x-3 gap-y-2.5 border-b border-border/60 pb-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-      {/* Center: date navigation */}
-      <div className="order-1 flex items-center justify-center gap-1 lg:order-2">
+    <div className="mb-2.5 grid shrink-0 grid-cols-1 items-center gap-2.5 border-b border-border/60 pb-3 xl:grid-cols-[1fr_auto_1fr]">
+      <h1 className="sr-only">Meal Plans</h1>
+
+      {/* Center: date picker */}
+      <div className="flex items-center justify-center gap-1.5 xl:col-start-2 xl:row-start-1">
         <Button
           variant="ghost"
           size="icon"
           onClick={() => onNavigate("prev")}
-          className="h-10 w-10 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:h-8 sm:w-8"
+          className="size-10 shrink-0 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:size-9"
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="size-4" />
           <span className="sr-only">
             {isDaily ? "Previous day" : "Previous range"}
           </span>
@@ -135,94 +125,106 @@ export function MealPlanHeader({
             onChange={(range) => handleSingleDateSelect(range.from)}
             dayCount={1}
             mode="single"
+            triggerClassName="h-9 w-[200px] shrink-0 justify-center sm:w-[230px]"
           />
         ) : (
           <DateRangePicker
             value={currentRange}
             onChange={handleRangeChange}
             mode="range"
+            triggerClassName="h-9 w-[200px] shrink-0 justify-center sm:w-[230px]"
           />
         )}
         <Button
           variant="ghost"
           size="icon"
           onClick={() => onNavigate("next")}
-          className="h-10 w-10 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:h-8 sm:w-8"
+          className="size-10 shrink-0 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:size-9"
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="size-4" />
           <span className="sr-only">
             {isDaily ? "Next day" : "Next range"}
           </span>
         </Button>
       </div>
 
-      {/* Left: Today (desktop) */}
-      <div className="order-2 hidden lg:order-1 lg:flex lg:items-center lg:justify-start">
-        {todayButton}
-      </div>
-
-      {/* Right: Today (mobile) + Day/Multi-Day switch + Log meal */}
-      <div className="order-3 flex flex-wrap items-center justify-between gap-2 lg:justify-end">
-        <div className="lg:hidden">{todayButton}</div>
-        <div className="ml-auto flex items-center gap-2">
-          <div
-            role="group"
-            aria-label="Calendar view"
-            className="relative flex items-center rounded-full bg-muted/50 p-0.5"
+      {/* Left + right controls */}
+      <div className="flex flex-wrap items-center justify-center gap-2 xl:contents">
+        <div className="flex flex-wrap items-center justify-center gap-2 xl:col-start-1 xl:row-start-1 xl:justify-self-start">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!isDaily}
+            aria-label={
+              isDaily
+                ? "Day view. Switch to Multi-Day view"
+                : "Multi-Day view. Switch to Day view"
+            }
+            title="Switch between the single-day timeline and the Multi-Day board"
+            onClick={() => onViewModeChange(isDaily ? "weekly" : "daily")}
+            className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-border/70 bg-background px-2.5 text-xs font-semibold shadow-sm transition-colors hover:border-primary/45 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98]"
           >
-            <button
-              type="button"
-              aria-pressed={isDaily}
-              onClick={() => onViewModeChange("daily")}
+            <span
               className={cn(
-                "relative isolate min-h-10 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background sm:min-h-0",
+                "transition-colors",
                 isDaily
-                  ? "text-primary-foreground"
+                  ? "text-primary"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {isDaily && (
-                <motion.span
-                  layoutId="meal-plan-view-toggle"
-                  className="absolute inset-0 -z-10 rounded-full bg-primary"
-                  transition={toggleTransition}
-                />
-              )}
               Day
-            </button>
-            <button
-              type="button"
-              aria-pressed={!isDaily}
-              onClick={() => onViewModeChange("weekly")}
+            </span>
+            <span
+              aria-hidden="true"
               className={cn(
-                "relative isolate min-h-10 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background sm:min-h-0",
+                "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 motion-reduce:transition-none",
+                !isDaily ? "bg-primary" : "bg-muted-foreground/30",
+              )}
+            >
+              <motion.span
+                className="absolute left-0 top-0.5 size-4 rounded-full bg-background shadow-sm"
+                animate={{ x: !isDaily ? 18 : 2 }}
+                transition={toggleTransition}
+              />
+            </span>
+            <span
+              className={cn(
+                "transition-colors",
                 !isDaily
-                  ? "text-primary-foreground"
+                  ? "text-primary"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {!isDaily && (
-                <motion.span
-                  layoutId="meal-plan-view-toggle"
-                  className="absolute inset-0 -z-10 rounded-full bg-primary"
-                  transition={toggleTransition}
-                />
-              )}
               Multi-Day
-            </button>
-          </div>
+            </span>
+          </button>
+
+          {onPlanLikeLastWeek && onCopyDay && onClearPlans && (
+            <MealPlanToolsMenu
+              disabled={planningDisabled}
+              plannedCount={plannedCount}
+              onPlanLikeLastWeek={onPlanLikeLastWeek}
+              onCopyDay={onCopyDay}
+              onClearPlans={onClearPlans}
+            />
+          )}
+        </div>
+
+        <div className="flex items-center justify-center gap-2 xl:col-start-3 xl:row-start-1 xl:justify-self-end">
+          {todayButton}
           <Button
             type="button"
             size="sm"
             onClick={onLogMeal}
-            className="h-10 gap-1.5 rounded-full px-3.5 text-xs font-semibold sm:h-8"
+            className="h-9 gap-1.5 rounded-full px-3.5 text-xs font-semibold"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="size-3.5" />
             Log meal
           </Button>
+          <DesktopHeaderNotifications />
         </div>
-      </div>
       </div>
     </div>
   );
+
 }

@@ -40,6 +40,16 @@ export function formatTime(value: string | Date | null | undefined): string {
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+/** Format a timestamp as a local HH:mm value for `<input type="time">`. */
+export function formatTimeInput(value: string | Date | null | undefined): string {
+  if (!value) return "";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}
+
 /** Format a local date key (YYYY-MM-DD) as a short date (e.g. Dec 27). */
 export function formatShortDate(
   dateKey: string | null | undefined,

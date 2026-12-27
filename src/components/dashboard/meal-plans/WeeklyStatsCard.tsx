@@ -48,7 +48,7 @@ export function WeeklyStatsCard({ stats }: WeeklyStatsCardProps) {
       aria-label="Daily averages for selected range"
       className="mb-3 shrink-0 sm:mb-4"
     >
-      <div className="grid grid-cols-4 divide-x divide-border/50 rounded-2xl border border-border/60 bg-card px-0.5 py-2 sm:rounded-2xl sm:border sm:bg-card sm:px-0 sm:py-0">
+      <div className="grid grid-cols-4 divide-x divide-border/50 border-b border-border/60 py-2">
         {items.map((item) => {
           const Icon = item.icon;
           return (

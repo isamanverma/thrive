@@ -1,7 +1,7 @@
 "use client";
 
 import { logger } from "@/lib/logger";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   createMeal,
@@ -10,9 +10,12 @@ import {
 } from "@/lib/mealsClient";
 import {
   addDays,
+  isDateKey,
+  slotAnchorTime,
   toLocalDateKey,
   toLocalSlotTimestamp,
 } from "@/lib/mealDate";
+import { formatTimeInput } from "@/lib/format";
 import type {
   ChatTurn,
   MealDraft,
@@ -35,6 +38,40 @@ function emptyMacros() {
   return { calories: 0, protein: 0, carbs: 0, fat: 0 };
 }
 
+function combineLocalDateTime(dateKey: string, time: string): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match || !isDateKey(dateKey)) return new Date().toISOString();
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(
+    year,
+    month - 1,
+    day,
+    Number(match[1]),
+    Number(match[2]),
+    0,
+    0,
+  ).toISOString();
+}
+
+function localTimeOf(timestamp: string | undefined): string | null {
+  const formatted = formatTimeInput(timestamp);
+  return formatted || null;
+}
+
+function isAtSlotAnchor(
+  timestamp: string | undefined,
+  dateKey: string,
+  slot: Slot,
+): boolean {
+  const time = localTimeOf(timestamp);
+  if (!time) return false;
+  const anchor = slotAnchorTime(slot);
+  const anchorTime = `${String(anchor.hours).padStart(2, "0")}:${String(
+    anchor.minutes,
+  ).padStart(2, "0")}`;
+  return time === anchorTime;
+}
+
 export function buildInitialDraft(
   date: string,
   slot?: Slot,
@@ -43,7 +80,9 @@ export function buildInitialDraft(
   const isFutureDate = date > toLocalDateKey(new Date());
   const base: ComposerDraft = {
     date,
-    timestamp: new Date().toISOString(),
+    timestamp: isFutureDate
+      ? toLocalSlotTimestamp(date, slot ?? "snack")
+      : new Date().toISOString(),
     slot: slot ?? "snack",
     title: "",
     ingredients: [],
@@ -92,14 +131,25 @@ export function useMealComposer({
   const [draft, setDraft] = useState<ComposerDraft>(() =>
     buildInitialDraft(date, slot, initialDraft),
   );
+  const timeCustomizedRef = useRef<boolean>(
+    initialDraft
+      ? initialDraft.completed === false
+        ? !isAtSlotAnchor(
+            initialDraft.timestamp,
+            initialDraft.date ?? date,
+            initialDraft.slot ?? slot ?? "snack",
+          )
+        : true
+      : false,
+  );
   const [messages, setMessages] = useState<ComposerMessage[]>(() =>
     initialDraft?.title
       ? [
           {
             id: makeId(),
             role: "user",
-            content:
-              initialDraft.chatNote ?? `Same as: ${initialDraft.title}`,
+            content: initialDraft.chatNote ?? `Same as: ${initialDraft.title}`,
+            displayContent: `Current meal: ${initialDraft.title}`,
           },
         ]
       : [],
@@ -154,6 +204,7 @@ export function useMealComposer({
           id: makeId(),
           role: "user",
           content: `Same as: ${entry.title}`,
+          displayContent: `Using recent meal: ${entry.title}`,
         },
       ]);
       setReadyToCommit(true);
@@ -233,14 +284,18 @@ export function useMealComposer({
           ...prev,
           ...data.draft,
           visualUrl: prev.visualUrl ?? null,
+          // A refined estimate is unreviewed until the receipt is confirmed.
+          reviewedAt: null,
         }));
         setReadyToCommit(Boolean(data.readyToCommit));
 
         const questions = data.clarifyingQuestions ?? [];
         const assistantContent =
-          questions.length > 0
-            ? `${questions.length} quick question${questions.length === 1 ? "" : "s"} to get your calories right:`
-            : "Updated the meal. Choose Ate it or Plan it below, or keep refining.";
+          questions.length === 1
+            ? "One quick detail:"
+            : questions.length > 1
+              ? `${questions.length} quick details:`
+              : "Updated.";
         setMessages((prev) => [
           ...prev,
           {
@@ -268,6 +323,62 @@ export function useMealComposer({
     setDraft((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const setSlot = useCallback((nextSlot: Slot) => {
+    setDraft((prev) => {
+      const next: ComposerDraft = { ...prev, slot: nextSlot };
+      if (prev.completed === false && !timeCustomizedRef.current) {
+        next.timestamp = toLocalSlotTimestamp(prev.date, nextSlot);
+      }
+      return next;
+    });
+  }, []);
+
+  const setCompleted = useCallback((completed: boolean) => {
+    setDraft((prev) => {
+      const wasPlanned = prev.completed === false;
+      if (wasPlanned === !completed) {
+        return { ...prev, completed };
+      }
+      let timestamp = prev.timestamp;
+      if (completed === false) {
+        if (!timeCustomizedRef.current) {
+          timestamp = toLocalSlotTimestamp(prev.date, prev.slot);
+        }
+      } else if (prev.date === toLocalDateKey(new Date())) {
+        // Planned → eaten today stamps now unless the user picked a time.
+        if (!timeCustomizedRef.current) {
+          timestamp = new Date().toISOString();
+        }
+      }
+      return { ...prev, completed, timestamp };
+    });
+  }, []);
+
+  const setDate = useCallback((nextDate: string) => {
+    if (!isDateKey(nextDate)) return;
+    setDraft((prev) => {
+      const next: ComposerDraft = { ...prev, date: nextDate };
+      if (prev.completed === false && !timeCustomizedRef.current) {
+        next.timestamp = toLocalSlotTimestamp(nextDate, prev.slot);
+      } else {
+        const time = localTimeOf(prev.timestamp);
+        if (time) {
+          next.timestamp = combineLocalDateTime(nextDate, time);
+        }
+      }
+      return next;
+    });
+  }, []);
+
+  const setTime = useCallback((time: string) => {
+    if (!/^\d{2}:\d{2}$/.test(time)) return;
+    timeCustomizedRef.current = true;
+    setDraft((prev) => ({
+      ...prev,
+      timestamp: combineLocalDateTime(prev.date, time),
+    }));
+  }, []);
+
   const commit = useCallback(
     async (overrideCompleted?: boolean): Promise<MealEntryView | null> => {
     if (isSaving) return null;
@@ -290,19 +401,7 @@ export function useMealComposer({
     )?.content;
 
     const completed = overrideCompleted ?? draft.completed ?? true;
-    const wasPlanned = initialDraft?.completed === false;
-    const isToday = draft.date === toLocalDateKey(new Date());
-    let timestamp = draft.timestamp;
-    if (completed === false) {
-      // Planned entries always sit at their local slot anchor.
-      timestamp = toLocalSlotTimestamp(draft.date, draft.slot);
-    } else if (editingId && wasPlanned) {
-      // Planned → eaten follows the API rule: today stamps now, other dates
-      // keep the existing slot anchor.
-      timestamp = isToday ? new Date().toISOString() : draft.timestamp;
-    } else if (!editingId) {
-      timestamp = new Date().toISOString();
-    }
+    const timestamp = draft.timestamp;
     const payload: MealDraft = {
       date: draft.date,
       timestamp,
@@ -338,12 +437,16 @@ export function useMealComposer({
     } finally {
       setIsSaving(false);
     }
-  }, [draft, messages, editingId, isSaving, initialDraft?.completed]);
+  }, [draft, messages, editingId, isSaving]);
 
   return {
     draft,
     setDraft,
     updateDraft,
+    setSlot,
+    setCompleted,
+    setDate,
+    setTime,
     messages,
     readyToCommit,
     recentEntries,

@@ -8,6 +8,7 @@ import {
   Copy,
   MoveRight,
   Pencil,
+  Plus,
   Trash2,
   Undo2,
 } from "lucide-react";
@@ -51,6 +52,7 @@ export interface SlotMenuActions {
   dayLabels: string[];
   hasPlanned: boolean;
   hasEaten: boolean;
+  onAdd: () => void;
   onEditEntry: (entry: MealEntryView) => void;
   onMarkEaten: () => void;
   onMarkPlanned: () => void;
@@ -139,6 +141,10 @@ export function SlotDropdownItems({ actions }: { actions: SlotMenuActions }) {
           ))}
         </DropdownMenuSubContent>
       </DropdownMenuSub>
+      <DropdownMenuItem onSelect={actions.onAdd} className="text-xs">
+        <Plus className="h-3.5 w-3.5" />
+        Add another meal
+      </DropdownMenuItem>
       <DropdownMenuItem onSelect={actions.onDuplicateCard} className="text-xs">
         <Copy className="h-3.5 w-3.5" />
         Duplicate card
@@ -256,6 +262,10 @@ export function SlotContextItems({ actions }: { actions: SlotMenuActions }) {
           ))}
         </ContextMenuSubContent>
       </ContextMenuSub>
+      <ContextMenuItem onSelect={actions.onAdd}>
+        <Plus className="h-3.5 w-3.5" />
+        Add another meal
+      </ContextMenuItem>
       <ContextMenuItem onSelect={actions.onDuplicateCard}>
         <Copy className="h-3.5 w-3.5" />
         Duplicate card
@@ -326,6 +336,65 @@ export function SlotContextItems({ actions }: { actions: SlotMenuActions }) {
         </>
       )}
     </>
+  );
+}
+
+/** Picker shown when a multi-meal card is clicked, so users can choose which meal to view/edit. */
+export function SlotEntriesDialog({
+  open,
+  onOpenChange,
+  actions,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  actions: SlotMenuActions;
+}) {
+  const run = (callback: () => void) => {
+    onOpenChange(false);
+    callback();
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="text-base font-semibold">
+            {actions.mealType} · {actions.dayLabels[actions.dayIndex]}
+          </DialogTitle>
+          <DialogDescription>
+            Choose a meal to view and refine, or add another.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-1.5">
+          {actions.entries.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => run(() => actions.onEditEntry(entry))}
+              className="flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-border/70 px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium text-foreground">
+                  {entry.title}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                  {entry.completed ? "Eaten" : "Planned"} ·{" "}
+                  {entry.macros.calories} kcal
+                </span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => run(actions.onAdd)}
+            className="flex min-h-11 items-center gap-2 rounded-2xl border border-dashed border-border/80 px-3 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Add another meal
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -426,6 +495,14 @@ export function SlotTouchMenu({
                   Move to…
                 </span>
                 <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => run(actions.onAdd)}
+                className="flex min-h-11 items-center gap-2 rounded-xl border border-border/70 px-3 text-sm font-medium"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                Add another meal
               </button>
               <button
                 type="button"

@@ -127,13 +127,12 @@ Rules:
 ${OUTPUT_SCHEMA}
 - Estimate ingredients (name, amount, unit) and per-line calories when you can.
 - Estimate macros (calories, protein g, carbs g, fat g) for the whole meal. Use realistic nutrition values.
-- Ask targeted clarifying questions to nail the calories:
-  - Whenever calorie-relevant details are unknown, return 4 or 5 short questions (max 5), ordered by calorie impact.
-  - Every question MUST be specific to the foods in THIS meal. Name the exact food/ingredient (e.g. "Were the 2 spoons of roasted garlic mayo tablespoons or teaspoons?", "What kind of bread were the 4 slices — white, whole wheat, or sourdough?", "Were the eggs fried in oil/butter, or boiled?"). Never ask generic questions like "anything else?" or "how much did you eat?".
-  - Focus on what changes calories: portion size/count, cooking fat/oil/ghee/butter, bread/rice/pasta type & size, sauces/mayo/dressings, sugar/sweeteners, cheese/meat leanness, milk type, extras like cheese, seeds, or drinks.
-  - Each question must include 2-4 concrete answer options. Every option needs a unique, specific label and a caloriesDelta: additional kcal compared with your current draft estimate (use 0 for your default assumption, positive for larger portions/added fat, negative if the option implies fewer calories). Example: { "label": "1 tbsp", "caloriesDelta": 100 }.
-  - Do not ask about anything the user already stated or that is already fixed in Current draft, and never repeat a question already answered in the conversation history.
-  - If the meal is already fully specified with no meaningful ambiguity, return clarifyingQuestions: [] and readyToCommit: true. After the user answers your questions, update the draft, keep only genuinely remaining high-impact questions, and set readyToCommit true when done.
+- Ask clarifying questions ONLY when missing information would materially change calories or macros (roughly ≥10% or ≥80 kcal):
+  - Return 0 to 3 questions, never pad to a fixed set. Most meals need 0–2. If the description is detailed enough (portions/counts, cooking fat/method, bread/rice/pasta type and size, sauces/dressings, sugar/drinks, or a standard packaged item), return clarifyingQuestions: [] and readyToCommit: true and record your estimates as assumptions.
+  - Never ask filler, generic, preference, health, or "anything else?" questions, and never ask about details already stated, already fixed in Current draft, or already answered in history.
+  - Every question must target one high-impact numeric ambiguity and name the exact food from THIS meal (e.g. "Were the 2 spoons of roasted garlic mayo tablespoons or teaspoons?", "Were the eggs fried in oil/butter, or boiled?").
+  - Each question needs 2–4 concrete answer options with a unique label and caloriesDelta relative to your current draft estimate (0 for the default assumption, positive for more calories, negative for fewer). Example: { "label": "1 tbsp", "caloriesDelta": 100 }.
+  - After the user answers, fold the answers into the draft and ask only if another material calorie ambiguity genuinely remains; otherwise return [] and readyToCommit: true.
 - readyToCommit MUST be false when clarifyingQuestions is non-empty, and true when clarifyingQuestions is empty.
 - If the user says "same as ..." or references a previous meal, copy the matching meal from Recent meals and apply the stated changes.
 - Apply the user's latest message on top of Current draft when one is provided.
@@ -315,7 +314,7 @@ export function normalizeClarifyQuestions(raw: unknown): ClarifyQuestion[] {
   if (!Array.isArray(raw)) return [];
   const questions: ClarifyQuestion[] = [];
   for (const item of raw) {
-    if (questions.length >= 5) break;
+    if (questions.length >= 3) break;
     if (!isRecord(item)) continue;
     const question =
       typeof item.question === "string" ? item.question.trim() : "";

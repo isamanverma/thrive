@@ -12,15 +12,13 @@ export interface ExercisePlansHeaderProps {
 export function ExercisePlansHeader({ onCreate }: ExercisePlansHeaderProps) {
   return (
     <PageHeader
-      eyebrow="Training"
       title="Exercise Plans"
-      subtitle="Weekly workouts with per-day completion"
       actions={
         <Button
           type="button"
           size="sm"
           onClick={onCreate}
-          className="h-10 shrink-0 gap-1.5 rounded-full px-4 text-xs font-semibold sm:h-9"
+          className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-xs font-semibold"
         >
           <Plus className="size-3.5" aria-hidden="true" />
           New plan

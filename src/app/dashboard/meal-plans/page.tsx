@@ -20,7 +20,7 @@ import { MealComposerModal, SLOT_LABELS } from "@/components/meals";
 import { MealReceiptSheet } from "@/components/meals/MealReceiptSheet";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { useMealMutations } from "@/hooks/useMealMutations";
 import { formatMediumDate } from "@/lib/format";
 import { logger } from "@/lib/logger";
@@ -317,8 +317,22 @@ export default function MealPlansPage() {
     planningBusy ||
     busyEntryId !== null;
 
+  if (isLoading) {
+    return (
+      <div className="flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden bg-background">
+        <PageSkeleton
+          name="meal-plans"
+          className="flex h-full min-h-0 flex-1 flex-col"
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden bg-background">
+    <div
+      data-skeleton-root="meal-plans"
+      className="flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden bg-background"
+    >
       <MealPlanHeader
         viewMode={viewMode}
         currentDate={currentDate}
@@ -333,29 +347,7 @@ export default function MealPlansPage() {
         onClearPlans={handleClearPlans}
       />
 
-      {isLoading ? (
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pb-4 pr-0.5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton
-                key={`loading-stat-${index}`}
-                className="h-10 w-full rounded-lg"
-              />
-            ))}
-          </div>
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-            <div className="w-full space-y-3">
-              {Array.from({ length: 4 }).map((_, index) => (
-                <Skeleton
-                  key={`loading-row-${index}`}
-                  className="h-16 w-full rounded-2xl"
-                />
-              ))}
-            </div>
-            <Skeleton className="hidden h-[420px] w-full rounded-2xl lg:block" />
-          </div>
-        </div>
-      ) : loadError ? (
+      {loadError ? (
         <div
           role="alert"
           className="flex flex-col items-start rounded-2xl border border-destructive/30 bg-destructive/[0.06] p-5"

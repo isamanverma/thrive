@@ -65,6 +65,24 @@ const EMPTY_EXERCISE: DashboardExercise = {
 };
 
 const overviewInFlight = new Map<string, Promise<DashboardData>>();
+/**
+ * SPA-session cache keyed by local date key. Keeps Dashboard instant when
+ * switching back from Meal Plans (revalidated silently in the background).
+ * Stored on window so route chunks share it in the browser only.
+ */
+type OverviewCacheEntry = { data: DashboardData; ts: number };
+type WindowWithOverviewCache = Window & {
+  __thriveOverviewCache?: Map<string, OverviewCacheEntry>;
+};
+
+function getOverviewCache(): Map<string, OverviewCacheEntry> | null {
+  if (typeof window === "undefined") return null;
+  const win = window as WindowWithOverviewCache;
+  if (!win.__thriveOverviewCache) {
+    win.__thriveOverviewCache = new Map();
+  }
+  return win.__thriveOverviewCache;
+}
 
 async function fetchOverviewData(
   dateKey: string,
@@ -94,15 +112,16 @@ async function fetchOverviewData(
 }
 
 export function useDashboardData(date: Date) {
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const dateKey = toLocalDateKey(date);
+  const cachedAtMount = getOverviewCache()?.get(dateKey)?.data ?? null;
+  const [data, setData] = useState<DashboardData | null>(cachedAtMount);
+  const [loading, setLoading] = useState(!cachedAtMount);
   const [error, setError] = useState<string | null>(null);
   const [busyExerciseIds, setBusyExerciseIds] = useState<Set<string>>(
     () => new Set(),
   );
   const busyExerciseRef = useRef<Set<string>>(new Set());
   const requestSeqRef = useRef(0);
-  const dateKey = toLocalDateKey(date);
 
   const setExerciseBusy = useCallback((itemId: string, busy: boolean) => {
     const next = new Set(busyExerciseRef.current);
@@ -115,13 +134,24 @@ export function useDashboardData(date: Date) {
   const fetchDashboard = useCallback(
     async (showLoader = true, options?: { force?: boolean }) => {
       const requestId = ++requestSeqRef.current;
-      if (showLoader) setLoading(true);
+      const cache = getOverviewCache();
+      const cached = cache?.get(dateKey);
+      if (showLoader) {
+        if (cached) {
+          // Show cached dashboard immediately; revalidate silently below.
+          setData(cached.data);
+          setLoading(false);
+        } else {
+          setLoading(true);
+        }
+      }
       setError(null);
 
       try {
         const json = await fetchOverviewData(dateKey, options);
         if (requestId !== requestSeqRef.current) return;
         setData(json);
+        cache?.set(dateKey, { data: json, ts: Date.now() });
       } catch (err) {
         if (requestId !== requestSeqRef.current) return;
         const message = err instanceof Error ? err.message : "Unknown error";

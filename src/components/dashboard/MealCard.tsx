@@ -91,7 +91,7 @@ export function MealCard({
             fill
             sizes="44px"
             className={cn(
-              "object-cover transition-all duration-500 motion-reduce:transition-none",
+              "object-cover brightness-95 transition-all duration-500 motion-reduce:transition-none",
               !meal.completed && "opacity-65 saturate-50",
               meal.completed && "brightness-90 saturate-75",
             )}
@@ -135,12 +135,12 @@ export function MealCard({
               type="button"
               onClick={onOpenReceipt}
               aria-label={`Open calorie receipt for ${meal.name}`}
-              className="inline-flex min-h-6 items-center gap-1 rounded px-0.5 tabular-nums hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded px-0.5 tabular-nums hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               {kcal}
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1 tabular-nums">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
               {kcal}
             </span>
           )}

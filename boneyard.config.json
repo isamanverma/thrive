@@ -1,0 +1,12 @@
+{
+  "breakpoints": [375, 768, 1280],
+  "out": "./src/bones",
+  "color": "#ececec",
+  "darkColor": "#2c2c2c",
+  "animate": "shimmer",
+  "shimmerColor": "#f7f7f7",
+  "darkShimmerColor": "#3a3a3a",
+  "speed": "1.8s",
+  "transition": 160,
+  "select": "viewport"
+}

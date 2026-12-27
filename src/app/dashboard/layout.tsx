@@ -7,7 +7,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { AppSidebar } from "@/components/app-sidebar";
-import { NotificationsPopover } from "@/components/dashboard/NotificationsPopover";
+import { MobileHeaderNotifications } from "@/components/dashboard/HeaderNotifications";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import UserCheck from "@/components/UserCheck";
 import { PreferencesSync } from "@/components/preferences-sync";
@@ -24,16 +24,16 @@ export default function DashboardLayout({
         <SidebarProvider>
           <AppSidebar />
           <SidebarInset className="bg-background">
-            <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 md:h-16 md:px-6">
+            <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 md:hidden">
               <div className="flex min-w-0 items-center gap-2">
                 <SidebarTrigger
                   title="Open menu"
                   aria-label="Open menu"
-                  className="-ml-1 size-8 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden"
+                  className="-ml-1 size-8 text-muted-foreground hover:bg-muted hover:text-foreground"
                 />
                 <Link
                   href="/dashboard"
-                  className="flex shrink-0 items-center gap-2 md:hidden"
+                  className="flex shrink-0 items-center gap-2"
                 >
                   <Image
                     src="/logo.png"
@@ -48,10 +48,10 @@ export default function DashboardLayout({
                 </Link>
               </div>
               <div className="flex items-center gap-1">
-                <NotificationsPopover />
+                <MobileHeaderNotifications />
               </div>
             </header>
-            <div className="relative mx-auto flex min-h-0 w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-4 overflow-hidden p-4 md:p-6">
+            <div className="relative mx-auto flex min-h-0 w-full min-w-0 max-w-[1440px] flex-1 flex-col gap-3 overflow-hidden p-4 md:px-6 md:py-4">
               {children}
             </div>
           </SidebarInset>

@@ -12,7 +12,7 @@ import {
   Cookie,
   Plus,
 } from "lucide-react";
-import { format, isToday as isTodayFn } from "date-fns";
+import { isToday as isTodayFn } from "date-fns";
 
 import { DashboardDateNav } from "@/components/dashboard/DashboardDateNav";
 import { MealCard } from "@/components/dashboard/MealCard";
@@ -22,9 +22,9 @@ import { DailyProgressPanel } from "@/components/dashboard/DailyProgressPanel";
 import { WeeklyCalorieStrip } from "@/components/dashboard/WeeklyCalorieStrip";
 import { MealComposerModal } from "@/components/meals";
 import { Button } from "@/components/ui/button";
+import { DesktopHeaderNotifications } from "@/components/dashboard/HeaderNotifications";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import { toLocalDateKey } from "@/lib/mealDate";
 import type { MealEntryView, Slot } from "@/lib/mealEntry";
@@ -46,48 +46,6 @@ function inferSlot(date: Date): Slot {
   if (hour < 15) return "lunch";
   if (hour < 18) return "snack";
   return "dinner";
-}
-
-function ProgressPanelSkeleton() {
-  return (
-    <div className="rounded-2xl border border-border/70 bg-card p-5">
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-2.5">
-          <Skeleton className="h-3 w-24" />
-          <Skeleton className="h-9 w-32" />
-          <Skeleton className="h-3 w-20" />
-        </div>
-        <Skeleton className="size-20 shrink-0 rounded-full md:size-24" />
-      </div>
-      <div className="mt-5 grid grid-cols-2 gap-4 border-t border-border/60 pt-4">
-        <div className="space-y-2">
-          <Skeleton className="h-3 w-14" />
-          <Skeleton className="h-5 w-24" />
-        </div>
-        <div className="space-y-2">
-          <Skeleton className="h-3 w-16" />
-          <Skeleton className="h-2 w-full" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MealSkeleton() {
-  return (
-    <div className="space-y-1">
-      {[1, 2, 3].map((i) => (
-        <div key={i} className="flex items-center gap-3 px-2.5 py-2">
-          <Skeleton className="size-11 shrink-0 rounded-lg" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-3.5 w-32" />
-            <Skeleton className="h-2.5 w-20" />
-          </div>
-          <Skeleton className="size-8 rounded-full" />
-        </div>
-      ))}
-    </div>
-  );
 }
 
 export default function DashboardPage() {
@@ -189,82 +147,61 @@ export default function DashboardPage() {
 
   const mealsCompleted = mealData.filter((meal) => meal.completed).length;
 
-  const renderShell = (content: ReactNode) => {
-    const selectedIsToday = isTodayFn(selectedDate);
-    return (
-      <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
-        <div className="mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col gap-4 overflow-y-auto px-0 pb-28 sm:gap-5 lg:overflow-hidden lg:pb-0">
-          <PageHeader
-            eyebrow="Dashboard"
-            title={selectedIsToday ? "Today" : format(selectedDate, "EEEE")}
-            subtitle={`${format(selectedDate, "MMMM d, yyyy")} · Meals, movement and daily target`}
-            actions={
-              <Button
-                type="button"
-                onClick={() => openCreate()}
-                className="hidden h-10 gap-2 rounded-full px-4 text-sm sm:inline-flex"
-              >
-                <Plus className="size-4" />
-                Log meal
-              </Button>
-            }
-          />
-          <div className="relative flex shrink-0 justify-center">
+  const renderShell = (content: ReactNode) => (
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      <div
+        data-skeleton-root="dashboard"
+        className="mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col gap-3 overflow-y-auto px-0 pb-28 sm:gap-4 lg:overflow-hidden lg:pb-0"
+      >
+        <div className="grid shrink-0 grid-cols-1 items-center gap-2.5 border-b border-border/60 pb-3 lg:grid-cols-[1fr_auto_1fr]">
+          <h1 className="sr-only">Dashboard</h1>
+          <div className="hidden justify-end lg:col-start-1 lg:row-start-1 lg:flex">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedDate(new Date())}
+              aria-hidden={isTodayFn(selectedDate) || undefined}
+              tabIndex={isTodayFn(selectedDate) ? -1 : undefined}
+              className={cn(
+                "h-9 rounded-full px-3 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary",
+                isTodayFn(selectedDate) && "invisible pointer-events-none",
+              )}
+            >
+              Today
+            </Button>
+          </div>
+          <div className="flex justify-center lg:col-start-2 lg:row-start-1">
             <DashboardDateNav
               selectedDate={selectedDate}
               onSelectDate={setSelectedDate}
             />
           </div>
-          {content}
+          <div className="hidden items-center justify-center gap-2 md:flex lg:col-start-3 lg:row-start-1 lg:justify-self-end">
+            <Button
+              type="button"
+              onClick={() => openCreate()}
+              className="h-10 gap-2 rounded-full px-4 text-sm"
+            >
+              <Plus className="size-4" />
+              Log meal
+            </Button>
+            <DesktopHeaderNotifications />
+          </div>
         </div>
+        {content}
       </div>
-    );
-  };
+    </div>
+  );
 
-  if (loading) {
-    return renderShell(
-      <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-6">
-        <div className="order-2 flex min-w-0 flex-col lg:order-1 lg:col-span-7 lg:min-h-0">
-          <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4">
-            <div className="space-y-2">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-7 w-24" />
-            </div>
-            <Skeleton className="h-4 w-24" />
-          </div>
-          <div className="space-y-4">
-            {[0, 1, 2, 3].map((index) => (
-              <div
-                key={index}
-                className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-4"
-              >
-                <Skeleton className="size-9 rounded-full" />
-                <div className="space-y-1">
-                  <Skeleton className="h-4 w-24" />
-                  <MealSkeleton />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-        <div className="contents lg:order-2 lg:flex lg:min-w-0 lg:min-h-0 lg:col-span-5 lg:flex-col lg:gap-5">
-          <div className="order-1 min-w-0">
-            <ProgressPanelSkeleton />
-          </div>
-          <div className="order-3 min-w-0 space-y-3">
-            <div className="flex items-end justify-between gap-3 border-b border-border/60 pb-3">
-              <div className="space-y-2">
-                <Skeleton className="h-3 w-16" />
-                <Skeleton className="h-6 w-24" />
-              </div>
-              <Skeleton className="h-3 w-20" />
-            </div>
-            {[0, 1].map((index) => (
-              <Skeleton key={index} className="h-32 w-full rounded-2xl" />
-            ))}
-          </div>
-        </div>
-      </div>,
+  if (loading && !data) {
+    return (
+      <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+        <PageSkeleton
+          name="dashboard"
+          className="mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col"
+        />
+      </div>
     );
   }
 

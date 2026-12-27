@@ -236,28 +236,76 @@ function writePersistedViewState(state: PersistedMealPlanViewState): void {
   }
 }
 
+interface MealPlanSnapshot {
+  viewMode: ViewMode;
+  currentDate: Date;
+  rangeStart: Date;
+  rangeEnd: Date;
+  rangeIsCustom: boolean;
+  weeklyMeals: WeeklyMeals;
+  targets: MacroTargets;
+}
+
+/**
+ * In-memory snapshot for instant back/forward navigation between Dashboard
+ * and Meal Plans. Stored on window (browser only) so route chunks share it.
+ * The board renders cached data immediately and revalidates silently.
+ */
+type WindowWithMealPlanSnapshot = Window & {
+  __thriveMealPlanSnapshot?: MealPlanSnapshot;
+};
+
+function readMealPlanSnapshot(): MealPlanSnapshot | null {
+  if (typeof window === "undefined") return null;
+  return (window as WindowWithMealPlanSnapshot).__thriveMealPlanSnapshot ?? null;
+}
+
+function writeMealPlanSnapshot(snapshot: MealPlanSnapshot): void {
+  if (typeof window === "undefined") return;
+  (window as WindowWithMealPlanSnapshot).__thriveMealPlanSnapshot = snapshot;
+}
+
 export function useMealPlanData() {
-  const [viewMode, setViewModeState] = useState<ViewMode>("daily");
+  const initialSnapshotRef = useRef<MealPlanSnapshot | null>(
+    readMealPlanSnapshot(),
+  );
+  const initialSnapshot = initialSnapshotRef.current;
+  const hasSnapshotRef = useRef(Boolean(initialSnapshot));
+  const [viewMode, setViewModeState] = useState<ViewMode>(
+    initialSnapshot?.viewMode ?? "daily",
+  );
   const [currentDate, setCurrentDate] = useState<Date>(() =>
-    normalizeLocalDate(new Date()),
+    initialSnapshot
+      ? new Date(initialSnapshot.currentDate)
+      : normalizeLocalDate(new Date()),
   );
   const [rangeStart, setRangeStart] = useState<Date>(() =>
-    normalizeLocalDate(new Date()),
+    initialSnapshot
+      ? new Date(initialSnapshot.rangeStart)
+      : normalizeLocalDate(new Date()),
   );
   const [rangeEnd, setRangeEnd] = useState<Date>(() =>
-    addLocalDays(
-      normalizeLocalDate(new Date()),
-      defaultRangeDays() - 1,
-    ),
+    initialSnapshot
+      ? new Date(initialSnapshot.rangeEnd)
+      : addLocalDays(
+          normalizeLocalDate(new Date()),
+          defaultRangeDays() - 1,
+        ),
   );
-  const [rangeIsCustom, setRangeIsCustom] = useState(false);
-  const [weeklyMeals, setWeeklyMeals] = useState<WeeklyMeals>({});
-  const [targets, setTargets] = useState<MacroTargets>(FALLBACK_TARGETS);
-  const [isLoading, setIsLoading] = useState(true);
+  const [rangeIsCustom, setRangeIsCustom] = useState(
+    initialSnapshot?.rangeIsCustom ?? false,
+  );
+  const [weeklyMeals, setWeeklyMeals] = useState<WeeklyMeals>(
+    initialSnapshot?.weeklyMeals ?? {},
+  );
+  const [targets, setTargets] = useState<MacroTargets>(
+    initialSnapshot?.targets ?? FALLBACK_TARGETS,
+  );
+  const [isLoading, setIsLoading] = useState(!initialSnapshot);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [isViewReady, setIsViewReady] = useState(false);
+  const [isViewReady, setIsViewReady] = useState(Boolean(initialSnapshot));
   const requestIdRef = useRef(0);
 
   const { preferences, isLoading: preferencesLoading } = useUserPreferences();
@@ -267,6 +315,7 @@ export function useMealPlanData() {
   // Restore the last Day/Multi-Day view and selected date/range after route
   // changes (e.g. Meal Plans → Dashboard → Meal Plans).
   useEffect(() => {
+    if (hasSnapshotRef.current) return;
     let active = true;
     const saved = readPersistedViewState();
     queueMicrotask(() => {
@@ -318,7 +367,25 @@ export function useMealPlanData() {
       rangeIsCustom,
       defaultRangeVersion: DEFAULT_RANGE_VERSION,
     });
-  }, [isViewReady, viewMode, currentDate, rangeStart, rangeEnd, rangeIsCustom]);
+    writeMealPlanSnapshot({
+      viewMode,
+      currentDate: new Date(currentDate),
+      rangeStart: new Date(rangeStart),
+      rangeEnd: new Date(rangeEnd),
+      rangeIsCustom,
+      weeklyMeals,
+      targets,
+    });
+  }, [
+    isViewReady,
+    viewMode,
+    currentDate,
+    rangeStart,
+    rangeEnd,
+    rangeIsCustom,
+    weeklyMeals,
+    targets,
+  ]);
 
   /**
    * Daily view keeps a 7-day week window so the nutrition summary chart can
@@ -348,13 +415,13 @@ export function useMealPlanData() {
   }, [dayKeys]);
 
   const loadMeals = useCallback(
-    async (options?: { preserveUI?: boolean }) => {
+    async (options?: { preserveUI?: boolean; silent?: boolean }) => {
       const from = dayKeys[0];
       const to = dayKeys[dayKeys.length - 1];
       const requestId = ++requestIdRef.current;
 
       if (options?.preserveUI) {
-        setIsRefreshing(true);
+        if (!options.silent) setIsRefreshing(true);
       } else {
         setIsLoading(true);
       }
@@ -398,8 +465,10 @@ export function useMealPlanData() {
       } catch (error) {
         if (requestId !== requestIdRef.current) return;
         logger.warn("meal-plans", "Failed to load meals", error);
-        setWeeklyMeals({});
-        setLoadError("Failed to load meals for this range.");
+        if (!options?.preserveUI) {
+          setWeeklyMeals({});
+          setLoadError("Failed to load meals for this range.");
+        }
       } finally {
         if (requestId === requestIdRef.current) {
           setIsLoading(false);
@@ -412,6 +481,12 @@ export function useMealPlanData() {
 
   useEffect(() => {
     if (!isViewReady) return;
+    if (hasSnapshotRef.current) {
+      // Snapshot is already rendered; refresh quietly without a skeleton.
+      hasSnapshotRef.current = false;
+      void loadMeals({ preserveUI: true, silent: true });
+      return;
+    }
     void loadMeals();
   }, [isViewReady, loadMeals]);
 

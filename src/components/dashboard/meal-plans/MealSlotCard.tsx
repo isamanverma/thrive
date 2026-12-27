@@ -35,6 +35,7 @@ import { MealCardArt } from "./MealCardArt";
 import {
   SlotContextItems,
   SlotDropdownItems,
+  SlotEntriesDialog,
   SlotTouchMenu,
   type SlotMenuActions,
 } from "./MealSlotMenus";
@@ -134,6 +135,7 @@ function MealSlotCardInner({
 
   const [isPressing, setIsPressing] = useState(false);
   const [touchMenuOpen, setTouchMenuOpen] = useState(false);
+  const [entriesDialogOpen, setEntriesDialogOpen] = useState(false);
   const longPressTimerRef = useRef<number | null>(null);
   const longPressStartRef = useRef<{ x: number; y: number } | null>(null);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
@@ -299,6 +301,7 @@ function MealSlotCardInner({
     dayLabels,
     hasPlanned,
     hasEaten,
+    onAdd,
     onEditEntry,
     onMarkEaten: onMarkEaten ?? (() => {}),
     onMarkPlanned: onMarkPlanned ?? (() => {}),
@@ -309,23 +312,23 @@ function MealSlotCardInner({
   };
 
   const kcalPillContent = (
-    <>
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
       <Flame
-        className="h-2.5 w-2.5 shrink-0 text-orange-300"
+        className="h-3 w-3 shrink-0 text-orange-300"
         aria-hidden="true"
       />
       {hasPlanned && hasEaten ? (
         <span className="tabular-nums">
           {eatenCalories}
-          <span className="ml-1 text-[9px] font-medium text-emerald-200">
+          <span className="ml-1 text-[10px] font-medium text-emerald-200">
             +{plannedCalories} planned
           </span>
         </span>
       ) : (
         <span className="tabular-nums">{eatenCalories || plannedCalories}</span>
       )}
-      <span className="ml-0.5 text-[9px] font-medium text-white">kcal</span>
-    </>
+      <span className="text-[10px] font-medium text-white">kcal</span>
+    </span>
   );
 
   return (
@@ -342,7 +345,7 @@ function MealSlotCardInner({
                     entries.length === 1 ? "entry" : "entries"
                   }, ${allPlanned ? "planned" : "eaten"}, ${
                     allPlanned ? plannedCalories : eatenCalories
-                  } kcal. Press Enter to add another meal; use the actions menu to eat, move, edit or delete.`
+                  } kcal. Press Enter to view this meal; use the actions menu to add, eat, move, edit or delete.`
                 : undefined
             }
             data-drop-day-index={dayIndex}
@@ -372,7 +375,8 @@ function MealSlotCardInner({
               if (!hasEntries) return;
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                onAdd();
+                if (singleEntry) onEditEntry(primaryEntry);
+                else setEntriesDialogOpen(true);
               }
             }}
             onClick={(event) => {
@@ -390,7 +394,10 @@ function MealSlotCardInner({
               ) {
                 return;
               }
-              onAdd();
+              // Clicking an existing card views/edits it; adding another meal
+              // lives in the actions menu so cards never silently become "log meal".
+              if (singleEntry) onEditEntry(primaryEntry);
+              else setEntriesDialogOpen(true);
             }}
             className={cn(
               "group/slot relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border text-left transition-[border-color,background-color,box-shadow,opacity,transform] duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background motion-reduce:transition-none",
@@ -419,7 +426,7 @@ function MealSlotCardInner({
                     mealType={mealType}
                     visualUrl={primaryEntry.visualUrl}
                     className={cn(
-                      "transition-transform duration-500 ease-out motion-reduce:transition-none motion-reduce:group-hover/slot:scale-100 group-hover/slot:scale-[1.04]",
+                      "brightness-[.86] transition-transform duration-500 ease-out motion-reduce:transition-none motion-reduce:group-hover/slot:scale-100 group-hover/slot:scale-[1.04]",
                       allPlanned && "opacity-75 saturate-50",
                     )}
                   />
@@ -428,8 +435,8 @@ function MealSlotCardInner({
                   className="absolute inset-0"
                   style={{
                     background: allPlanned
-                      ? "linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.42) 45%, rgba(0,0,0,0.12) 78%, rgba(0,0,0,0.04) 100%)"
-                      : "linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.48) 45%, rgba(0,0,0,0.04) 78%, rgba(0,0,0,0) 100%)",
+                      ? "linear-gradient(to top, rgba(0,0,0,0.94) 0%, rgba(0,0,0,0.62) 45%, rgba(0,0,0,0.22) 78%, rgba(0,0,0,0.08) 100%)"
+                      : "linear-gradient(to top, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.62) 45%, rgba(0,0,0,0.16) 78%, rgba(0,0,0,0.04) 100%)",
                   }}
                 />
 
@@ -455,7 +462,7 @@ function MealSlotCardInner({
                         ) : (
                           <CalendarDays className="mt-[1px] h-3 w-3 shrink-0 text-white" aria-hidden="true" />
                         )}
-                        <p className="line-clamp-3 text-[11px] font-semibold leading-[1.25] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]">
+                        <p className="line-clamp-3 text-[13px] font-semibold leading-[1.2] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.65)]">
                           {primaryEntry.title}
                         </p>
                       </div>
@@ -471,7 +478,7 @@ function MealSlotCardInner({
                             ) : (
                               <CalendarDays className="h-2.5 w-2.5 shrink-0 text-white" aria-hidden="true" />
                             )}
-                            <p className="truncate text-[10px] font-semibold leading-[1.25] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.55)]">
+                            <p className="truncate text-[11px] font-semibold leading-[1.2] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.65)]">
                               {entry.title}
                             </p>
                           </div>
@@ -502,7 +509,7 @@ function MealSlotCardInner({
                           onOpenReceipt(primaryEntry);
                         }}
                         aria-label={`Open calorie receipt for ${primaryEntry.title}`}
-                        className="inline-flex min-h-7 items-center gap-1 rounded-full bg-black/45 px-2 py-1 text-[10px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                        className="inline-flex min-h-7 items-center gap-1 whitespace-nowrap rounded-full bg-black/45 px-2 py-1 text-[11px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                       >
                         <span
                           className={kcalConfidenceClass(
@@ -513,7 +520,7 @@ function MealSlotCardInner({
                         </span>
                       </button>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2 py-1 text-[10px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md">
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-black/45 px-2 py-1 text-[11px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md">
                         <span
                           className={kcalConfidenceClass(
                             primaryEntry.reviewedAt,
@@ -579,24 +586,19 @@ function MealSlotCardInner({
                     Drop here
                   </span>
                 ) : (
-                  <>
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-background/60 text-muted-foreground shadow-sm ring-1 ring-border/60 transition-transform group-hover:scale-105 group-hover:text-primary">
-                      <svg
-                        viewBox="0 0 24 24"
-                        className="h-3.5 w-3.5"
-                        aria-hidden="true"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                      >
-                        <path d="M12 5v14M5 12h14" />
-                      </svg>
-                    </span>
-                    <span className="mt-1 text-center text-[10px] font-medium leading-tight">
-                      {isFuture ? "Plan" : "Add"} {mealType.toLowerCase()}
-                    </span>
-                  </>
+                  <span className="flex size-9 items-center justify-center rounded-full bg-background/60 text-muted-foreground shadow-sm ring-1 ring-border/60 transition-transform group-hover:scale-105 group-hover:text-primary">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="size-4"
+                      aria-hidden="true"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    >
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                  </span>
                 )}
               </button>
             )}
@@ -641,6 +643,12 @@ function MealSlotCardInner({
           setTouchMenuOpen(open);
           if (!open) suppressClickRef.current = false;
         }}
+        actions={menuActions}
+      />
+
+      <SlotEntriesDialog
+        open={entriesDialogOpen}
+        onOpenChange={setEntriesDialogOpen}
         actions={menuActions}
       />
     </>

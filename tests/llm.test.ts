@@ -135,7 +135,7 @@ describe("normalizeParseResponse", () => {
       },
       baseInput(),
     );
-    expect(result.clarifyingQuestions).toHaveLength(5);
+    expect(result.clarifyingQuestions).toHaveLength(3);
     expect(result.clarifyingQuestions[0]).toEqual({
       id: "q-0",
       question: "Which spoon size?",
@@ -147,8 +147,24 @@ describe("normalizeParseResponse", () => {
       ],
     });
     expect(result.clarifyingQuestions[1].question).toBe("Which bread?");
+    expect(result.clarifyingQuestions[2].question).toBe("Q3");
     // readyToCommit is forced false while questions remain.
     expect(result.readyToCommit).toBe(false);
+  });
+
+  it("accepts zero clarifying questions when the meal is detailed enough", () => {
+    const result = normalizeParseResponse(
+      {
+        title: "Chicken rice bowl",
+        ingredients: [{ name: "chicken breast", amount: 150, unit: "g", calories: 248 }],
+        macros: { calories: 248, protein: 46, carbs: 0, fat: 5 },
+        clarifyingQuestions: [],
+        readyToCommit: true,
+      },
+      baseInput({ message: "150g grilled chicken breast" }),
+    );
+    expect(result.clarifyingQuestions).toEqual([]);
+    expect(result.readyToCommit).toBe(true);
   });
 
   it("supports legacy single clarifyingQuestion output", () => {
@@ -220,6 +236,8 @@ describe("buildMessages", () => {
     );
     expect(messages[0].role).toBe("system");
     expect(messages[0].content).toContain("clarifyingQuestions");
+    expect(messages[0].content).toContain("0 to 3 questions");
+    expect(messages[0].content).toContain("clarifyingQuestions: []");
     expect(messages[1].content).toContain("Oat bowl");
     expect(messages[1].content).toContain("2026-12-24");
     expect(messages.slice(2)).toEqual([

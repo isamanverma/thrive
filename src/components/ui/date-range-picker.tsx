@@ -397,7 +397,13 @@ export function DateRangePicker({
   triggerContent,
 }: DateRangePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
+  const [rangeDraft, setRangeDraft] = React.useState<DateRange>(value);
   const isDaily = mode ? mode === "single" : dayCount === 1;
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen) setRangeDraft(value);
+    setIsOpen(nextOpen);
+  };
 
   const formatDisplay = (range: DateRange) => {
     if (!range.from) return "Select date";
@@ -428,8 +434,19 @@ export function DateRangePicker({
     setIsOpen(false);
   };
 
+  const parseDateInput = (raw: string): Date | null => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+    if (!match) return null;
+    const parsed = new Date(
+      Number(match[1]),
+      Number(match[2]) - 1,
+      Number(match[3]),
+    );
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  };
+
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -450,25 +467,78 @@ export function DateRangePicker({
       <PopoverContent className="w-auto p-0" align="center">
         <div className="flex flex-col">
           {!isDaily && (
-            <div className="px-3 py-2 border-b">
-              <span className="text-sm font-medium">
-                Tap start then end — or drag (up to 7 days)
+            <div className="space-y-2 border-b px-3 py-2.5">
+              <span className="block text-xs font-medium text-muted-foreground">
+                Pick a start and end date, drag on the calendar, or type both
+                dates (up to 7 days)
               </span>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="min-w-0">
+                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Start
+                  </span>
+                  <input
+                    type="date"
+                    aria-label="Start date"
+                    value={format(rangeDraft.from, "yyyy-MM-dd")}
+                    onChange={(event) => {
+                      const parsed = parseDateInput(event.target.value);
+                      if (!parsed) return;
+                      setRangeDraft((prev) => ({ ...prev, from: parsed }));
+                    }}
+                    className="h-9 w-full rounded-lg border border-input bg-background px-2 text-xs font-medium outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  />
+                </label>
+                <label className="min-w-0">
+                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    End
+                  </span>
+                  <input
+                    type="date"
+                    aria-label="End date"
+                    value={format(rangeDraft.to, "yyyy-MM-dd")}
+                    onChange={(event) => {
+                      const parsed = parseDateInput(event.target.value);
+                      if (!parsed) return;
+                      setRangeDraft((prev) => ({ ...prev, to: parsed }));
+                    }}
+                    className="h-9 w-full rounded-lg border border-input bg-background px-2 text-xs font-medium outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
+                  />
+                </label>
+              </div>
             </div>
           )}
 
           {isDaily ? (
             <DragCalendar
-              value={{ from: value.from, to: value.from }}
+              value={{ from: rangeDraft.from, to: rangeDraft.from }}
               onSelect={handleSingleDateSelect}
               mode="single"
             />
           ) : (
             <DragCalendar
-              value={value}
-              onSelect={handleRangeSelect}
+              value={rangeDraft}
+              onSelect={(range) => {
+                if (!range?.from) return;
+                const from = min([range.from, range.to ?? range.from]);
+                const to = max([range.from, range.to ?? range.from]);
+                setRangeDraft({ from, to });
+              }}
               mode="range"
             />
+          )}
+
+          {!isDaily && (
+            <div className="border-t p-2.5">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => handleRangeSelect(rangeDraft)}
+                className="h-9 w-full rounded-full text-xs font-semibold"
+              >
+                Apply dates
+              </Button>
+            </div>
           )}
         </div>
       </PopoverContent>

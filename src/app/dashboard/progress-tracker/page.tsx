@@ -10,7 +10,7 @@ import { WeightLogDialog } from "@/components/dashboard/progress/WeightLogDialog
 import { WeightTrendChart } from "@/components/dashboard/progress/WeightTrendChart";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/ui/page-skeleton";
 import {
   formatShortDate,
   formatWeightKg,
@@ -22,22 +22,6 @@ import { fetchProgressOverview } from "@/lib/progressClient";
 import { cn } from "@/lib/utils";
 
 const RANGE_DAYS = 56;
-
-function ProgressPageSkeleton() {
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden pt-4 lg:gap-3">
-      <Skeleton className="h-[230px] shrink-0 rounded-2xl" />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <Skeleton className="h-48 rounded-2xl lg:col-span-7" />
-        <Skeleton className="h-48 rounded-2xl lg:col-span-5" />
-      </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <Skeleton className="h-40 rounded-2xl lg:col-span-5" />
-        <Skeleton className="h-40 rounded-2xl lg:col-span-7" />
-      </div>
-    </div>
-  );
-}
 
 export default function ProgressTrackerPage() {
   const [todayKey] = useState(() => toLocalDateKey(new Date()));
@@ -116,7 +100,10 @@ export default function ProgressTrackerPage() {
   );
 
   const shell = (content: ReactNode) => (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden">
+    <div
+      data-skeleton-root="progress"
+      className="flex h-full min-h-0 flex-col overflow-hidden"
+    >
       {header}
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden overscroll-contain pb-2 pt-4 lg:gap-3 lg:overflow-hidden">
         {content}
@@ -131,7 +118,14 @@ export default function ProgressTrackerPage() {
   );
 
   if (loading) {
-    return shell(<ProgressPageSkeleton />);
+    return (
+      <div className="flex h-full min-h-0 flex-col overflow-hidden">
+        <PageSkeleton
+          name="progress"
+          className="flex h-full min-h-0 flex-1 flex-col"
+        />
+      </div>
+    );
   }
 
   if (error && !overview) {

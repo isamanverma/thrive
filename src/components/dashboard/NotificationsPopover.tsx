@@ -205,11 +205,11 @@ export function NotificationsPopover() {
               : "Notifications"
           }
           className={cn(
-            "relative flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+            "relative flex size-10 items-center justify-center rounded-full border border-border/60 bg-background text-muted-foreground transition-colors hover:border-primary/35 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
             open && "bg-muted text-foreground",
           )}
         >
-          <Bell className="size-[18px]" />
+          <Bell className="size-[17px]" />
           {unreadCount > 0 && (
             <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground ring-2 ring-background">
               {unreadCount > 99 ? "99+" : unreadCount}

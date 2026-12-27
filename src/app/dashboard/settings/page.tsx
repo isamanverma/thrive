@@ -265,7 +265,7 @@ export default function SettingsPage() {
 
   if (loadError || !user) {
     return (
-      <div className={rootClass}>
+      <div className={rootClass} data-skeleton-root="settings">
         <PageHeader title="Settings" subtitle={PAGE_SUBTITLE} />
         <div className="flex flex-wrap items-center gap-3 py-5 text-sm text-destructive">
           <AlertCircle className="h-4 w-4 shrink-0" />
@@ -286,7 +286,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className={rootClass}>
+    <div className={rootClass} data-skeleton-root="settings">
       <PageHeader title="Settings" subtitle={PAGE_SUBTITLE} />
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">

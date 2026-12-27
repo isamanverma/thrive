@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { DesktopHeaderNotifications } from "@/components/dashboard/HeaderNotifications";
 import { cn } from "@/lib/utils";
 
 export interface PageHeaderProps {
@@ -49,11 +50,10 @@ export function PageHeader({
           <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
         )}
       </div>
-      {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {actions}
-        </div>
-      )}
+      <div className="flex shrink-0 items-center gap-2">
+        {actions}
+        <DesktopHeaderNotifications />
+      </div>
     </header>
   );
 }

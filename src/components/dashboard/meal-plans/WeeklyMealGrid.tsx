@@ -8,7 +8,7 @@ import type {
   WeeklyMeals,
 } from "./types";
 
-import { CalendarDays, Check, Flame } from "lucide-react";
+import { Flame } from "lucide-react";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -416,32 +416,6 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
-      <div className="mb-1.5 flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 text-[10px] font-medium text-muted-foreground">
-        <div className="flex items-center gap-4">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="inline-flex size-3.5 items-center justify-center rounded border border-dashed border-border/90 bg-muted/30"
-            />
-            Planned — not in eaten totals
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="inline-flex size-3.5 items-center justify-center rounded border border-solid border-border/70 bg-card text-emerald-600 dark:text-emerald-400"
-            >
-              <Check className="size-2.5" strokeWidth={3} />
-            </span>
-            Eaten — counts toward totals
-          </span>
-        </div>
-        {showEatStrip && (
-          <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
-            <CalendarDays className="size-3" aria-hidden="true" />
-            Drop on a bottom strip to mark eaten
-          </span>
-        )}
-      </div>
       <div className="min-h-0 flex-1 overflow-auto overscroll-contain pb-1 [scrollbar-width:thin]">
         <div
           className="flex h-full min-h-[420px] flex-col"
@@ -463,10 +437,10 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
                 <div
                   key={`${date.toISOString()}-${index}`}
                   className={cn(
-                    "rounded-lg px-1 py-1.5 text-center transition-colors duration-200 motion-reduce:transition-none",
-                    isSelected
+                    "rounded-xl px-1 py-1.5 text-center transition-colors duration-200 motion-reduce:transition-none",
+                    isToday
                       ? "bg-primary/10 text-primary"
-                      : isToday
+                      : isSelected
                         ? "text-primary"
                         : "text-foreground",
                   )}
@@ -474,11 +448,8 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
                   <div className="text-[11px] font-medium opacity-75">
                     {date.toLocaleDateString("en-US", { weekday: "short" })}
                   </div>
-                  <div className="mt-0.5 flex items-center justify-center gap-1 text-base font-bold leading-none tabular-nums sm:text-lg">
+                  <div className="mt-0.5 text-base font-bold leading-none tabular-nums sm:text-lg">
                     {date.getDate()}
-                    {isToday && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                    )}
                   </div>
                 </div>
               );
