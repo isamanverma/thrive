@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Flame, Pencil, UtensilsCrossed } from "lucide-react";
+import { Flame, Pencil, RefreshCw, UtensilsCrossed } from "lucide-react";
+import { toast } from "sonner";
 
 import { NumberTicker } from "@/components/magicui/number-ticker";
 import { useMealVisual } from "@/hooks/useMealVisual";
@@ -48,11 +49,21 @@ export function ComposerPreviewCard({
     draft.title.trim().length > 0 || draft.ingredients.length > 0;
   const title = draft.title.trim() || "Your meal";
   const confirmed = Boolean(draft.reviewedAt);
-  const visualUrl = useMealVisual({
+  const { visualUrl, isRefreshing, refresh } = useMealVisual({
     entryId: entryId ?? null,
     visualUrl: draft.visualUrl ?? null,
   });
   const titleRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const handleRefreshImage = async () => {
+    if (!entryId || isRefreshing || disabled) return;
+    const nextUrl = await refresh({ persist: false });
+    if (nextUrl) {
+      onDraftChange({ visualUrl: nextUrl });
+    } else {
+      toast.error("Couldn't find a different image. Try again.");
+    }
+  };
 
   useEffect(() => {
     const el = titleRef.current;
@@ -88,6 +99,21 @@ export function ComposerPreviewCard({
             </span>
           </div>
         )}
+        {entryId && visualUrl ? (
+          <button
+            type="button"
+            onClick={() => void handleRefreshImage()}
+            disabled={disabled || isRefreshing}
+            aria-label="Try another image"
+            className="absolute bottom-2 right-2 z-10 inline-flex h-8 items-center gap-1.5 rounded-full border border-white/25 bg-black/55 px-2.5 text-[11px] font-semibold text-white shadow-sm backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-70"
+          >
+            <RefreshCw
+              className={cn("size-3.5", isRefreshing && "animate-spin")}
+              aria-hidden="true"
+            />
+            {isRefreshing ? "Finding…" : "Try another"}
+          </button>
+        ) : null}
       </div>
 
       <div className="flex flex-col px-4 pb-3.5 pt-3 md:px-5 md:pb-4 md:pt-2.5">

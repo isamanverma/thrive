@@ -14,10 +14,12 @@ import {
   Flame,
   GripVertical,
   MoreVertical,
+  RefreshCw,
   Utensils,
   UtensilsCrossed,
 } from "lucide-react";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import {
   ContextMenu,
@@ -29,6 +31,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useMealVisual } from "@/hooks/useMealVisual";
 import { kcalConfidenceClass } from "@/components/meals/mealState";
 import { cn } from "@/lib/utils";
 import { MealCardArt } from "./MealCardArt";
@@ -132,6 +135,25 @@ function MealSlotCardInner({
   const allPlanned = hasEntries && !hasEaten;
   const plannedCount = entries.filter((entry) => !entry.completed).length;
   const MealIcon = mealTypeIcons[mealType];
+  const {
+    visualUrl: primaryVisualUrl,
+    isRefreshing: isRefreshingImage,
+    refresh: refreshImage,
+  } = useMealVisual({
+    entryId: hasEntries ? primaryEntry.id : null,
+    visualUrl: hasEntries ? (primaryEntry.visualUrl ?? null) : null,
+  });
+
+  const handleRefreshImage = async (
+    event: React.MouseEvent<HTMLButtonElement>,
+  ) => {
+    event.stopPropagation();
+    if (disabled || isRefreshingImage || !hasEntries) return;
+    const nextUrl = await refreshImage({ persist: true });
+    if (!nextUrl) {
+      toast.error("Couldn't find a different image. Try again.");
+    }
+  };
 
   const [isPressing, setIsPressing] = useState(false);
   const [touchMenuOpen, setTouchMenuOpen] = useState(false);
@@ -421,10 +443,9 @@ function MealSlotCardInner({
               <>
                 <div className="absolute inset-0 overflow-hidden">
                   <MealCardArt
-                    entryId={primaryEntry.id}
                     title={primaryEntry.title}
                     mealType={mealType}
-                    visualUrl={primaryEntry.visualUrl}
+                    visualUrl={primaryVisualUrl}
                     className={cn(
                       "brightness-[.86] transition-transform duration-500 ease-out motion-reduce:transition-none motion-reduce:group-hover/slot:scale-100 group-hover/slot:scale-[1.04]",
                       allPlanned && "opacity-75 saturate-50",
@@ -550,22 +571,40 @@ function MealSlotCardInner({
                   </div>
                 </div>
 
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      onClick={(event) => event.stopPropagation()}
-                      aria-label={`Actions for ${mealType} on ${dayLabels[dayIndex] ?? `day ${dayIndex + 1}`}`}
-                      className="absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,255,255,0.6)] disabled:pointer-events-none disabled:opacity-50 sm:h-6 sm:w-6"
-                    >
-                      <MoreVertical className="h-3 w-3" aria-hidden="true" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="min-w-44">
-                    <SlotDropdownItems actions={menuActions} />
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <div className="absolute right-2 top-2 z-20 flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={disabled || isRefreshingImage}
+                    onClick={(event) => void handleRefreshImage(event)}
+                    aria-label={`Try another image for ${primaryEntry.title}`}
+                    title="Try another image"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,255,255,0.6)] disabled:pointer-events-none disabled:opacity-50 sm:h-6 sm:w-6"
+                  >
+                    <RefreshCw
+                      className={cn(
+                        "h-3 w-3",
+                        isRefreshingImage && "animate-spin",
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={disabled}
+                        onClick={(event) => event.stopPropagation()}
+                        aria-label={`Actions for ${mealType} on ${dayLabels[dayIndex] ?? `day ${dayIndex + 1}`}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,255,255,0.6)] disabled:pointer-events-none disabled:opacity-50 sm:h-6 sm:w-6"
+                      >
+                        <MoreVertical className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-44">
+                      <SlotDropdownItems actions={menuActions} />
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
               </>
             ) : (
               <button

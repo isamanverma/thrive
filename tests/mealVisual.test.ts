@@ -150,6 +150,72 @@ describe("resolveMealVisualUrl", () => {
     await expect(resolveMealVisualUrl("Masala Dosa")).resolves.toBeNull();
   });
 
+  it("returns a different image when excluded URLs are provided", async () => {
+    const first =
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dosa-a.jpg/640px-dosa-a.jpg";
+    const second =
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/dosa-b.jpg/640px-dosa-b.jpg";
+    fetchMock.mockImplementation(() =>
+      wikiResponse({
+        "1": {
+          index: 1,
+          title: "Masala dosa",
+          description: "South Indian dosa dish",
+          thumbnail: { source: first },
+        },
+        "2": {
+          index: 2,
+          title: "Dosa",
+          description: "South Indian thin pancake dish",
+          thumbnail: { source: second },
+        },
+      }),
+    );
+
+    await expect(
+      resolveMealVisualUrl("Masala Dosa Alternative Choice"),
+    ).resolves.toBe(first);
+    await expect(
+      resolveMealVisualUrl("Masala Dosa Alternative Choice", {
+        excludeUrls: [first],
+      }),
+    ).resolves.toBe(second);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the cached image when no alternative is found", async () => {
+    const image =
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/a/aloo.jpg/640px-aloo.jpg";
+    fetchMock.mockImplementation(() =>
+      wikiResponse({
+        "1": {
+          index: 1,
+          title: "Aloo paratha",
+          description: "Indian flatbread dish",
+          thumbnail: { source: image },
+        },
+      }),
+    );
+
+    await expect(
+      resolveMealVisualUrl("Aloo Paratha Alternative Cache"),
+    ).resolves.toBe(image);
+    const callsAfterFirst = fetchMock.mock.calls.length;
+    await expect(
+      resolveMealVisualUrl("Aloo Paratha Alternative Cache", {
+        excludeUrls: [image],
+      }),
+    ).resolves.toBeNull();
+    const callsAfterAlternative = fetchMock.mock.calls.length;
+    expect(callsAfterAlternative).toBeGreaterThan(callsAfterFirst);
+
+    await expect(
+      resolveMealVisualUrl("Aloo Paratha Alternative Cache"),
+    ).resolves.toBe(image);
+    // The cached image survived the failed alternative lookup.
+    expect(fetchMock.mock.calls.length).toBe(callsAfterAlternative);
+  });
+
   it("returns null quietly when the lookup fails", async () => {
     fetchMock.mockRejectedValue(new Error("network down"));
     await expect(

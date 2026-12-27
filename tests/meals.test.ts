@@ -713,6 +713,111 @@ describe("POST /api/meals/[id]/visual", () => {
     expect(mockPrisma.mealEntry.update).not.toHaveBeenCalled();
     expect(mockInvalidateUserCache).not.toHaveBeenCalled();
   });
+
+  it("refreshes to a different image and persists it when refresh is requested", async () => {
+    const oldUrl = "https://upload.wikimedia.org/old-oats.jpg";
+    const newUrl = "https://upload.wikimedia.org/new-oats.jpg";
+    mockPrisma.mealEntry.findFirst.mockResolvedValue(
+      entryRow({ visualUrl: oldUrl }),
+    );
+    mockResolveMealVisualUrl.mockResolvedValueOnce(newUrl);
+
+    const res = await resolveMealVisualRoute(
+      new Request("http://localhost/api/meals/entry-1/visual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh: true }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      visualUrl: newUrl,
+      refreshed: true,
+    });
+    expect(mockResolveMealVisualUrl).toHaveBeenCalledWith("Oats with banana", {
+      excludeUrls: [oldUrl],
+    });
+    expect(mockPrisma.mealEntry.update).toHaveBeenCalledWith({
+      where: { id: "entry-1", userId: "user-1" },
+      data: { visualUrl: newUrl },
+    });
+    expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+  });
+
+  it("excludes client-seen images and skips persistence when persist is false", async () => {
+    const savedUrl = "https://upload.wikimedia.org/saved-oats.jpg";
+    const draftUrl = "https://upload.wikimedia.org/draft-oats.jpg";
+    const nextUrl = "https://upload.wikimedia.org/next-oats.jpg";
+    mockPrisma.mealEntry.findFirst.mockResolvedValue(
+      entryRow({ visualUrl: savedUrl }),
+    );
+    mockResolveMealVisualUrl.mockResolvedValueOnce(nextUrl);
+
+    const res = await resolveMealVisualRoute(
+      new Request("http://localhost/api/meals/entry-1/visual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          refresh: true,
+          persist: false,
+          excludeUrls: [draftUrl, savedUrl],
+        }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      visualUrl: nextUrl,
+      refreshed: true,
+    });
+    expect(mockResolveMealVisualUrl).toHaveBeenCalledWith("Oats with banana", {
+      excludeUrls: [savedUrl, draftUrl],
+    });
+    expect(mockPrisma.mealEntry.update).not.toHaveBeenCalled();
+    expect(mockInvalidateUserCache).not.toHaveBeenCalled();
+  });
+
+  it("keeps the existing image when no alternative is found", async () => {
+    const oldUrl = "https://upload.wikimedia.org/old-oats.jpg";
+    mockPrisma.mealEntry.findFirst.mockResolvedValue(
+      entryRow({ visualUrl: oldUrl }),
+    );
+    mockResolveMealVisualUrl.mockResolvedValueOnce(null);
+
+    const res = await resolveMealVisualRoute(
+      new Request("http://localhost/api/meals/entry-1/visual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh: true }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      visualUrl: oldUrl,
+      refreshed: false,
+    });
+    expect(mockPrisma.mealEntry.update).not.toHaveBeenCalled();
+    expect(mockInvalidateUserCache).not.toHaveBeenCalled();
+  });
+
+  it("rejects malformed refresh options", async () => {
+    const res = await resolveMealVisualRoute(
+      new Request("http://localhost/api/meals/entry-1/visual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh: "yes" }),
+      }) as any,
+      { params: Promise.resolve({ id: "entry-1" }) },
+    );
+
+    expect(res.status).toBe(400);
+    expect(mockResolveMealVisualUrl).not.toHaveBeenCalled();
+  });
 });
 
 describe("planned meals, receipt confirmation, and timestamps", () => {

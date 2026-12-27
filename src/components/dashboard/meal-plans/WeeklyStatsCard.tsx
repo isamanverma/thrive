@@ -54,7 +54,7 @@ export function WeeklyStatsCard({ stats }: WeeklyStatsCardProps) {
           return (
             <div
               key={item.label}
-              className="flex min-w-0 flex-col items-center gap-1 px-1.5 text-center sm:flex-row sm:items-center sm:gap-3 sm:border-l sm:border-border/60 sm:px-4 sm:text-left sm:first:border-l-0 sm:first:pl-0"
+              className="flex min-w-0 flex-col items-center gap-1 px-1.5 text-center sm:px-3"
             >
               <Icon
                 className={cn(
@@ -63,7 +63,7 @@ export function WeeklyStatsCard({ stats }: WeeklyStatsCardProps) {
                 )}
               />
               <div className="min-w-0">
-                <div className="flex items-baseline justify-center gap-1 sm:justify-start">
+                <div className="flex items-baseline justify-center gap-1">
                   <NumberTicker
                     value={item.value}
                     className={cn(
@@ -75,7 +75,7 @@ export function WeeklyStatsCard({ stats }: WeeklyStatsCardProps) {
                     {item.unit}
                   </span>
                 </div>
-                <p className="mt-0.5 truncate text-[10px] leading-tight text-muted-foreground sm:mt-1 sm:text-[11px]">
+                <p className="mt-0.5 truncate text-center text-[10px] leading-tight text-muted-foreground sm:mt-1 sm:text-[11px]">
                   {item.label}
                 </p>
               </div>

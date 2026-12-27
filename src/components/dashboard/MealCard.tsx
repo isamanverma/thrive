@@ -53,7 +53,7 @@ export function MealCard({
   onOpenReceipt,
 }: MealCardProps) {
   const accent = mealTypeAccents[meal.type];
-  const image = useMealVisual({
+  const { visualUrl: image } = useMealVisual({
     entryId: meal.id,
     visualUrl: meal.image || null,
   });

@@ -4,7 +4,6 @@ import type { MealTypeCapitalized } from "./types";
 
 import React, { useState } from "react";
 
-import { useMealVisual } from "@/hooks/useMealVisual";
 import { cn } from "@/lib/utils";
 
 type ArtVariant = "dosa" | "bowl" | "sandwich" | "plate" | "snack";
@@ -643,7 +642,6 @@ function SnackArt({ uid }: { uid: string }) {
 }
 
 interface MealCardArtProps {
-  entryId?: string;
   title: string;
   mealType: MealTypeCapitalized;
   visualUrl?: string | null;
@@ -651,7 +649,6 @@ interface MealCardArtProps {
 }
 
 export function MealCardArt({
-  entryId,
   title,
   mealType,
   visualUrl,
@@ -660,10 +657,7 @@ export function MealCardArt({
   const uid = React.useId().replace(/:/g, "");
   const variant = pickArtVariant(title, mealType);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const candidateUrl = useMealVisual({
-    entryId: entryId ?? null,
-    visualUrl: visualUrl ?? null,
-  });
+  const candidateUrl = visualUrl ?? null;
   const showPhoto = Boolean(candidateUrl) && failedUrl !== candidateUrl;
 
   if (candidateUrl && showPhoto) {

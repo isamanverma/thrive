@@ -19,7 +19,6 @@ import { MealCard } from "@/components/dashboard/MealCard";
 import { MealReceiptSheet } from "@/components/meals/MealReceiptSheet";
 import { ExerciseCard } from "@/components/dashboard/ExerciseCard";
 import { DailyProgressPanel } from "@/components/dashboard/DailyProgressPanel";
-import { WeeklyCalorieStrip } from "@/components/dashboard/WeeklyCalorieStrip";
 import { MealComposerModal } from "@/components/meals";
 import { Button } from "@/components/ui/button";
 import { DesktopHeaderNotifications } from "@/components/dashboard/HeaderNotifications";
@@ -421,16 +420,9 @@ export default function DashboardPage() {
                 exerciseDuration={exerciseDuration}
                 exerciseCompleted={exerciseCompleted}
                 exerciseTotal={exerciseTotal}
-              />
-            )}
-          </div>
-
-          <div className="order-2 min-w-0">
-            {data && (
-              <WeeklyCalorieStrip
-                days={data.weeklyData}
-                targetCalories={data.stats.targets.calories}
-                selectedDateKey={toLocalDateKey(selectedDate)}
+                weeklyDays={data.weeklyData}
+                weeklyTargetCalories={data.stats.targets.calories}
+                selectedDateKey={selectedDateKey}
               />
             )}
           </div>

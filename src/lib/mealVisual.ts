@@ -228,9 +228,11 @@ function tokensOverlap(queryTokens: Set<string>, pageTitle: string): boolean {
 function chooseThumbnail(
   pages: Record<string, WikiPage> | undefined,
   query: string,
+  excludeUrls: string[] = [],
 ): string | null {
   if (!pages) return null;
   const queryTokens = new Set(tokenize(query));
+  const excluded = new Set(excludeUrls);
   const sorted = Object.values(pages).sort(
     (a, b) => (a.index ?? 99) - (b.index ?? 99),
   );
@@ -264,7 +266,9 @@ function chooseThumbnail(
       if (!allowedHost) {
         continue;
       }
-      return url.toString();
+      const resolved = url.toString();
+      if (excluded.has(resolved)) continue;
+      return resolved;
     } catch {
       // Ignore malformed URLs from the upstream response.
     }
@@ -276,12 +280,13 @@ function chooseThumbnail(
 async function searchWikipediaImage(
   query: string,
   timeoutMs = LOOKUP_TIMEOUT_MS,
+  excludeUrls: string[] = [],
 ): Promise<string | null> {
   const params = new URLSearchParams({
     action: "query",
     generator: "search",
     gsrsearch: query,
-    gsrlimit: "3",
+    gsrlimit: "6",
     gsrnamespace: "0",
     prop: "pageimages|description",
     piprop: "thumbnail",
@@ -310,7 +315,7 @@ async function searchWikipediaImage(
     if (!response.ok) return null;
 
     const data = (await response.json()) as WikiResponse;
-    return chooseThumbnail(data.query?.pages, query);
+    return chooseThumbnail(data.query?.pages, query, excludeUrls);
   } catch (error) {
     logger.warn("meal-visual", "Wikipedia image lookup failed", error);
     return null;
@@ -319,25 +324,36 @@ async function searchWikipediaImage(
   }
 }
 
-async function lookupMealVisualUrl(title: string): Promise<string | null> {
+interface LookupMealVisualOptions {
+  excludeUrls?: string[];
+}
+
+async function lookupMealVisualUrl(
+  title: string,
+  options: LookupMealVisualOptions = {},
+): Promise<string | null> {
   const normalized = cacheKey(title);
   if (!normalized) return null;
+  const excludeUrls = [...new Set((options.excludeUrls ?? []).filter(Boolean))];
+  const isAlternative = excludeUrls.length > 0;
 
-  const memory = memoryCache.get(normalized);
-  if (memory && Date.now() - memory.ts < MEMORY_TTL_MS) {
-    return memory.url;
-  }
+  if (!isAlternative) {
+    const memory = memoryCache.get(normalized);
+    if (memory && Date.now() - memory.ts < MEMORY_TTL_MS) {
+      return memory.url;
+    }
 
-  const redisKey = `${REDIS_PREFIX}${normalized}`;
-  const cached = await cacheGet<CachedVisual>(redisKey);
-  if (
-    cached &&
-    typeof cached === "object" &&
-    "url" in cached &&
-    (cached.url === null || typeof cached.url === "string")
-  ) {
-    memoryCache.set(normalized, { ts: Date.now(), url: cached.url });
-    return cached.url;
+    const redisKey = `${REDIS_PREFIX}${normalized}`;
+    const cached = await cacheGet<CachedVisual>(redisKey);
+    if (
+      cached &&
+      typeof cached === "object" &&
+      "url" in cached &&
+      (cached.url === null || typeof cached.url === "string")
+    ) {
+      memoryCache.set(normalized, { ts: Date.now(), url: cached.url });
+      return cached.url;
+    }
   }
 
   let resolved: string | null = null;
@@ -345,20 +361,25 @@ async function lookupMealVisualUrl(title: string): Promise<string | null> {
   for (const query of buildMealVisualQueries(title)) {
     const remainingMs = deadline - Date.now();
     if (remainingMs <= 0) break;
-    resolved = await searchWikipediaImage(query, remainingMs);
+    resolved = await searchWikipediaImage(query, remainingMs, excludeUrls);
     if (resolved) break;
   }
 
-  memoryCache.set(normalized, { ts: Date.now(), url: resolved });
-  await cacheSet(
-    redisKey,
-    { url: resolved } satisfies CachedVisual,
-    {
-      ex: resolved
-        ? POSITIVE_REDIS_TTL_SECONDS
-        : NEGATIVE_REDIS_TTL_SECONDS,
-    },
-  );
+  // For an alternative-image request, never replace a good cached image with
+  // a miss. Only refresh the cache once a different image is found.
+  if (!isAlternative || resolved) {
+    memoryCache.set(normalized, { ts: Date.now(), url: resolved });
+    const redisKey = `${REDIS_PREFIX}${normalized}`;
+    await cacheSet(
+      redisKey,
+      { url: resolved } satisfies CachedVisual,
+      {
+        ex: resolved
+          ? POSITIVE_REDIS_TTL_SECONDS
+          : NEGATIVE_REDIS_TTL_SECONDS,
+      },
+    );
+  }
 
   if (memoryCache.size > 500) {
     const oldestKey = memoryCache.keys().next().value;
@@ -371,19 +392,26 @@ async function lookupMealVisualUrl(title: string): Promise<string | null> {
 /**
  * Resolve a representative food photo for any meal title. Results (including
  * misses) are cached in memory and Redis so each meal title is looked up once.
+ * Pass `excludeUrls` to force an alternative image distinct from rejected ones.
  */
 export async function resolveMealVisualUrl(
   title: string,
+  options: LookupMealVisualOptions = {},
 ): Promise<string | null> {
   const normalized = cacheKey(title);
   if (!normalized) return null;
+  const excludeUrls = [...new Set((options.excludeUrls ?? []).filter(Boolean))];
+  const flightKey =
+    excludeUrls.length > 0
+      ? `${normalized}|alt:${excludeUrls.join("|")}`
+      : normalized;
 
-  const existing = inFlight.get(normalized);
+  const existing = inFlight.get(flightKey);
   if (existing) return existing;
 
-  const request = lookupMealVisualUrl(title).finally(() => {
-    inFlight.delete(normalized);
+  const request = lookupMealVisualUrl(title, options).finally(() => {
+    inFlight.delete(flightKey);
   });
-  inFlight.set(normalized, request);
+  inFlight.set(flightKey, request);
   return request;
 }

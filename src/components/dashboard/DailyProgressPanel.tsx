@@ -2,6 +2,7 @@
 
 import { CalorieRing } from "./CalorieRing";
 import { NumberTicker } from "@/components/magicui/number-ticker";
+import type { WeeklyDayData } from "@/hooks/useDashboardData";
 import { cn } from "@/lib/utils";
 
 interface DailyProgressPanelProps {
@@ -15,6 +16,9 @@ interface DailyProgressPanelProps {
   exerciseDuration: number;
   exerciseCompleted: number;
   exerciseTotal: number;
+  weeklyDays: WeeklyDayData[];
+  weeklyTargetCalories: number;
+  selectedDateKey: string;
 }
 
 const mealTypeOrder = ["Breakfast", "Lunch", "Snack", "Dinner"] as const;
@@ -27,6 +31,9 @@ export function DailyProgressPanel({
   exerciseDuration,
   exerciseCompleted,
   exerciseTotal,
+  weeklyDays,
+  weeklyTargetCalories,
+  selectedDateKey,
 }: DailyProgressPanelProps) {
   const completedMeals = meals.filter((m) => m.completed).length;
   const totalMeals = meals.length;
@@ -50,8 +57,17 @@ export function DailyProgressPanel({
     {} as Record<string, { total: number; completed: number }>,
   );
 
+  const maxWeeklyValue = Math.max(
+    weeklyTargetCalories,
+    ...weeklyDays.map((day) => day.caloriesConsumed ?? 0),
+    1,
+  );
+
   return (
-    <section className="rounded-2xl border border-border/70 bg-card p-4 sm:p-5">
+    <section
+      aria-label="Daily balance and this week's calories"
+      className="rounded-2xl border border-border/70 bg-card p-4 sm:p-5"
+    >
       <div className="flex items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -89,7 +105,27 @@ export function DailyProgressPanel({
         <CalorieRing consumed={caloriesConsumed} target={caloriesTarget} />
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 border-t border-border/60 pt-3.5 sm:mt-5 sm:gap-4 sm:pt-4">
+      {/* Compact summary on phones; detailed breakdown from tablet up. */}
+      <div className="mt-3 flex items-center gap-3 border-t border-border/60 pt-3 text-[11px] text-muted-foreground sm:hidden">
+        <span>
+          <span className="font-semibold text-foreground">
+            {completedMeals}/{totalMeals}
+          </span>{" "}
+          meals
+        </span>
+        <span aria-hidden="true" className="text-border">
+          ·
+        </span>
+        <span>
+          <span className="font-semibold text-foreground">
+            {exerciseCompleted}/{exerciseTotal}
+          </span>{" "}
+          exercise
+          {exerciseTotal > 0 ? ` · ${exerciseDuration} min` : ""}
+        </span>
+      </div>
+
+      <div className="mt-4 hidden grid-cols-2 gap-3 border-t border-border/60 pt-3.5 sm:mt-5 sm:grid sm:gap-4 sm:pt-4">
         <div className="min-w-0">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
@@ -147,6 +183,76 @@ export function DailyProgressPanel({
               ? `${exerciseDuration} min planned · ${Math.round(exerciseProgress)}%`
               : "No sessions scheduled"}
           </p>
+        </div>
+      </div>
+
+      {/* Weekly calories — simplified bars on phones, detailed strip on larger screens. */}
+      <div className="mt-4 border-t border-border/60 pt-3.5 sm:mt-5 sm:pt-4">
+        <div className="flex items-baseline justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground sm:text-[11px]">
+              This week
+            </p>
+            <h2 className="mt-1 hidden font-heading text-lg font-semibold tracking-tight sm:block">
+              Daily calories
+            </h2>
+          </div>
+          <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground sm:text-[11px]">
+            Target {weeklyTargetCalories.toLocaleString()} kcal
+          </span>
+        </div>
+
+        <div className="mt-3 grid grid-cols-7 gap-1 sm:mt-4 sm:gap-2">
+          {weeklyDays.map((day) => {
+            const value = day.caloriesConsumed ?? 0;
+            const height =
+              value > 0
+                ? Math.max(6, Math.round((value / maxWeeklyValue) * 100))
+                : 3;
+            const isSelected = day.date === selectedDateKey;
+            const isOver =
+              weeklyTargetCalories > 0 && value > weeklyTargetCalories;
+            return (
+              <div
+                key={day.date}
+                className="flex min-w-0 flex-col items-center gap-1"
+              >
+                <span
+                  className={cn(
+                    "hidden text-[10px] tabular-nums text-muted-foreground sm:block",
+                    isSelected && "font-medium text-foreground",
+                  )}
+                >
+                  {value > 0 ? Math.round(value).toLocaleString() : "–"}
+                </span>
+                <div
+                  className="relative flex h-10 w-full items-end justify-center rounded-md bg-muted/50 sm:h-16"
+                  title={`${day.day}: ${Math.round(value).toLocaleString()} kcal`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "w-full rounded-md transition-[height] duration-500 ease-out motion-reduce:transition-none",
+                      isOver
+                        ? "bg-amber-500/70"
+                        : isSelected
+                          ? "bg-primary"
+                          : "bg-primary/45",
+                    )}
+                    style={{ height: `${height}%` }}
+                  />
+                </div>
+                <span
+                  className={cn(
+                    "text-[10px] font-medium",
+                    isSelected ? "text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {day.day}
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>

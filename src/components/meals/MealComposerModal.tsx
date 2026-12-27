@@ -39,6 +39,7 @@ function draftSignature(draft: ComposerDraft): string {
     completed: draft.completed,
     timestamp: draft.timestamp,
     reviewedAt: draft.reviewedAt ?? null,
+    visualUrl: draft.visualUrl ?? null,
   });
 }
 
