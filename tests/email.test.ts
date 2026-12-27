@@ -216,8 +216,8 @@ describe("email templates", () => {
     expect(email.subject).toBe("Welcome to Thrive");
     expect(email.html).toContain("Hi A &lt;b&gt; &amp; Co,");
     expect(email.html).not.toContain("<b>");
-    expect(email.html).toContain("https://thrive.example/logo.png");
-    expect(email.html).toContain("https://thrive.example/mascot/thumbs-up.webp");
+    expect(email.html).toContain("https://thrive.example/email/logo.png");
+    expect(email.html).toContain("https://thrive.example/email/mascot.png");
     expect(email.html).toContain("https://thrive.example/dashboard/settings");
   });
 

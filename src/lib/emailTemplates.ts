@@ -49,8 +49,8 @@ interface LayoutInput {
 
 function renderLayout(input: LayoutInput): string {
   const appUrl = getAppUrl();
-  const logoUrl = `${escapeHtml(appUrl)}/logo.png`;
-  const mascotUrl = `${escapeHtml(appUrl)}/mascot/thumbs-up.webp`;
+  const logoUrl = `${escapeHtml(appUrl)}/email/logo.png`;
+  const mascotUrl = `${escapeHtml(appUrl)}/email/mascot.png`;
   const ctaUrl = escapeHtml(appLink(input.ctaPath));
   const secondaryUrl = input.secondaryPath
     ? escapeHtml(appLink(input.secondaryPath))
@@ -76,11 +76,11 @@ function renderLayout(input: LayoutInput): string {
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                   <tr>
                     <td align="left" style="vertical-align:middle;">
-                      <img src="${logoUrl}" width="32" height="32" alt="" style="border-radius:8px;vertical-align:middle;margin-right:8px;" />
+                      <img src="${logoUrl}" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border-radius:8px;vertical-align:middle;margin-right:8px;" />
                       <span style="font-size:18px;font-weight:700;letter-spacing:-0.02em;color:#18181b;vertical-align:middle;">Thrive</span>
                     </td>
                     <td align="right" style="vertical-align:middle;">
-                      <img src="${mascotUrl}" width="44" height="44" alt="" style="display:block;" />
+                      <img src="${mascotUrl}" width="44" height="48" alt="" style="display:block;width:44px;height:48px;" />
                     </td>
                   </tr>
                 </table>
