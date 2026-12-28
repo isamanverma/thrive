@@ -118,32 +118,34 @@ function MacroBar({
   value,
   target,
   color,
+  unit = "g",
 }: {
   label: string;
   value: number;
   target: number;
   color: string;
+  unit?: "g" | "kcal";
 }) {
-  const pct = Math.round((value / target) * 100);
+  const pct = target > 0 ? Math.round((value / target) * 100) : 0;
   const status = getMacroStatus(pct);
   const config = statusConfig[status];
   const [width, setWidth] = useState(0);
 
   useEffect(() => {
-    const timer = setTimeout(() => setWidth(Math.min(100, pct)), 80);
+    const timer = setTimeout(() => setWidth(Math.min(100, Math.max(0, pct))), 80);
     return () => clearTimeout(timer);
   }, [pct]);
 
   return (
     <div
       className="flex items-center gap-2.5 py-1"
-      title={`${label}: ${value}g of ${target}g (${pct}%)`}
+      title={`${label}: ${value.toLocaleString()} ${unit} of ${target.toLocaleString()} ${unit} (${pct}%)`}
     >
       <span className="w-[52px] shrink-0 text-[11px] font-medium text-muted-foreground">
         {label}
       </span>
       <div
-        className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+        className="h-2 flex-1 overflow-hidden rounded-full bg-muted/80"
         role="progressbar"
         aria-label={`${label} intake`}
         aria-valuemin={0}
@@ -158,13 +160,13 @@ function MacroBar({
           style={{ width: `${width}%` }}
         />
       </div>
-      <span className="flex w-[74px] shrink-0 items-center justify-end gap-1 text-right text-[11px] tabular-nums">
+      <span className="flex w-[86px] shrink-0 items-center justify-end gap-1 text-right text-[11px] tabular-nums">
         <NumberTicker
           value={value}
           decimalPlaces={Number.isInteger(value) ? 0 : 1}
           className="text-[11px] font-semibold tracking-normal text-foreground"
         />
-        <span className="text-muted-foreground">g</span>
+        <span className="text-muted-foreground">{unit}</span>
         <span
           className={cn("w-3 text-[10px] font-semibold", config.color)}
           aria-label={config.label}
@@ -379,16 +381,18 @@ export function NutritionSummary({
           <RadarChart data={radarData} cx="50%" cy="50%" outerRadius="72%">
             <PolarGrid
               stroke="currentColor"
-              className="text-border"
-              strokeOpacity={0.3}
-              strokeDasharray="3 3"
+              className="text-muted-foreground"
+              strokeOpacity={0.42}
+              strokeWidth={1}
+              strokeDasharray="2.5 3"
             />
             <PolarAngleAxis
               dataKey="subject"
+              tickLine={false}
               tick={{
                 fontSize: 11,
                 fill: "currentColor",
-                fontWeight: 500,
+                fontWeight: 600,
               }}
               className="text-muted-foreground"
             />
@@ -401,12 +405,14 @@ export function NutritionSummary({
               dataKey="value"
               stroke="currentColor"
               fill="currentColor"
-              fillOpacity={0.15}
+              fillOpacity={0.18}
               strokeWidth={2}
+              strokeLinejoin="round"
               dot={{
-                r: 3,
-                fill: "currentColor",
-                strokeWidth: 0,
+                r: 2.5,
+                fill: "var(--background)",
+                stroke: "currentColor",
+                strokeWidth: 1.5,
               }}
               animationDuration={800}
               animationEasing="ease-out"
@@ -446,6 +452,7 @@ export function NutritionSummary({
             value={stats.totalCalories}
             target={targets.calories}
             color={MACRO_COLORS.calories.bg}
+            unit="kcal"
           />
         </div>
       </div>

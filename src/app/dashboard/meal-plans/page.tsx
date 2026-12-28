@@ -441,7 +441,6 @@ export default function MealPlansPage() {
               onEditEntry={openEdit}
               onToggleEntry={(entry) => void handleToggle(entry)}
               onDeleteEntry={(entry) => handleDelete(entry)}
-              onOpenReceipt={setReceiptEntry}
               busyEntryId={busyEntryId}
             />
           </div>

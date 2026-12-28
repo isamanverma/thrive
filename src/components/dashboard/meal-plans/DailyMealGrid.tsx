@@ -18,7 +18,6 @@ interface DailyMealGridProps {
   onEditEntry: (entry: MealEntryView) => void;
   onToggleEntry: (entry: MealEntryView) => void;
   onDeleteEntry: (entry: MealEntryView) => void;
-  onOpenReceipt?: (entry: MealEntryView) => void;
   busyEntryId?: string | null;
 }
 
@@ -120,7 +119,6 @@ export function DailyMealGrid({
   onEditEntry,
   onToggleEntry,
   onDeleteEntry,
-  onOpenReceipt,
   busyEntryId,
 }: DailyMealGridProps) {
   const entriesByType = (type: MealTypeCapitalized) =>
@@ -226,7 +224,6 @@ export function DailyMealGrid({
                           onEdit={onEditEntry}
                           onToggle={onToggleEntry}
                           onDelete={onDeleteEntry}
-                          onOpenReceipt={onOpenReceipt}
                         />
                       ))
                     ) : (
@@ -325,7 +322,6 @@ export function DailyMealGrid({
                       onEdit={onEditEntry}
                       onToggle={onToggleEntry}
                       onDelete={onDeleteEntry}
-                      onOpenReceipt={onOpenReceipt}
                     />
                   ))}
                 </div>

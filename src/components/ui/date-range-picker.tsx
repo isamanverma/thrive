@@ -16,7 +16,14 @@ import {
   min,
   max,
 } from "date-fns";
-import { Calendar as CalendarIcon, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Calendar as CalendarIcon,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleAlert,
+  GripHorizontal,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -50,13 +57,21 @@ function isDateInRange(date: Date, from: Date, to: Date) {
   return d >= Math.min(f, t) && d <= Math.max(f, t);
 }
 
+const MAX_RANGE_DAYS = 7;
+
 interface DragCalendarProps {
   value: DateRange;
   onSelect: (range: DateRange) => void;
   mode: "single" | "range";
+  maxDays?: number;
 }
 
-function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
+function DragCalendar({
+  value,
+  onSelect,
+  mode,
+  maxDays = MAX_RANGE_DAYS,
+}: DragCalendarProps) {
   const [displayMonth, setDisplayMonth] = React.useState(
     () => new Date(value.from),
   );
@@ -64,12 +79,42 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
   const [dragHover, setDragHover] = React.useState<Date | null>(null);
   const [isDragging, setIsDragging] = React.useState(false);
   const [tapStart, setTapStart] = React.useState<Date | null>(null);
+  const [limitErrorNonce, setLimitErrorNonce] = React.useState(0);
   const lastTouchAtRef = React.useRef(-1_000_000);
+  const handledOnDayRef = React.useRef(false);
+  const showLimitError = limitErrorNonce > 0;
 
-  const onSelectRef = React.useRef(onSelect);
+  const flagLimitError = React.useCallback(() => {
+    setLimitErrorNonce((current) => current + 1);
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      navigator.vibrate(20);
+    }
+  }, []);
+
+  const commitRange = React.useCallback(
+    (a: Date, b: Date): boolean => {
+      const from = min([a, b]);
+      const to = max([a, b]);
+      if (differenceInDays(to, from) + 1 > maxDays) {
+        flagLimitError();
+        return false;
+      }
+      onSelect({ from, to });
+      return true;
+    },
+    [flagLimitError, maxDays, onSelect],
+  );
+
+  const commitRangeRef = React.useRef(commitRange);
   React.useEffect(() => {
-    onSelectRef.current = onSelect;
-  }, [onSelect]);
+    commitRangeRef.current = commitRange;
+  }, [commitRange]);
+
+  React.useEffect(() => {
+    if (!showLimitError) return;
+    const timer = window.setTimeout(() => setLimitErrorNonce(0), 1600);
+    return () => window.clearTimeout(timer);
+  }, [limitErrorNonce, showLimitError]);
 
   React.useEffect(() => {
     if (!isSameMonth(displayMonth, value.from)) {
@@ -81,10 +126,10 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
     if (!isDragging) return;
 
     const handleGlobalMouseUp = () => {
-      if (dragStart && dragHover) {
-        const from = min([dragStart, dragHover]);
-        const to = max([dragStart, dragHover]);
-        onSelectRef.current({ from, to });
+      if (handledOnDayRef.current) {
+        handledOnDayRef.current = false;
+      } else if (dragStart && dragHover) {
+        commitRangeRef.current(dragStart, dragHover);
       }
       setDragStart(null);
       setDragHover(null);
@@ -118,9 +163,8 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
   const handleDayMouseUp = (date: Date, e: React.MouseEvent) => {
     if (e.timeStamp - lastTouchAtRef.current < 700) return;
     if (isDragging && dragStart) {
-      const from = min([dragStart, date]);
-      const to = max([dragStart, date]);
-      onSelect({ from, to });
+      handledOnDayRef.current = true;
+      commitRange(dragStart, date);
       setDragStart(null);
       setDragHover(null);
       setIsDragging(false);
@@ -141,10 +185,9 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
       return;
     }
 
-    const from = min([tapStart, date]);
-    const to = max([tapStart, date]);
+    const start = tapStart;
     setTapStart(null);
-    onSelect({ from, to });
+    commitRange(start, date);
   };
 
   const monthStart = startOfMonth(displayMonth);
@@ -179,6 +222,11 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
     return null;
   })();
 
+  const activeRangeTooLong =
+    isDragging &&
+    activeRange !== null &&
+    differenceInDays(activeRange.to, activeRange.from) + 1 > maxDays;
+
   const getRangeInfo = (date: Date) => {
     if (!activeRange) {
       return {
@@ -202,7 +250,11 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
     Boolean(activeRange && isSameDate(activeRange.from, activeRange.to));
 
   return (
-    <div className="p-3 w-[280px]" style={{ userSelect: "none" }}>
+    <div
+      className="w-[280px] p-3"
+      style={{ userSelect: "none" }}
+      aria-label="Choose a date or drag across days to select a range"
+    >
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
         <button
@@ -229,6 +281,33 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
           Start selected — tap an end date
         </p>
       )}
+      {mode === "range" && !tapStart && showLimitError && (
+        <p
+          role="alert"
+          className="mb-2 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-destructive"
+        >
+          <CircleAlert className="size-3.5" aria-hidden="true" />
+          Select up to {maxDays} days
+        </p>
+      )}
+      {mode === "range" && !tapStart && !showLimitError && (
+        <div
+          aria-hidden="true"
+          className="mb-2 flex items-center justify-center gap-2"
+        >
+          <span className="size-1.5 rounded-full bg-primary/60" />
+          <span className="relative flex h-5 w-24 items-center justify-center rounded-full bg-primary/[0.07] ring-1 ring-inset ring-primary/15">
+            <span className="absolute inset-x-3 h-px bg-gradient-to-r from-primary/20 via-primary/50 to-primary/20" />
+            <span className="relative flex size-4 items-center justify-center rounded-full border border-primary/30 bg-background shadow-sm">
+              <GripHorizontal
+                className="size-2.5 text-primary"
+                aria-hidden="true"
+              />
+            </span>
+          </span>
+          <span className="size-1.5 rounded-full bg-primary/60" />
+        </div>
+      )}
 
       {/* Day names */}
       <div className="grid grid-cols-7 mb-2">
@@ -243,7 +322,13 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
       </div>
 
       {/* Weeks */}
-      <div className="space-y-0.5">
+      <div
+        key={limitErrorNonce}
+        className={cn(
+          "space-y-0.5 rounded-xl",
+          showLimitError && "range-shake",
+        )}
+      >
         {weeks.map((week, wi) => (
           <div key={wi} className="grid grid-cols-7">
             {week.map((date, di) => {
@@ -276,11 +361,19 @@ function DragCalendar({ value, onSelect, mode }: DragCalendarProps) {
                 );
 
               let cellClass = cn(
-                "relative flex items-center justify-center w-8 h-8 text-sm transition-colors",
-                "cursor-pointer",
+                "relative flex size-8 select-none items-center justify-center text-sm transition-colors",
+                isDragging ? "cursor-grabbing" : "cursor-crosshair",
               );
 
-              if (mode === "single") {
+              if (mode === "range" && activeRangeTooLong && inRange) {
+                cellClass = cn(
+                  "relative flex size-8 select-none items-center justify-center text-sm transition-colors",
+                  isDragging ? "cursor-grabbing" : "cursor-crosshair",
+                  "bg-destructive/10 text-destructive",
+                  (isRangeStart || isRangeEnd) &&
+                    "z-10 rounded-full bg-destructive text-white",
+                );
+              } else if (mode === "single") {
                 cellClass = cn(
                   cellClass,
                   "rounded-full",
@@ -397,11 +490,9 @@ export function DateRangePicker({
   triggerContent,
 }: DateRangePickerProps) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const [rangeDraft, setRangeDraft] = React.useState<DateRange>(value);
   const isDaily = mode ? mode === "single" : dayCount === 1;
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (nextOpen) setRangeDraft(value);
     setIsOpen(nextOpen);
   };
 
@@ -428,21 +519,10 @@ export function DateRangePicker({
     const from = min([range.from, range.to ?? range.from]);
     const to = max([range.from, range.to ?? range.from]);
     const rawDays = differenceInDays(to, from) + 1;
-    const days = Math.min(7, rawDays);
+    const days = Math.min(MAX_RANGE_DAYS, rawDays);
     const clampedTo = days < rawDays ? addDays(from, days - 1) : to;
     onChange({ from, to: clampedTo }, days);
     setIsOpen(false);
-  };
-
-  const parseDateInput = (raw: string): Date | null => {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-    if (!match) return null;
-    const parsed = new Date(
-      Number(match[1]),
-      Number(match[2]) - 1,
-      Number(match[3]),
-    );
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
   };
 
   return (
@@ -465,82 +545,20 @@ export function DateRangePicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="center">
-        <div className="flex flex-col">
-          {!isDaily && (
-            <div className="space-y-2 border-b px-3 py-2.5">
-              <span className="block text-xs font-medium text-muted-foreground">
-                Pick a start and end date, drag on the calendar, or type both
-                dates (up to 7 days)
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="min-w-0">
-                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    Start
-                  </span>
-                  <input
-                    type="date"
-                    aria-label="Start date"
-                    value={format(rangeDraft.from, "yyyy-MM-dd")}
-                    onChange={(event) => {
-                      const parsed = parseDateInput(event.target.value);
-                      if (!parsed) return;
-                      setRangeDraft((prev) => ({ ...prev, from: parsed }));
-                    }}
-                    className="h-9 w-full rounded-lg border border-input bg-background px-2 text-xs font-medium outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-                  />
-                </label>
-                <label className="min-w-0">
-                  <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    End
-                  </span>
-                  <input
-                    type="date"
-                    aria-label="End date"
-                    value={format(rangeDraft.to, "yyyy-MM-dd")}
-                    onChange={(event) => {
-                      const parsed = parseDateInput(event.target.value);
-                      if (!parsed) return;
-                      setRangeDraft((prev) => ({ ...prev, to: parsed }));
-                    }}
-                    className="h-9 w-full rounded-lg border border-input bg-background px-2 text-xs font-medium outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20"
-                  />
-                </label>
-              </div>
-            </div>
-          )}
-
-          {isDaily ? (
-            <DragCalendar
-              value={{ from: rangeDraft.from, to: rangeDraft.from }}
-              onSelect={handleSingleDateSelect}
-              mode="single"
-            />
-          ) : (
-            <DragCalendar
-              value={rangeDraft}
-              onSelect={(range) => {
-                if (!range?.from) return;
-                const from = min([range.from, range.to ?? range.from]);
-                const to = max([range.from, range.to ?? range.from]);
-                setRangeDraft({ from, to });
-              }}
-              mode="range"
-            />
-          )}
-
-          {!isDaily && (
-            <div className="border-t p-2.5">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => handleRangeSelect(rangeDraft)}
-                className="h-9 w-full rounded-full text-xs font-semibold"
-              >
-                Apply dates
-              </Button>
-            </div>
-          )}
-        </div>
+        {isDaily ? (
+          <DragCalendar
+            value={{ from: value.from, to: value.from }}
+            onSelect={handleSingleDateSelect}
+            mode="single"
+          />
+        ) : (
+          <DragCalendar
+            value={value}
+            onSelect={handleRangeSelect}
+            mode="range"
+            maxDays={MAX_RANGE_DAYS}
+          />
+        )}
       </PopoverContent>
     </Popover>
   );

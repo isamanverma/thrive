@@ -1,7 +1,7 @@
 "use client";
 
 import type { WeeklyMeals } from "./types";
-import { Bar, BarChart, XAxis, Tooltip, Cell } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, Tooltip, Cell } from "recharts";
 import {
   ChartContainer,
   ChartTooltipContent,
@@ -87,10 +87,17 @@ export function WeeklyMacroChart({
         <BarChart
           data={data}
           accessibilityLayer
-          margin={{ top: 4, right: 4, bottom: 0, left: 4 }}
-          barCategoryGap="20%"
-          barGap={1.5}
+          margin={{ top: 8, right: 4, bottom: 0, left: 4 }}
+          barCategoryGap="18%"
+          barGap={2}
         >
+          <CartesianGrid
+            vertical={false}
+            stroke="currentColor"
+            className="text-border"
+            strokeOpacity={0.7}
+            strokeDasharray="2.5 3"
+          />
           <XAxis
             dataKey="day"
             tickLine={false}
@@ -101,10 +108,10 @@ export function WeeklyMacroChart({
               fontWeight: 500,
             }}
             className="text-muted-foreground"
-            tickMargin={4}
+            tickMargin={6}
           />
           <Tooltip
-            cursor={{ fill: "var(--muted)" }}
+            cursor={{ fill: "var(--muted)", fillOpacity: 0.55 }}
             content={
               <ChartTooltipContent
                 indicator="dot"
@@ -116,13 +123,13 @@ export function WeeklyMacroChart({
             dataKey="protein"
             fill="currentColor"
             className={MACRO_COLORS.protein.chart}
-            radius={[3, 3, 0, 0]}
-            barSize={8}
+            radius={[4, 4, 1, 1]}
+            barSize={9}
           >
             {data.map((entry, index) => (
               <Cell
                 key={`protein-${index}`}
-                fillOpacity={entry.isToday ? 1 : 0.4}
+                fillOpacity={entry.isToday ? 1 : 0.36}
               />
             ))}
           </Bar>
@@ -130,13 +137,13 @@ export function WeeklyMacroChart({
             dataKey="carbs"
             fill="currentColor"
             className={MACRO_COLORS.carbs.chart}
-            radius={[3, 3, 0, 0]}
-            barSize={8}
+            radius={[4, 4, 1, 1]}
+            barSize={9}
           >
             {data.map((entry, index) => (
               <Cell
                 key={`carbs-${index}`}
-                fillOpacity={entry.isToday ? 1 : 0.4}
+                fillOpacity={entry.isToday ? 1 : 0.36}
               />
             ))}
           </Bar>
@@ -144,34 +151,32 @@ export function WeeklyMacroChart({
             dataKey="fat"
             fill="currentColor"
             className={MACRO_COLORS.fat.chart}
-            radius={[3, 3, 0, 0]}
-            barSize={8}
+            radius={[4, 4, 1, 1]}
+            barSize={9}
           >
             {data.map((entry, index) => (
               <Cell
                 key={`fat-${index}`}
-                fillOpacity={entry.isToday ? 1 : 0.4}
+                fillOpacity={entry.isToday ? 1 : 0.36}
               />
             ))}
           </Bar>
         </BarChart>
       </ChartContainer>
       {/* Legend */}
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10px] font-medium text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
+      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10px] font-medium text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
           <span
-            className={`h-1.5 w-1.5 rounded-full ${MACRO_COLORS.protein.bg}`}
+            className={`size-2 rounded-full ${MACRO_COLORS.protein.bg}`}
           />
           Protein
         </span>
-        <span className="inline-flex items-center gap-1">
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${MACRO_COLORS.carbs.bg}`}
-          />
+        <span className="inline-flex items-center gap-1.5">
+          <span className={`size-2 rounded-full ${MACRO_COLORS.carbs.bg}`} />
           Carbs
         </span>
-        <span className="inline-flex items-center gap-1">
-          <span className={`h-1.5 w-1.5 rounded-full ${MACRO_COLORS.fat.bg}`} />
+        <span className="inline-flex items-center gap-1.5">
+          <span className={`size-2 rounded-full ${MACRO_COLORS.fat.bg}`} />
           Fat
         </span>
       </div>
