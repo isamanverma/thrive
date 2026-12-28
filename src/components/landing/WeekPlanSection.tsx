@@ -96,7 +96,7 @@ export default function WeekPlanSection() {
   return (
     <section
       id="plan"
-      className="scroll-mt-20 py-16 sm:py-20 lg:py-24"
+      className="py-14 sm:py-20 lg:py-24"
       aria-labelledby="plan-title"
     >
       <div className="mx-auto w-full max-w-6xl px-5 sm:px-6 lg:px-8">
@@ -107,12 +107,12 @@ export default function WeekPlanSection() {
             </p>
             <h2
               id="plan-title"
-              className="mt-2 max-w-[18ch] font-heading text-3xl font-semibold tracking-[-0.02em] sm:text-4xl"
+              className="mt-2 max-w-[18ch] text-balance font-heading text-[1.9rem] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-4xl"
             >
               The week, planned before Monday.
             </h2>
           </div>
-          <p className="max-w-[46ch] text-[15px] leading-relaxed text-muted-foreground">
+          <p className="mt-1 max-w-[44ch] text-[15px] leading-relaxed text-muted-foreground">
             Every day holds breakfast, lunch, snack and dinner. Plan the week
             ahead, then mark meals eaten as they happen — drag a card to another
             day or slot, duplicate it, and totals follow. Planned calories stay
@@ -141,7 +141,7 @@ export default function WeekPlanSection() {
             </div>
 
             {/* Desktop week grid */}
-            <div className="hidden md:grid md:grid-cols-7">
+            <div className="hidden lg:grid lg:grid-cols-7">
               {week.map((day, index) => (
                 <div
                   key={day.short}
@@ -155,7 +155,7 @@ export default function WeekPlanSection() {
                     <span
                       className={cn(
                         "font-heading text-[13px] font-semibold",
-                        index === TODAY_INDEX && "text-primary",
+                        index === TODAY_INDEX && "text-primary dark:text-orange-400",
                       )}
                     >
                       {day.short}
@@ -191,8 +191,8 @@ export default function WeekPlanSection() {
               ))}
             </div>
 
-            {/* Mobile day picker */}
-            <div className="p-3.5 md:hidden">
+            {/* Phone / tablet day picker */}
+            <div className="p-3 lg:hidden">
               <div
                 role="group"
                 aria-label="Choose a day"
@@ -205,7 +205,7 @@ export default function WeekPlanSection() {
                     aria-pressed={index === selected}
                     onClick={() => setSelected(index)}
                     className={cn(
-                      "flex h-12 flex-col items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
+                      "flex h-12 min-w-0 flex-col items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60",
                       index === selected
                         ? "bg-primary text-primary-foreground shadow-sm"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -213,10 +213,10 @@ export default function WeekPlanSection() {
                   >
                     <span
                       className={cn(
-                        "text-[9px] font-semibold uppercase leading-none tracking-[0.1em]",
+                        "text-[10px] font-semibold uppercase leading-none tracking-[0.08em]",
                         index === selected
-                          ? "text-primary-foreground/75"
-                          : "text-muted-foreground/75",
+                          ? "text-primary-foreground/80"
+                          : "text-muted-foreground",
                       )}
                     >
                       {day.short}

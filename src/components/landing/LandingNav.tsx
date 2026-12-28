@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { SignInButton, SignUpButton, useUser } from "@clerk/nextjs";
+import { useUser } from "@clerk/nextjs";
 import { ArrowRight, Menu, X } from "lucide-react";
 
 import { ModeToggle } from "@/components/mode-toggle";
@@ -18,6 +18,7 @@ const links = [
 
 export default function LandingNav() {
   const { isLoaded, isSignedIn } = useUser();
+  const signedIn = isLoaded && isSignedIn;
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -27,13 +28,20 @@ export default function LandingNav() {
       if (event.key === "Escape") setOpen(false);
     };
 
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const onDesktop = () => {
+      if (desktop.matches) setOpen(false);
+    };
+
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKeyDown);
+    desktop.addEventListener("change", onDesktop);
 
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", onKeyDown);
+      desktop.removeEventListener("change", onDesktop);
     };
   }, [open]);
 
@@ -46,11 +54,11 @@ export default function LandingNav() {
         Skip to content
       </a>
 
-      <header className="sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-5 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-50 border-b border-border bg-background">
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="-ml-1 flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             aria-label="Thrive home"
           >
             <Image
@@ -81,19 +89,34 @@ export default function LandingNav() {
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <ModeToggle />
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <div className="hidden md:flex">
+              <ModeToggle />
+            </div>
 
-            {!isLoaded ? (
-              <span
-                aria-hidden="true"
-                className="hidden h-9 w-28 rounded-full bg-muted sm:block"
-              />
-            ) : isSignedIn ? (
+            {signedIn ? (
               <Button
                 asChild
                 size="sm"
-                className="hidden h-9 rounded-full px-4 text-sm sm:inline-flex"
+                className="h-11 rounded-full px-4 text-sm md:hidden"
+              >
+                <Link href="/dashboard">Dashboard</Link>
+              </Button>
+            ) : (
+              <Button
+                asChild
+                size="sm"
+                className="h-11 rounded-full px-4 text-sm md:hidden"
+              >
+                <Link href="/sign-up">Start free</Link>
+              </Button>
+            )}
+
+            {signedIn ? (
+              <Button
+                asChild
+                size="sm"
+                className="hidden h-9 rounded-full px-4 text-sm md:inline-flex"
               >
                 <Link href="/dashboard">
                   Open dashboard
@@ -102,31 +125,32 @@ export default function LandingNav() {
               </Button>
             ) : (
               <>
-                <SignInButton mode="modal">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="hidden h-9 rounded-full px-4 text-sm text-muted-foreground hover:bg-muted hover:text-foreground sm:inline-flex"
-                  >
-                    Sign in
-                  </Button>
-                </SignInButton>
-                <SignUpButton mode="modal">
-                  <Button
-                    size="sm"
-                    className="hidden h-9 rounded-full px-4 text-sm sm:inline-flex"
-                  >
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="hidden h-9 rounded-full px-4 text-sm text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex"
+                >
+                  <Link href="/sign-in">Sign in</Link>
+                </Button>
+                <Button
+                  asChild
+                  size="sm"
+                  className="hidden h-9 rounded-full px-4 text-sm md:inline-flex"
+                >
+                  <Link href="/sign-up">
                     Start free
                     <ArrowRight aria-hidden="true" />
-                  </Button>
-                </SignUpButton>
+                  </Link>
+                </Button>
               </>
             )}
 
             <Button
+              type="button"
               variant="ghost"
               size="icon"
-              className="size-9 rounded-full md:hidden"
+              className="size-11 rounded-full md:hidden"
               aria-expanded={open}
               aria-controls="lp-mobile-menu"
               aria-label={open ? "Close menu" : "Open menu"}
@@ -145,7 +169,7 @@ export default function LandingNav() {
       {open ? (
         <div
           id="lp-mobile-menu"
-          className="fixed inset-x-0 bottom-0 top-16 z-40 flex flex-col justify-between gap-8 overflow-y-auto bg-background px-5 pb-8 pt-6 md:hidden"
+          className="fixed inset-x-0 bottom-0 top-16 z-40 flex flex-col justify-between gap-6 overflow-y-auto bg-background px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4 md:hidden"
         >
           <nav aria-label="Mobile" className="flex flex-col">
             {links.map((link) => (
@@ -160,32 +184,42 @@ export default function LandingNav() {
             ))}
           </nav>
 
-          <div className="flex flex-col gap-2.5">
-            {!isLoaded ? null : isSignedIn ? (
-              <Button asChild className="h-11 rounded-full text-sm">
-                <Link href="/dashboard" onClick={() => setOpen(false)}>
-                  Open dashboard
-                  <ArrowRight aria-hidden="true" />
-                </Link>
-              </Button>
-            ) : (
-              <>
-                <SignUpButton mode="modal">
-                  <Button className="h-11 rounded-full text-sm">
-                    Start free
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-card px-4 py-2.5">
+              <span className="text-sm font-medium text-muted-foreground">
+                Appearance
+              </span>
+              <ModeToggle />
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              {signedIn ? (
+                <Button asChild className="h-11 rounded-full text-sm">
+                  <Link href="/dashboard" onClick={() => setOpen(false)}>
+                    Open dashboard
                     <ArrowRight aria-hidden="true" />
+                  </Link>
+                </Button>
+              ) : (
+                <>
+                  <Button asChild className="h-11 rounded-full text-sm">
+                    <Link href="/sign-up" onClick={() => setOpen(false)}>
+                      Start free
+                      <ArrowRight aria-hidden="true" />
+                    </Link>
                   </Button>
-                </SignUpButton>
-                <SignInButton mode="modal">
                   <Button
+                    asChild
                     variant="outline"
                     className="h-11 rounded-full text-sm"
                   >
-                    Sign in
+                    <Link href="/sign-in" onClick={() => setOpen(false)}>
+                      Sign in
+                    </Link>
                   </Button>
-                </SignInButton>
-              </>
-            )}
+                </>
+              )}
+            </div>
           </div>
         </div>
       ) : null}

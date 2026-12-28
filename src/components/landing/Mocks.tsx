@@ -28,7 +28,7 @@ export function WindowFrame({
     <div
       aria-hidden="true"
       className={cn(
-        "flex h-full flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm",
+        "pointer-events-none flex h-full select-none flex-col overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm",
         className,
       )}
     >
@@ -225,7 +225,7 @@ export function TodayPanel({ data }: { data: TodayData }) {
           </p>
         </div>
 
-        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="mt-2 grid grid-cols-2 gap-2">
           {MEALS.map((meal, index) => {
             const isDone = data.done.includes(meal.slot);
             const Icon = meal.icon;
@@ -254,7 +254,7 @@ export function TodayPanel({ data }: { data: TodayData }) {
                 className="story-pop flex min-h-[54px] items-start gap-2.5 rounded-xl border border-border/60 bg-background p-2.5"
                 style={popStyle}
               >
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary dark:text-orange-400">
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -366,7 +366,7 @@ export function ComposerPanel() {
               Got it. How was the toast cooked?
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              <span className="inline-flex items-baseline gap-1 rounded-full border border-primary bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+              <span className="inline-flex items-baseline gap-1 rounded-full border border-primary bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary dark:text-orange-400">
                 Buttered <span className="font-medium">+100 kcal</span>
               </span>
               <span className="inline-flex items-baseline gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-muted-foreground">

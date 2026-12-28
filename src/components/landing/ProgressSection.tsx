@@ -72,21 +72,21 @@ export default function ProgressSection() {
   return (
     <section
       id="progress"
-      className="scroll-mt-20 border-y border-border/60 bg-muted/25 py-16 sm:py-20 lg:py-24"
+      className="border-y border-border/60 bg-muted/25 py-14 sm:py-20 lg:py-24"
       aria-labelledby="progress-title"
     >
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
+      <div className="mx-auto grid w-full max-w-6xl items-center gap-8 px-5 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8">
         <Reveal className="lg:col-span-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Progress
           </p>
           <h2
             id="progress-title"
-            className="mt-2 max-w-[15ch] font-heading text-3xl font-semibold tracking-[-0.02em] sm:text-4xl"
+            className="mt-2 max-w-[15ch] text-balance font-heading text-[1.9rem] font-semibold leading-[1.08] tracking-[-0.02em] sm:text-4xl"
           >
             See the progress you actually made.
           </h2>
-          <p className="mt-3 max-w-[44ch] text-base leading-relaxed text-muted-foreground">
+          <p className="mt-3 max-w-[44ch] text-[15px] leading-relaxed text-muted-foreground sm:text-base">
             Log your weight, meals and workouts, and Thrive turns them into an
             8-week weight trend, a 30-day consistency streak, workout adherence
             and milestones.
@@ -96,7 +96,7 @@ export default function ProgressSection() {
         <Reveal className="lg:col-span-7" delay={0.08}>
           <div
             ref={chartRef}
-            className="rounded-2xl border border-border/70 bg-card p-5 shadow-sm sm:p-6"
+            className="rounded-2xl border border-border/70 bg-card p-4 shadow-sm sm:p-6"
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -137,6 +137,7 @@ export default function ProgressSection() {
                   stroke="var(--primary)"
                   strokeWidth="3"
                   strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
                   pathLength={1}
                   style={{ pathLength: pathProgress }}
                 />
@@ -146,10 +147,11 @@ export default function ProgressSection() {
                     key={weeks[index]}
                     cx={xAt(index)}
                     cy={yAt(value)}
-                    r="3.5"
+                    r="4"
                     fill="var(--card)"
                     stroke="var(--primary)"
                     strokeWidth="2.5"
+                    vectorEffect="non-scaling-stroke"
                     style={{ opacity: pathProgress }}
                   />
                 ))}
@@ -160,7 +162,7 @@ export default function ProgressSection() {
                     x={xAt(index)}
                     y={H - 8}
                     textAnchor="middle"
-                    fontSize="11"
+                    className="lp-progress-axis"
                     fill="var(--muted-foreground)"
                   >
                     {week}
@@ -169,23 +171,23 @@ export default function ProgressSection() {
               </svg>
             </div>
 
-            <div className="mt-4 grid gap-2 border-t border-border/60 pt-4 sm:grid-cols-3">
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-border/60 pt-4">
               {stats.map((stat) => {
                 const Icon = stat.icon;
                 return (
                   <div
                     key={stat.label}
-                    className="flex items-center gap-3 rounded-xl bg-muted/45 px-3 py-2.5"
+                    className="flex min-w-0 flex-col items-start gap-1.5 rounded-xl bg-muted/45 px-2.5 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:px-3"
                   >
                     <Icon
-                      className="size-4 shrink-0 text-primary dark:text-orange-400"
+                      className="size-3.5 shrink-0 text-primary dark:text-orange-400 sm:size-4"
                       aria-hidden="true"
                     />
-                    <div>
-                      <p className="font-heading text-base font-semibold leading-tight tracking-tight tabular-nums">
+                    <div className="min-w-0">
+                      <p className="font-heading text-[13px] font-semibold leading-tight tracking-tight tabular-nums sm:text-base">
                         {stat.value}
                       </p>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-[10px] leading-tight text-muted-foreground sm:text-[11px]">
                         {stat.label}
                       </p>
                     </div>

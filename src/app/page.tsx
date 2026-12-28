@@ -1,10 +1,10 @@
-import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 
+import CheckInsSection from "@/components/landing/CheckInsSection";
 import FaqSection from "@/components/landing/FaqSection";
 import FinalCta from "@/components/landing/FinalCta";
+import HeroActions from "@/components/landing/HeroActions";
 import LandingNav from "@/components/landing/LandingNav";
 import {
   TODAY_STATES,
@@ -16,7 +16,6 @@ import StorySection from "@/components/landing/StorySection";
 import TargetsSection from "@/components/landing/TargetsSection";
 import TrainingSection from "@/components/landing/TrainingSection";
 import WeekPlanSection from "@/components/landing/WeekPlanSection";
-import { Button } from "@/components/ui/button";
 import "./landing.css";
 
 const heroFacts = [
@@ -34,63 +33,40 @@ const footerLinks = [
 
 export default function LandingPage() {
   return (
-    <div data-skeleton-root="landing" className="min-h-screen bg-background text-foreground">
+    <div
+      data-skeleton-root="landing"
+      className="landing min-h-screen overflow-x-clip bg-background text-foreground"
+    >
       <LandingNav />
 
       <main id="main">
         {/* ── Hero ─────────────────────────────────────── */}
         <section aria-labelledby="hero-title">
-          <div className="mx-auto grid w-full max-w-6xl items-center gap-12 px-5 pb-16 pt-10 sm:px-6 sm:pt-14 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-12">
+          <div className="mx-auto grid w-full max-w-6xl items-center gap-6 px-5 pb-12 pt-6 sm:gap-10 sm:px-6 sm:pb-16 sm:pt-12 lg:min-h-[calc(100svh-4rem)] lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-12">
             <div className="lg:col-span-6">
               <h1
                 id="hero-title"
-                className="lp-enter max-w-[15ch] font-heading text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.03em] sm:text-5xl lg:text-[3.35rem]"
-                style={{ "--d": "40ms" } as CSSProperties}
+                className="max-w-[16ch] text-balance font-heading text-[2.05rem] font-semibold leading-[1.03] tracking-[-0.03em] sm:text-5xl lg:text-[3.35rem]"
               >
-                Your meals, workouts and daily target in one place.
+                Say what you ate. See the whole day add up.
               </h1>
-              <p
-                className="lp-enter mt-5 max-w-[48ch] text-[1.05rem] leading-relaxed text-muted-foreground"
-                style={{ "--d": "140ms" } as CSSProperties}
-              >
-                Describe what you ate in a sentence — typed or by voice.
-                Thrive turns it into calories and macros, asks food-specific
-                questions when details matter, then keeps your meals and
-                training on track all week.
+              <p className="mt-3 max-w-[46ch] text-pretty text-[15px] leading-relaxed text-muted-foreground sm:mt-5 sm:text-[1.05rem]">
+                Describe a meal in a sentence — typed or by voice. Thrive turns
+                it into calories, macros and an editable receipt, then keeps
+                your meals and training on track.
               </p>
 
-              <div
-                className="lp-enter mt-7 flex flex-wrap items-center gap-x-5 gap-y-3"
-                style={{ "--d": "220ms" } as CSSProperties}
-              >
-                <Button
-                  asChild
-                  size="lg"
-                  className="h-11 rounded-full px-6 text-sm font-semibold"
-                >
-                  <Link href="/sign-up">
-                    Start free
-                    <ArrowRight aria-hidden="true" />
-                  </Link>
-                </Button>
-                <a
-                  href="#story"
-                  className="inline-flex min-h-11 items-center rounded-md text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-                >
-                  See how it works
-                </a>
+              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mt-7 sm:gap-x-5 sm:gap-y-3">
+                <HeroActions />
               </div>
 
-              <div
-                className="lp-enter mt-10 grid max-w-md grid-cols-3 gap-4 border-t border-border pt-5"
-                style={{ "--d": "300ms" } as CSSProperties}
-              >
+              <div className="mt-5 grid max-w-md grid-cols-3 gap-3 border-t border-border pt-4 sm:mt-10 sm:gap-4 sm:pt-5">
                 {heroFacts.map((fact) => (
                   <div key={fact.value}>
-                    <p className="font-heading text-xl font-semibold tracking-tight">
+                    <p className="font-heading text-sm font-semibold tracking-tight sm:text-xl">
                       {fact.value}
                     </p>
-                    <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                    <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground sm:text-xs">
                       {fact.label}
                     </p>
                   </div>
@@ -98,21 +74,18 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div
-              className="lp-enter-card relative lg:col-span-6"
-              style={{ "--d": "120ms" } as CSSProperties}
-            >
+            <div className="lp-enter-card relative lg:col-span-6">
               <Image
                 src="/mascot/plan.webp"
                 alt=""
                 width={673}
                 height={720}
                 priority
-                sizes="(max-width: 640px) 112px, 144px"
-                className="pointer-events-none absolute left-4 top-0 z-10 h-auto w-28 drop-shadow-sm sm:w-36"
+                sizes="(max-width: 640px) 80px, (max-width: 1024px) 128px, 144px"
+                className="pointer-events-none absolute left-3 top-0 z-10 h-auto w-20 drop-shadow-sm sm:left-4 sm:w-32 lg:w-36"
               />
-              <div className="pt-[122px] sm:pt-[152px]">
-                <WindowFrame crumb="Dashboard" className="h-auto sm:h-[500px]">
+              <div className="pt-[72px] sm:pt-[128px] lg:pt-[152px]">
+                <WindowFrame crumb="Dashboard" className="h-auto">
                   <TodayPanel data={TODAY_STATES.snack} />
                 </WindowFrame>
               </div>
@@ -125,12 +98,13 @@ export default function LandingPage() {
         <TrainingSection />
         <TargetsSection />
         <ProgressSection />
+        <CheckInsSection />
         <FaqSection />
         <FinalCta />
       </main>
 
       <footer className="border-t border-border">
-        <div className="mx-auto w-full max-w-6xl px-5 py-7 sm:px-6 lg:px-8">
+        <div className="mx-auto w-full max-w-6xl px-5 py-6 sm:px-6 sm:py-7 lg:px-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <Link
               href="/"

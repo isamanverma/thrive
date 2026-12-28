@@ -247,6 +247,17 @@ body {
   }
 }
 
+.progress-axis-label,
+.lp-progress-axis {
+  font-size: 11px;
+}
+
+@media (max-width: 639px) {
+  .lp-progress-axis {
+    font-size: 18px;
+  }
+}
+
 @keyframes range-shake {
   0%,
   100% {

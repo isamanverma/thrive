@@ -73,7 +73,7 @@ html:has(.landing) {
 
 .story-stage {
   position: relative;
-  height: 560px;
+  height: min(560px, calc(100svh - 10.5rem));
 }
 
 .story-state {
@@ -140,6 +140,7 @@ html:has(.landing) {
   .story-step {
     min-height: 72vh;
     opacity: 0;
+    visibility: hidden;
     transform: translateY(10px);
     transition:
       opacity 320ms cubic-bezier(0.16, 1, 0.3, 1),
@@ -149,6 +150,7 @@ html:has(.landing) {
 
   .story-step.is-active {
     opacity: 1;
+    visibility: visible;
     transform: none;
     pointer-events: auto;
   }
