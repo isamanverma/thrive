@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
@@ -13,9 +13,15 @@ import {
   WeeklyStatsCard,
   useMealPlanData,
 } from "@/components/dashboard/meal-plans";
-import { CopyDayDialog } from "@/components/dashboard/meal-plans/CopyDayDialog";
-import { collectPlannedEntries } from "@/components/dashboard/meal-plans/mealPlanMutations";
-import type { MealEntryView } from "@/components/dashboard/meal-plans/types";
+import { useMealPlanningFlow } from "@/components/dashboard/meal-plans/hooks/useMealPlanningFlow";
+import {
+  buildCardPasteDrafts,
+  type PlannedCopyDraft,
+} from "@/components/dashboard/meal-plans/mealPlanMutations";
+import type {
+  MealEntryView,
+  MealType,
+} from "@/components/dashboard/meal-plans/types";
 import { MealComposerModal, SLOT_LABELS } from "@/components/meals";
 import { MealReceiptSheet } from "@/components/meals/MealReceiptSheet";
 import { Button } from "@/components/ui/button";
@@ -24,11 +30,13 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { useMealMutations } from "@/hooks/useMealMutations";
 import { formatMediumDate } from "@/lib/format";
 import { logger } from "@/lib/logger";
-import { addDays, toLocalDateKey } from "@/lib/mealDate";
+import { createMeal, updateMeal } from "@/lib/mealsClient";
+import { toLocalDateKey } from "@/lib/mealDate";
 import type { Slot } from "@/lib/mealEntry";
 
 interface DeleteTarget {
   ids: string[];
+  entries: MealEntryView[];
   title: string;
   description: string;
   confirmLabel: string;
@@ -45,6 +53,7 @@ export default function MealPlansPage() {
     dayCount,
     dayDates,
     dayKeys,
+    planningDayKeys,
     weeklyMeals,
     dailyEntries,
     weeklyStats,
@@ -53,6 +62,7 @@ export default function MealPlansPage() {
     isRefreshing,
     isMutating,
     loadError,
+    mealSlots,
     setViewMode,
     navigateDate,
     refresh,
@@ -60,12 +70,12 @@ export default function MealPlansPage() {
     moveSlot,
     markSlotEaten,
     unplanSlot,
-    eatSlot,
-    planLikeLastWeek,
-    copyDayToDate,
+    applyPlannedDrafts,
   } = useMealPlanData();
 
-  const mutations = useMealMutations({ onChanged: refresh });
+  const { busyIds, removeMany, toggle } = useMealMutations({
+    onChanged: refresh,
+  });
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerDate, setComposerDate] = useState(() =>
@@ -76,14 +86,194 @@ export default function MealPlansPage() {
   const [receiptEntry, setReceiptEntry] = useState<MealEntryView | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [copyDayOpen, setCopyDayOpen] = useState(false);
-  const [copyingDay, setCopyingDay] = useState(false);
-  const [planningBusy, setPlanningBusy] = useState(false);
+  const [selectedCell, setSelectedCell] = useState<{
+    dayIndex: number;
+    slot: MealType;
+  } | null>(null);
+  const [copiedCard, setCopiedCard] = useState<{
+    entries: MealEntryView[];
+  } | null>(null);
 
-  const busyEntryId =
-    mutations.busyIds.size > 0 ? Array.from(mutations.busyIds)[0] : null;
+  const busyEntryId = busyIds.size > 0 ? Array.from(busyIds)[0] : null;
   const currentDateKey = toLocalDateKey(currentDate);
-  const plannedEntries = collectPlannedEntries(weeklyMeals);
+  const gridDisabled = isMutating || isRefreshing || busyEntryId !== null;
+
+  const undoStackRef = useRef<
+    Array<{ id: number; run: () => Promise<void> | void }>
+  >([]);
+  const undoIdRef = useRef(1);
+
+  const runUndo = useCallback(async (id?: number) => {
+    const stack = undoStackRef.current;
+    const index =
+      id === undefined
+        ? stack.length - 1
+        : stack.findIndex((entry) => entry.id === id);
+    if (index < 0) return;
+    const [entry] = stack.splice(index, 1);
+    try {
+      await entry.run();
+      toast.success("Action undone");
+    } catch (error) {
+      logger.warn("meal-plans", "Failed to undo action", error);
+      toast.error("Couldn't undo that action. Please try again.");
+    }
+  }, []);
+
+  const showUndoToast = useCallback(
+    (message: string, undo: () => Promise<void> | void) => {
+      const id = undoIdRef.current++;
+      undoStackRef.current.push({ id, run: undo });
+      if (undoStackRef.current.length > 20) undoStackRef.current.shift();
+      toast.success(message, {
+        duration: 8000,
+        action: {
+          label: "Undo",
+          onClick: () => {
+            void runUndo(id);
+          },
+        },
+      });
+    },
+    [runUndo],
+  );
+
+  const restoreEntries = useCallback(
+    async (entries: MealEntryView[]) => {
+      try {
+        await Promise.all(
+          entries.map(async (entry) => {
+            const created = await createMeal({
+              date: entry.date,
+              timestamp: entry.timestamp,
+              slot: entry.slot,
+              title: entry.title,
+              ingredients: entry.ingredients,
+              macros: entry.macros,
+              assumptions: entry.assumptions,
+              visualMode: entry.visualMode,
+              completed: entry.completed,
+              ...(entry.chatNote ? { chatNote: entry.chatNote } : {}),
+            });
+            const patch: {
+              visualUrl?: string | null;
+              reviewedAt?: string | null;
+            } = {};
+            if (entry.visualUrl) patch.visualUrl = entry.visualUrl;
+            if (entry.reviewedAt) patch.reviewedAt = entry.reviewedAt;
+            if (Object.keys(patch).length > 0) {
+              await updateMeal(created.id, patch);
+            }
+          }),
+        );
+      } finally {
+        await refresh();
+      }
+    },
+    [refresh],
+  );
+
+  const deleteEntriesForUndo = useCallback(
+    async (ids: string[]) => {
+      const ok = await removeMany(ids, { showSuccessToast: false });
+      if (!ok) throw new Error("Failed to delete entries for undo");
+    },
+    [removeMany],
+  );
+
+  const handleApplyPlannedDrafts = useCallback(
+    async (drafts: PlannedCopyDraft[]): Promise<number | null> => {
+      try {
+        const created = await applyPlannedDrafts(drafts);
+        const count = created.length;
+        if (count > 0) {
+          const ids = created.map((entry) => entry.id);
+          showUndoToast(
+            `Copied ${count} ${count === 1 ? "meal" : "meals"} as planned`,
+            async () => {
+              await deleteEntriesForUndo(ids);
+            },
+          );
+        }
+        return count;
+      } catch (error) {
+        logger.warn("meal-plans", "Failed to copy day", error);
+        toast.error("Couldn't copy those meals. Please try again.");
+        return null;
+      }
+    },
+    [applyPlannedDrafts, deleteEntriesForUndo, showUndoToast],
+  );
+
+  const handleDeleteSelectedEntries = useCallback(
+    async (entries: MealEntryView[]) => {
+      if (entries.length === 0) return;
+      const count = entries.length;
+      const ok = await removeMany(
+        entries.map((entry) => entry.id),
+        { showSuccessToast: false },
+      );
+      if (!ok) return;
+      setSelectedCell(null);
+      showUndoToast(
+        `Deleted ${count} ${count === 1 ? "meal" : "meals"}`,
+        async () => {
+          await restoreEntries(entries);
+        },
+      );
+    },
+    [removeMany, restoreEntries, showUndoToast],
+  );
+
+  const planning = useMealPlanningFlow({
+    planningDayKeys,
+    weeklyMeals,
+    disabled: gridDisabled,
+    applyPlannedDrafts: handleApplyPlannedDrafts,
+  });
+
+  const handleNavigate: typeof navigateDate = useCallback(
+    (...args) => {
+      setSelectedCell(null);
+      navigateDate(...args);
+    },
+    [navigateDate],
+  );
+
+  const handleViewModeChange = useCallback(
+    (mode: "daily" | "weekly") => {
+      setSelectedCell(null);
+      setViewMode(mode);
+    },
+    [setViewMode],
+  );
+
+  const handleCopyDay = (dayIndex: number) => {
+    const result = planning.copyDay(dayIndex);
+    if (!result) return;
+    if (result.count === 0) {
+      toast.info(`${formatMediumDate(result.dateKey)} has no meals to copy.`);
+      return;
+    }
+    toast.info(
+      `Copied ${result.count} ${result.count === 1 ? "meal" : "meals"} from ${formatMediumDate(result.dateKey)}. Open another day's menu to paste.`,
+    );
+  };
+
+  const handlePasteDay = (dayIndex: number) => {
+    void planning.pasteDay(dayIndex).then((count) => {
+      if (count === 0) {
+        toast.info("Those meals are already on that day.");
+      }
+    });
+  };
+
+  const handleSelectCell = useCallback(
+    (dayIndex: number, slot: MealType) => {
+      setSelectedCell({ dayIndex, slot });
+    },
+    [],
+  );
 
   const openCreate = (dateKey: string, mealType?: string) => {
     setEditingEntry(null);
@@ -102,7 +292,7 @@ export default function MealPlansPage() {
   };
 
   const handleToggle = async (entry: MealEntryView) => {
-    await mutations.toggle(entry.id, !entry.completed, {
+    await toggle(entry.id, !entry.completed, {
       title: entry.title,
       slotLabel: SLOT_LABELS[entry.slot],
     });
@@ -111,8 +301,9 @@ export default function MealPlansPage() {
   const handleDelete = (entry: MealEntryView) => {
     setDeleteTarget({
       ids: [entry.id],
+      entries: [entry],
       title: "Delete this meal?",
-      description: "This removes the meal entry from the board. This can't be undone.",
+      description: "This removes the meal entry from the board.",
       confirmLabel: "Delete meal",
       successMessage: "Meal deleted",
     });
@@ -122,14 +313,15 @@ export default function MealPlansPage() {
     if (entries.length === 0) return;
     setDeleteTarget({
       ids: entries.map((entry) => entry.id),
+      entries,
       title:
         entries.length === 1
           ? "Delete this meal?"
           : `Delete all ${entries.length} meals in this card?`,
       description:
         entries.length === 1
-          ? `"${entries[0].title}" will be removed from the board. This can't be undone.`
-          : "Every meal in this card will be removed. This can't be undone.",
+          ? `"${entries[0].title}" will be removed from the board.`
+          : "Every meal in this card will be removed.",
       confirmLabel: entries.length === 1 ? "Delete meal" : "Delete meals",
       successMessage:
         entries.length === 1 ? "Meal deleted" : `${entries.length} meals deleted`,
@@ -138,35 +330,76 @@ export default function MealPlansPage() {
 
   const confirmDelete = async () => {
     if (!deleteTarget || deleting) return;
+    const target = deleteTarget;
     setDeleting(true);
     try {
-      const ok = await mutations.removeMany(deleteTarget.ids, {
-        successMessage: deleteTarget.successMessage,
-      });
-      if (ok) setDeleteTarget(null);
+      const ok = await removeMany(target.ids, { showSuccessToast: false });
+      if (ok) {
+        setDeleteTarget(null);
+        showUndoToast(target.successMessage, async () => {
+          await restoreEntries(target.entries);
+        });
+      }
     } finally {
       setDeleting(false);
     }
   };
 
-  const handleDuplicateCard = async (
-    dayIndex: number,
-    slot: MealEntryView["slot"],
-    options?: { asPlanned?: boolean },
+  const handleDuplicateCard = useCallback(
+    async (
+      dayIndex: number,
+      slot: MealEntryView["slot"],
+      options?: { asPlanned?: boolean },
+    ) => {
+      const entries = weeklyMeals[dayIndex]?.[slot] ?? [];
+      if (entries.length === 0) return;
+      try {
+        const copies = await duplicateSlot(dayIndex, slot, options);
+        if (copies.length > 0) {
+          const ids = copies.map((entry) => entry.id);
+          showUndoToast(
+            options?.asPlanned
+              ? `Duplicated ${SLOT_LABELS[slot].toLowerCase()} as planned`
+              : "Card duplicated",
+            async () => {
+              await deleteEntriesForUndo(ids);
+            },
+          );
+        }
+      } catch (error) {
+        logger.warn("meal-plans", "Failed to duplicate meal card", error);
+        toast.error("Couldn't duplicate that card. Please try again.");
+      }
+    },
+    [
+      deleteEntriesForUndo,
+      duplicateSlot,
+      showUndoToast,
+      weeklyMeals,
+    ],
+  );
+
+  const handleAltDropCopy = (
+    _sourceDayIndex: number,
+    _sourceSlot: MealEntryView["slot"],
+    entries: MealEntryView[],
+    targetDayIndex: number,
+    targetSlot: MealEntryView["slot"],
   ) => {
-    const entries = weeklyMeals[dayIndex]?.[slot] ?? [];
-    if (entries.length === 0) return;
-    try {
-      await duplicateSlot(dayIndex, slot, options);
-      toast.success(
-        options?.asPlanned
-          ? `Duplicated ${SLOT_LABELS[slot].toLowerCase()} as planned`
-          : "Card duplicated",
-      );
-    } catch (error) {
-      logger.warn("meal-plans", "Failed to duplicate meal card", error);
-      toast.error("Couldn't duplicate that card. Please try again.");
+    const targetDateKey = dayKeys[targetDayIndex];
+    if (!targetDateKey || entries.length === 0) return;
+    const targetExisting = weeklyMeals[targetDayIndex]?.[targetSlot] ?? [];
+    const drafts = buildCardPasteDrafts(
+      entries,
+      targetDateKey,
+      targetSlot,
+      targetExisting,
+    );
+    if (drafts.length === 0) {
+      toast.info("Those meals are already in this card.");
+      return;
     }
+    void handleApplyPlannedDrafts(drafts);
   };
 
   const handleMoveCard = async (
@@ -186,6 +419,7 @@ export default function MealPlansPage() {
         targetDayIndex,
         targetSlot,
         targetDateKey,
+        entries.map((entry) => entry.id),
       );
       toast.success(
         `Moved to ${SLOT_LABELS[targetSlot].toLowerCase()} · ${formatMediumDate(targetDateKey)}`,
@@ -193,31 +427,6 @@ export default function MealPlansPage() {
     } catch (error) {
       logger.warn("meal-plans", "Failed to move meal card", error);
       toast.error("Couldn't move that card. Please try again.");
-    }
-  };
-
-  const handleDropEat = async (
-    sourceDayIndex: number,
-    sourceSlot: MealEntryView["slot"],
-    _entries: MealEntryView[],
-    targetDayIndex: number,
-    targetSlot: MealEntryView["slot"],
-  ) => {
-    try {
-      const count = await eatSlot(
-        sourceDayIndex,
-        sourceSlot,
-        targetDayIndex,
-        targetSlot,
-      );
-      if (count > 0) {
-        toast.success(
-          `Logged to ${SLOT_LABELS[targetSlot].toLowerCase()} · ${formatMediumDate(dayKeys[targetDayIndex] ?? "")}`,
-        );
-      }
-    } catch (error) {
-      logger.warn("meal-plans", "Failed to mark card eaten", error);
-      toast.error("Couldn't mark that card eaten. Please try again.");
     }
   };
 
@@ -255,67 +464,110 @@ export default function MealPlansPage() {
     }
   };
 
-  const handlePlanLikeLastWeek = async () => {
-    if (planningBusy) return;
-    setPlanningBusy(true);
-    try {
-      const count = await planLikeLastWeek();
-      if (count > 0) {
-        toast.success(
-          `Planned ${count} ${count === 1 ? "meal" : "meals"} from last week`,
-        );
-      } else {
-        toast.info("Nothing new to copy — last week's meals are already planned.");
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest("[data-meal-card-cell]")
+      ) {
+        return;
       }
-    } catch (error) {
-      logger.warn("meal-plans", "Failed to plan like last week", error);
-      toast.error("Couldn't copy last week's meals. Please try again.");
-    } finally {
-      setPlanningBusy(false);
-    }
-  };
+      setSelectedCell(null);
+    };
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => window.removeEventListener("pointerdown", handlePointerDown);
+  }, []);
 
-  const handleCopyDay = async (targetDateKey: string) => {
-    if (copyingDay) return;
-    setCopyingDay(true);
-    try {
-      const count = await copyDayToDate(toLocalDateKey(currentDate), targetDateKey);
-      if (count > 0) {
-        toast.success(
-          `Copied ${count} ${count === 1 ? "meal" : "meals"} to ${formatMediumDate(targetDateKey)} as planned`,
-        );
-      } else {
-        toast.info("Nothing new to copy — those meals are already planned there.");
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (document.body.style.pointerEvents === "none") return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ) {
+        return;
       }
-      setCopyDayOpen(false);
-    } catch (error) {
-      logger.warn("meal-plans", "Failed to copy day", error);
-      toast.error("Couldn't copy that day. Please try again.");
-    } finally {
-      setCopyingDay(false);
-    }
-  };
+      const key = event.key.toLowerCase();
+      if (key === "escape" && selectedCell) {
+        setSelectedCell(null);
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+        return;
+      }
 
-  const handleClearPlans = () => {
-    if (plannedEntries.length === 0) return;
-    setDeleteTarget({
-      ids: plannedEntries.map((entry) => entry.id),
-      title: "Clear planned meals?",
-      description: `Removes ${plannedEntries.length} planned ${
-        plannedEntries.length === 1 ? "meal" : "meals"
-      } from this range. Eaten meals are never deleted.`,
-      confirmLabel: "Clear plans",
-      successMessage: `Cleared ${plannedEntries.length} planned ${
-        plannedEntries.length === 1 ? "meal" : "meals"
-      }`,
-    });
-  };
+      if (key === "z") {
+        if (undoStackRef.current.length === 0) return;
+        event.preventDefault();
+        void runUndo();
+        return;
+      }
 
-  const gridDisabled =
-    isMutating ||
-    isRefreshing ||
-    planningBusy ||
-    busyEntryId !== null;
+      if (viewMode !== "weekly" || !selectedCell) return;
+      const cellEntries =
+        weeklyMeals[selectedCell.dayIndex]?.[selectedCell.slot] ?? [];
+
+      if (key === "delete" || key === "backspace") {
+        if (cellEntries.length === 0) return;
+        event.preventDefault();
+        void handleDeleteSelectedEntries(cellEntries);
+        return;
+      }
+
+      if (key === "c") {
+        if (cellEntries.length === 0) return;
+        event.preventDefault();
+        setCopiedCard({ entries: cellEntries });
+        toast.info(
+          `Copied ${cellEntries.length} ${
+            cellEntries.length === 1 ? "meal" : "meals"
+          } — select a block and press Ctrl+V`,
+        );
+        return;
+      }
+
+      if (key === "v") {
+        if (!copiedCard) return;
+        const targetDateKey = dayKeys[selectedCell.dayIndex];
+        if (!targetDateKey) return;
+        const drafts = buildCardPasteDrafts(
+          copiedCard.entries,
+          targetDateKey,
+          selectedCell.slot,
+          cellEntries,
+        );
+        event.preventDefault();
+        if (drafts.length === 0) {
+          toast.info("Those meals are already in this card.");
+          return;
+        }
+        void handleApplyPlannedDrafts(drafts);
+        return;
+      }
+
+      if (key === "d") {
+        if (cellEntries.length === 0) return;
+        event.preventDefault();
+        void handleDuplicateCard(selectedCell.dayIndex, selectedCell.slot);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    copiedCard,
+    dayKeys,
+    handleApplyPlannedDrafts,
+    handleDeleteSelectedEntries,
+    handleDuplicateCard,
+    runUndo,
+    selectedCell,
+    viewMode,
+    weeklyMeals,
+  ]);
 
   if (isLoading) {
     return (
@@ -337,14 +589,26 @@ export default function MealPlansPage() {
         viewMode={viewMode}
         currentDate={currentDate}
         rangeEnd={rangeEnd}
-        plannedCount={plannedEntries.length}
-        planningDisabled={gridDisabled}
-        onViewModeChange={setViewMode}
-        onNavigate={navigateDate}
-        onLogMeal={() => openCreate(currentDateKey)}
-        onPlanLikeLastWeek={() => void handlePlanLikeLastWeek()}
-        onCopyDay={() => setCopyDayOpen(true)}
-        onClearPlans={handleClearPlans}
+        onViewModeChange={handleViewModeChange}
+        onNavigate={handleNavigate}
+        onLogMeal={() => openCreate(currentDateKey, mealSlots[0])}
+        dayMenuActions={
+          viewMode === "daily"
+            ? {
+                copiedDayKey: planning.copiedDayKey,
+                copiedDayMealCount: planning.copiedDayMealCount,
+                copiedDayLabel: planning.copiedDayKey
+                  ? formatMediumDate(planning.copiedDayKey)
+                  : null,
+                canPaste:
+                  planning.copiedDayKey !== null &&
+                  planning.copiedDayKey !== currentDateKey,
+                onCopyDay: () => handleCopyDay(0),
+                onPasteDay: () => handlePasteDay(0),
+              }
+            : null
+        }
+        planningDisabled={gridDisabled || planning.busy !== null}
       />
 
       {loadError ? (
@@ -392,6 +656,7 @@ export default function MealPlansPage() {
                 void handleDuplicateCard(dayIndex, slot, { asPlanned: true })
               }
               onDeleteEntries={(entries) => handleDeleteCard(entries)}
+              onAltDropCopy={handleAltDropCopy}
               onMoveCard={(
                 sourceDayIndex,
                 sourceSlot,
@@ -407,22 +672,19 @@ export default function MealPlansPage() {
                   targetSlot,
                 )
               }
-              onDropEat={(
-                sourceDayIndex,
-                sourceSlot,
-                entries,
-                targetDayIndex,
-                targetSlot,
-              ) =>
-                void handleDropEat(
-                  sourceDayIndex,
-                  sourceSlot,
-                  entries,
-                  targetDayIndex,
-                  targetSlot,
-                )
-              }
-              disabled={gridDisabled}
+              dayMenuActions={{
+                copiedDayKey: planning.copiedDayKey,
+                copiedDayMealCount: planning.copiedDayMealCount,
+                copiedDayLabel: planning.copiedDayKey
+                  ? formatMediumDate(planning.copiedDayKey)
+                  : null,
+                onCopyDay: handleCopyDay,
+                onPasteDay: handlePasteDay,
+              }}
+              selectedCell={selectedCell}
+              onSelectCell={handleSelectCell}
+              mealSlots={mealSlots}
+              disabled={gridDisabled || planning.busy !== null}
             />
           </div>
           {isRefreshing && (
@@ -442,6 +704,7 @@ export default function MealPlansPage() {
               onToggleEntry={(entry) => void handleToggle(entry)}
               onDeleteEntry={(entry) => handleDelete(entry)}
               busyEntryId={busyEntryId}
+              mealSlots={mealSlots}
             />
           </div>
           <div className="hidden min-h-0 w-[400px] shrink-0 overflow-y-auto overscroll-contain pb-4 lg:block">
@@ -465,6 +728,7 @@ export default function MealPlansPage() {
         }}
         date={composerDate}
         slot={composerSlot}
+        allowedSlots={mealSlots}
         initialDraft={editingEntry}
         editingId={editingEntry?.id ?? null}
         onCommitted={() => {
@@ -483,19 +747,6 @@ export default function MealPlansPage() {
         }}
       />
 
-      {copyDayOpen && (
-        <CopyDayDialog
-          open
-          onOpenChange={(open) => {
-            if (!open) setCopyDayOpen(false);
-          }}
-          sourceDateKey={currentDateKey}
-          defaultTargetDateKey={addDays(currentDateKey, 1)}
-          loading={copyingDay}
-          onConfirm={handleCopyDay}
-        />
-      )}
-
       <ConfirmDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
@@ -508,6 +759,7 @@ export default function MealPlansPage() {
         loading={deleting}
         onConfirm={confirmDelete}
       />
+
     </div>
   );
 }

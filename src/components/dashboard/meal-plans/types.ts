@@ -17,6 +17,8 @@ export interface MealDropTarget {
   slot: MealType;
   /** Dropping on the card area moves the plan; the bottom strip eats it. */
   action?: "move" | "eat";
+  /** Alt/Option-drag duplicates the card to the target instead of moving. */
+  duplicate?: boolean;
 }
 
 export interface WeeklyStats {

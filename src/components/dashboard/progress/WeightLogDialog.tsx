@@ -137,6 +137,18 @@ export function WeightLogDialog({
                 value={date}
                 max={toLocalDateKey(new Date())}
                 onChange={(event) => setDate(event.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key.toLowerCase() === "t" &&
+                    !event.ctrlKey &&
+                    !event.metaKey &&
+                    !event.altKey &&
+                    !event.shiftKey
+                  ) {
+                    event.preventDefault();
+                    setDate(toLocalDateKey(new Date()));
+                  }
+                }}
                 disabled={saving}
               />
             </div>

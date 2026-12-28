@@ -187,6 +187,7 @@ describe("GET/PATCH /api/user/preferences", () => {
     weekStartDay: 1,
     dayCount: 7,
     theme: "system",
+    mealSlots: "breakfast,lunch,snack,dinner",
   };
 
   beforeEach(() => {
@@ -207,6 +208,12 @@ describe("GET/PATCH /api/user/preferences", () => {
     const data = await res.json();
     expect(data.weekStartDay).toBe(1);
     expect(data.theme).toBe("system");
+    expect(data.mealSlots).toEqual([
+      "breakfast",
+      "lunch",
+      "snack",
+      "dinner",
+    ]);
     expect(mockInvalidateUserCache).not.toHaveBeenCalled();
   });
 
@@ -219,17 +226,42 @@ describe("GET/PATCH /api/user/preferences", () => {
 
     const badTheme = await patchPreferences(jsonRequest({ theme: "neon" }));
     expect(badTheme.status).toBe(400);
+
+    const noMealSlots = await patchPreferences(
+      jsonRequest({ mealSlots: [] }),
+    );
+    expect(noMealSlots.status).toBe(400);
+
+    const badMealSlots = await patchPreferences(
+      jsonRequest({ mealSlots: ["breakfast", "brunch"] }),
+    );
+    expect(badMealSlots.status).toBe(400);
+
+    const badMealSlotsType = await patchPreferences(
+      jsonRequest({ mealSlots: "breakfast,lunch" }),
+    );
+    expect(badMealSlotsType.status).toBe(400);
     expect(mockPrisma.userPreference.upsert).not.toHaveBeenCalled();
   });
 
   it("saves valid preferences", async () => {
     const res = await patchPreferences(
-      jsonRequest({ weekStartDay: 0, dayCount: 5, theme: "dark" }),
+      jsonRequest({
+        weekStartDay: 0,
+        dayCount: 5,
+        theme: "dark",
+        mealSlots: ["dinner", "lunch", "lunch"],
+      }),
     );
     expect(res.status).toBe(200);
     expect(mockPrisma.userPreference.upsert).toHaveBeenCalledWith({
       where: { userId: "user-1" },
-      update: { weekStartDay: 0, dayCount: 5, theme: "dark" },
+      update: {
+        weekStartDay: 0,
+        dayCount: 5,
+        theme: "dark",
+        mealSlots: "lunch,dinner",
+      },
       create: {
         userId: "user-1",
         weekStartDay: 0,
@@ -238,12 +270,14 @@ describe("GET/PATCH /api/user/preferences", () => {
         timezone: "UTC",
         emailRecap: true,
         emailReminders: true,
+        mealSlots: "lunch,dinner",
       },
     });
     const data = await res.json();
     expect(data.weekStartDay).toBe(0);
     expect(data.dayCount).toBe(5);
     expect(data.theme).toBe("dark");
+    expect(data.mealSlots).toEqual(["lunch", "dinner"]);
     expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
   });
 
@@ -290,6 +324,7 @@ describe("GET/PATCH /api/user/preferences", () => {
         timezone: "Asia/Kolkata",
         emailRecap: false,
         emailReminders: false,
+        mealSlots: "breakfast,lunch,snack,dinner",
       },
     });
     const data = await res.json();
@@ -352,6 +387,7 @@ describe("GET /api/user/export", () => {
       weekStartDay: 1,
       dayCount: 7,
       theme: "dark",
+      mealSlots: ["breakfast", "lunch", "snack", "dinner"],
     });
     expect(data.mealEntries).toHaveLength(1);
     expect(data.mealEntries[0].title).toBe("Oats");
@@ -419,6 +455,7 @@ describe("GET /api/user/export", () => {
       timezone: "Asia/Kolkata",
       emailRecap: false,
       emailReminders: true,
+      mealSlots: ["breakfast", "lunch", "snack", "dinner"],
     });
     expect(data.emailLogs).toEqual([
       {

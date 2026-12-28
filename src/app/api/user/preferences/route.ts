@@ -2,13 +2,26 @@ import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { THEME_OPTIONS } from "@/lib/profileOptions";
+import {
+  MEAL_SLOT_OPTIONS,
+  isMealSlotOption,
+  normalizeMealSlots,
+  parseMealSlots,
+  THEME_OPTIONS,
+} from "@/lib/profileOptions";
 import { invalidateUserCache } from "@/lib/redis";
 import { ensureUserForClerk } from "@/lib/userAccount";
 import { isValidTimeZone } from "@/lib/userTimeZone";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function withMealSlots<T extends { mealSlots?: unknown }>(preferences: T) {
+  return {
+    ...preferences,
+    mealSlots: normalizeMealSlots(preferences.mealSlots),
+  };
 }
 
 export async function GET() {
@@ -25,7 +38,7 @@ export async function GET() {
       create: { userId: user.id },
     });
 
-    return NextResponse.json(preferences);
+    return NextResponse.json(withMealSlots(preferences));
   } catch (error) {
     logger.error("api/preferences", "GET failed", error);
     return NextResponse.json(
@@ -51,8 +64,15 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { weekStartDay, dayCount, theme, timezone, emailRecap, emailReminders } =
-    body;
+  const {
+    weekStartDay,
+    dayCount,
+    theme,
+    timezone,
+    emailRecap,
+    emailReminders,
+    mealSlots,
+  } = body;
   const updates: {
     weekStartDay?: number;
     dayCount?: number;
@@ -60,6 +80,7 @@ export async function PATCH(request: Request) {
     timezone?: string;
     emailRecap?: boolean;
     emailReminders?: boolean;
+    mealSlots?: string;
   } = {};
 
   if (weekStartDay !== undefined) {
@@ -135,6 +156,23 @@ export async function PATCH(request: Request) {
     updates.emailReminders = emailReminders;
   }
 
+  if (mealSlots !== undefined) {
+    const validSlots =
+      Array.isArray(mealSlots) &&
+      mealSlots.length > 0 &&
+      mealSlots.every(isMealSlotOption);
+    if (!validSlots) {
+      return NextResponse.json(
+        {
+          error:
+            "mealSlots must include at least one of breakfast, lunch, snack, dinner.",
+        },
+        { status: 400 },
+      );
+    }
+    updates.mealSlots = parseMealSlots(mealSlots).join(",");
+  }
+
   try {
     const user = await ensureUserForClerk(clerkId);
 
@@ -149,11 +187,12 @@ export async function PATCH(request: Request) {
         timezone: updates.timezone ?? "UTC",
         emailRecap: updates.emailRecap ?? true,
         emailReminders: updates.emailReminders ?? true,
+        mealSlots: updates.mealSlots ?? MEAL_SLOT_OPTIONS.join(","),
       },
     });
     await invalidateUserCache(user.id);
 
-    return NextResponse.json(preferences);
+    return NextResponse.json(withMealSlots(preferences));
   } catch (error) {
     logger.error("api/preferences", "PATCH failed", error);
     return NextResponse.json(

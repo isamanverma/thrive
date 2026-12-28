@@ -47,6 +47,7 @@ function MealComposerContent({
   onClose,
   date,
   slot,
+  allowedSlots,
   initialDraft,
   editingId,
   onCommitted,
@@ -162,6 +163,7 @@ function MealComposerContent({
             draft={composer.draft}
             entryId={editingId}
             slot={composer.draft.slot}
+            allowedSlots={allowedSlots}
             onSlotChange={composer.setSlot}
             onDraftChange={(patch) => composer.updateDraft(patch)}
             onDateChange={composer.setDate}
@@ -274,6 +276,7 @@ export function MealComposerModal({
   onClose,
   date,
   slot,
+  allowedSlots,
   initialDraft,
   editingId,
   onCommitted,
@@ -291,6 +294,7 @@ export function MealComposerModal({
         onClose={onClose}
         date={date}
         slot={slot}
+        allowedSlots={allowedSlots}
         initialDraft={initialDraft}
         editingId={editingId}
         onCommitted={onCommitted}

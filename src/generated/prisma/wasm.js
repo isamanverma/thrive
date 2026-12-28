@@ -209,6 +209,7 @@ exports.Prisma.UserPreferenceScalarFieldEnum = {
   timezone: 'timezone',
   emailRecap: 'emailRecap',
   emailReminders: 'emailReminders',
+  mealSlots: 'mealSlots',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };

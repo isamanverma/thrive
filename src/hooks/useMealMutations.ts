@@ -107,7 +107,7 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
   const removeMany = useCallback(
     async (
       ids: string[],
-      options?: { successMessage?: string },
+      options?: { successMessage?: string; showSuccessToast?: boolean },
     ): Promise<boolean> => {
       if (ids.length === 0) return true;
       const freshIds = ids.filter((id) => !busyRef.current.has(id));
@@ -119,10 +119,12 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
       try {
         await Promise.all(freshIds.map((id) => deleteMeal(id)));
         await onChanged?.();
-        toast.success(
-          options?.successMessage ??
-            `${freshIds.length} ${freshIds.length === 1 ? "meal" : "meals"} deleted`,
-        );
+        if (options?.showSuccessToast !== false) {
+          toast.success(
+            options?.successMessage ??
+              `${freshIds.length} ${freshIds.length === 1 ? "meal" : "meals"} deleted`,
+          );
+        }
         return true;
       } catch (error) {
         logger.warn("meal-mutations", "Failed to delete meals", error);

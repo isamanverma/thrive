@@ -8,13 +8,23 @@ import type {
   WeeklyMeals,
 } from "./types";
 
-import { Flame } from "lucide-react";
+import { ClipboardPaste, Copy, Flame, MoreHorizontal } from "lucide-react";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toLocalDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 import { resolveDropTargetFromPoint } from "./dropTarget";
+import {
+  MealDayMacrosTooltip,
+  summarizeDayMacros,
+} from "./MealDayMacrosTooltip";
 import { MealTypeRow } from "./MealTypeRow";
 
 interface WeeklyMealGridProps {
@@ -35,7 +45,7 @@ interface WeeklyMealGridProps {
     targetDayIndex: number,
     targetSlot: MealType,
   ) => void;
-  onDropEat: (
+  onAltDropCopy?: (
     sourceDayIndex: number,
     sourceSlot: MealType,
     entries: MealEntryView[],
@@ -45,6 +55,16 @@ interface WeeklyMealGridProps {
   onDuplicateCard: (dayIndex: number, slot: MealType) => void;
   onDuplicateAsPlanned: (dayIndex: number, slot: MealType) => void;
   onDeleteEntries: (entries: MealEntryView[]) => void;
+  dayMenuActions?: {
+    copiedDayKey: string | null;
+    copiedDayMealCount: number;
+    copiedDayLabel: string | null;
+    onCopyDay: (dayIndex: number) => void;
+    onPasteDay: (dayIndex: number) => void;
+  } | null;
+  selectedCell?: { dayIndex: number; slot: MealType } | null;
+  onSelectCell?: (dayIndex: number, slot: MealType) => void;
+  mealSlots?: MealType[];
   disabled?: boolean;
 }
 
@@ -66,6 +86,19 @@ const MEAL_TYPES: MealTypeCapitalized[] = [
   "Snack",
   "Dinner",
 ];
+const ALL_MEAL_SLOTS: MealType[] = ["breakfast", "lunch", "snack", "dinner"];
+
+/**
+ * A stacked cell with duplicate copies drags one card out of the stack.
+ * Mixed, non-duplicate cards keep moving together as one card.
+ */
+function entriesForDrag(entries: MealEntryView[]): MealEntryView[] {
+  if (entries.length <= 1) return entries;
+  const uniqueTitles = new Set(
+    entries.map((entry) => entry.title.trim().toLowerCase()),
+  );
+  return uniqueTitles.size < entries.length ? [entries[0]] : entries;
+}
 
 function isSameDropTarget(
   a: MealDropTarget | null,
@@ -76,7 +109,8 @@ function isSameDropTarget(
   return (
     a.dayIndex === b.dayIndex &&
     a.slot === b.slot &&
-    (a.action ?? "move") === (b.action ?? "move")
+    (a.action ?? "move") === (b.action ?? "move") &&
+    Boolean(a.duplicate) === Boolean(b.duplicate)
   );
 }
 
@@ -116,18 +150,47 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
   onMarkEaten,
   onMarkPlanned,
   onMoveCard,
-  onDropEat,
+  onAltDropCopy,
   onDuplicateCard,
   onDuplicateAsPlanned,
   onDeleteEntries,
+  dayMenuActions = null,
+  selectedCell = null,
+  onSelectCell,
+  mealSlots,
   disabled = false,
 }: WeeklyMealGridProps) {
+  const visibleMealTypes = useMemo(() => {
+    const active = new Set(
+      mealSlots && mealSlots.length > 0 ? mealSlots : ALL_MEAL_SLOTS,
+    );
+    return MEAL_TYPES.filter((type) =>
+      active.has(type.toLowerCase() as MealType),
+    );
+  }, [mealSlots]);
   const [nativeDrag, setNativeDrag] = useState<ActiveDrag | null>(null);
   const [touchDrag, setTouchDrag] = useState<TouchDrag | null>(null);
   const [dropTarget, setDropTarget] = useState<MealDropTarget | null>(null);
+  const [dayTooltip, setDayTooltip] = useState<{
+    dayIndex: number;
+    x: number;
+    y: number;
+  } | null>(null);
 
   const nativeDragRef = useRef<ActiveDrag | null>(null);
   const touchDragRef = useRef<TouchDrag | null>(null);
+
+  const dayMacroSummaries = useMemo(
+    () =>
+      dayDates.map((_, dayIndex) => {
+        const entries = visibleMealTypes.flatMap(
+          (type) =>
+            weeklyMeals[dayIndex]?.[type.toLowerCase() as MealType] ?? [],
+        );
+        return summarizeDayMacros(entries);
+      }),
+    [dayDates, visibleMealTypes, weeklyMeals],
+  );
 
   const dayLabels = useMemo(
     () =>
@@ -143,16 +206,17 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
   }, [dayDates]);
 
   const commitMove = useCallback(
-    (drag: ActiveDrag, target: MealDropTarget) => {
-      if ((target.action ?? "move") === "eat") {
-        if (!drag.hasPlanned) return;
-        onDropEat(
-          drag.sourceDayIndex,
-          drag.sourceSlot,
-          drag.entries,
-          target.dayIndex,
-          target.slot,
-        );
+    (drag: ActiveDrag, target: MealDropTarget, duplicate = false) => {
+      if (duplicate) {
+        if (onAltDropCopy) {
+          onAltDropCopy(
+            drag.sourceDayIndex,
+            drag.sourceSlot,
+            drag.entries,
+            target.dayIndex,
+            target.slot,
+          );
+        }
         return;
       }
       if (
@@ -169,7 +233,7 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
         target.slot,
       );
     },
-    [onDropEat, onMoveCard],
+    [onAltDropCopy, onMoveCard],
   );
 
   const handleMoveMenu = useCallback(
@@ -204,7 +268,7 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
         event.preventDefault();
         return;
       }
-      const entries = weeklyMeals[dayIndex]?.[slot] ?? [];
+      const entries = entriesForDrag(weeklyMeals[dayIndex]?.[slot] ?? []);
       if (entries.length === 0) {
         event.preventDefault();
         return;
@@ -219,8 +283,9 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
       nativeDragRef.current = drag;
       setNativeDrag(drag);
       setDropTarget(null);
+      setDayTooltip(null);
       if (event.dataTransfer) {
-        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.effectAllowed = "copyMove";
         event.dataTransfer.setData(
           "text/plain",
           `${dayIndex}:${slot}:${entries.map((entry) => entry.id).join(",")}`,
@@ -245,14 +310,26 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
       const drag = nativeDragRef.current;
       if (!drag || disabled) return;
 
-      if (drag.sourceDayIndex === dayIndex && drag.sourceSlot === slot) {
+      const duplicate = event.altKey;
+      if (
+        !duplicate &&
+        drag.sourceDayIndex === dayIndex &&
+        drag.sourceSlot === slot
+      ) {
         setDropTarget((prev) => (prev === null ? prev : null));
         return;
       }
 
       event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-      const next: MealDropTarget = { dayIndex, slot, action: "move" };
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = duplicate ? "copy" : "move";
+      }
+      const next: MealDropTarget = {
+        dayIndex,
+        slot,
+        action: "move",
+        duplicate,
+      };
       setDropTarget((prev) => (isSameDropTarget(prev, next) ? prev : next));
     },
     [disabled],
@@ -267,44 +344,16 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
       const drag = nativeDragRef.current;
       if (!drag) return;
 
+      const duplicate = event.altKey;
       event.preventDefault();
       nativeDragRef.current = null;
       setNativeDrag(null);
       setDropTarget(null);
-      commitMove(drag, { dayIndex, slot, action: "move" });
-    },
-    [commitMove],
-  );
-
-  const handleEatDragOver = useCallback(
-    (
-      dayIndex: number,
-      slot: MealType,
-      event: React.DragEvent<HTMLDivElement>,
-    ) => {
-      const drag = nativeDragRef.current;
-      if (!drag || disabled || !drag.hasPlanned) return;
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-      const next: MealDropTarget = { dayIndex, slot, action: "eat" };
-      setDropTarget((prev) => (isSameDropTarget(prev, next) ? prev : next));
-    },
-    [disabled],
-  );
-
-  const handleEatDrop = useCallback(
-    (
-      dayIndex: number,
-      slot: MealType,
-      event: React.DragEvent<HTMLDivElement>,
-    ) => {
-      const drag = nativeDragRef.current;
-      if (!drag || !drag.hasPlanned) return;
-      event.preventDefault();
-      nativeDragRef.current = null;
-      setNativeDrag(null);
-      setDropTarget(null);
-      commitMove(drag, { dayIndex, slot, action: "eat" });
+      commitMove(
+        drag,
+        { dayIndex, slot, action: "move", duplicate },
+        duplicate,
+      );
     },
     [commitMove],
   );
@@ -317,7 +366,7 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
       clientY: number,
     ) => {
       if (disabled) return;
-      const entries = weeklyMeals[dayIndex]?.[slot] ?? [];
+      const entries = entriesForDrag(weeklyMeals[dayIndex]?.[slot] ?? []);
       if (entries.length === 0) return;
       const drag: TouchDrag = {
         entries,
@@ -402,11 +451,6 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
         }
       : null;
 
-  const showEatStrip = Boolean(
-    (nativeDrag && nativeDrag.hasPlanned) ||
-      (touchDrag && touchDrag.hasPlanned),
-  );
-
   const touchTotalCalories = touchDrag
     ? touchDrag.entries.reduce(
         (sum, entry) => sum + entry.macros.calories,
@@ -433,11 +477,20 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
               const isSelected = index === currentDayIndex;
               const isToday =
                 todayInCurrentWeek !== null && index === todayInCurrentWeek;
+              const dayKey = toLocalDateKey(date);
+              const weekday = date.toLocaleDateString("en-US", {
+                weekday: "short",
+              });
+              const dayName = `${weekday} ${date.getDate()}`;
+              const canPaste =
+                dayMenuActions !== null &&
+                dayMenuActions.copiedDayKey !== null &&
+                dayMenuActions.copiedDayKey !== dayKey;
               return (
                 <div
                   key={`${date.toISOString()}-${index}`}
                   className={cn(
-                    "rounded-xl px-1 py-1.5 text-center transition-colors duration-200 motion-reduce:transition-none",
+                    "group/day relative rounded-xl px-1 py-1.5 text-center transition-colors duration-200 motion-reduce:transition-none",
                     isToday
                       ? "bg-primary/10 text-primary"
                       : isSelected
@@ -445,12 +498,86 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
                         : "text-foreground",
                   )}
                 >
-                  <div className="text-[11px] font-medium opacity-75">
-                    {date.toLocaleDateString("en-US", { weekday: "short" })}
+                  <div
+                    data-day-macros-trigger={toLocalDateKey(date)}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === "touch") return;
+                      setDayTooltip({
+                        dayIndex: index,
+                        x: event.clientX,
+                        y: event.clientY,
+                      });
+                    }}
+                    onPointerMove={(event) => {
+                      if (event.pointerType === "touch") return;
+                      setDayTooltip((previous) =>
+                        previous && previous.dayIndex === index
+                          ? { ...previous, x: event.clientX, y: event.clientY }
+                          : {
+                              dayIndex: index,
+                              x: event.clientX,
+                              y: event.clientY,
+                            },
+                      );
+                    }}
+                    onPointerLeave={() => {
+                      setDayTooltip((previous) =>
+                        previous?.dayIndex === index ? null : previous,
+                      );
+                    }}
+                  >
+                    <div className="text-[11px] font-medium opacity-75">
+                      {weekday}
+                    </div>
+                    <div className="mt-0.5 text-base font-bold leading-none tabular-nums sm:text-lg">
+                      {date.getDate()}
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-base font-bold leading-none tabular-nums sm:text-lg">
-                    {date.getDate()}
-                  </div>
+                  {dayMenuActions && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          disabled={disabled}
+                          aria-label={`Actions for ${dayName}`}
+                          className="absolute right-0.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 sm:right-1"
+                        >
+                          <MoreHorizontal
+                            className="size-3.5"
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuItem
+                          disabled={disabled}
+                          onSelect={() => dayMenuActions.onCopyDay(index)}
+                          className="text-xs"
+                        >
+                          <Copy className="size-3.5" aria-hidden="true" />
+                          Copy day meals
+                        </DropdownMenuItem>
+                        {canPaste && (
+                          <DropdownMenuItem
+                            disabled={disabled}
+                            onSelect={() => dayMenuActions.onPasteDay(index)}
+                            className="text-xs"
+                          >
+                            <ClipboardPaste
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
+                            Paste{" "}
+                            {dayMenuActions.copiedDayMealCount}{" "}
+                            {dayMenuActions.copiedDayMealCount === 1
+                              ? "meal"
+                              : "meals"}{" "}
+                            from {dayMenuActions.copiedDayLabel}
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
                 </div>
               );
             })}
@@ -459,9 +586,11 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
           {/* Meal type rows */}
           <div
             className="mt-1.5 grid min-h-0 flex-1 gap-y-2"
-            style={{ gridTemplateRows: "repeat(4, minmax(0, 1fr))" }}
+            style={{
+              gridTemplateRows: `repeat(${visibleMealTypes.length}, minmax(0, 1fr))`,
+            }}
           >
-            {MEAL_TYPES.map((mealType) => (
+            {visibleMealTypes.map((mealType) => (
               <MealTypeRow
                 key={mealType}
                 mealType={mealType}
@@ -472,7 +601,8 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
                 futureDays={futureDays}
                 dropTarget={dropTarget}
                 draggingCell={draggingCell}
-                showEatStrip={showEatStrip}
+                selectedCell={selectedCell}
+                onSelectCell={onSelectCell}
                 disabled={disabled}
                 onAddEntry={onAddEntry}
                 onEditEntry={onEditEntry}
@@ -487,8 +617,6 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
                 onCardDragEnd={handleCardDragEnd}
                 onSlotDragOver={handleSlotDragOver}
                 onSlotDrop={handleSlotDrop}
-                onSlotEatDragOver={handleEatDragOver}
-                onSlotEatDrop={handleEatDrop}
                 onTouchDragStart={handleTouchDragStart}
                 onTouchDragMove={handleTouchDragMove}
                 onTouchDragEnd={handleTouchDragEnd}
@@ -498,6 +626,15 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
           </div>
         </div>
       </div>
+
+      {dayTooltip && dayMacroSummaries[dayTooltip.dayIndex] && (
+        <MealDayMacrosTooltip
+          dateKey={toLocalDateKey(dayDates[dayTooltip.dayIndex])}
+          summary={dayMacroSummaries[dayTooltip.dayIndex]}
+          x={dayTooltip.x}
+          y={dayTooltip.y}
+        />
+      )}
 
       {touchDrag &&
         typeof document !== "undefined" &&

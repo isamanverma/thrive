@@ -83,11 +83,6 @@ export function WeeklyStatsCard({ stats }: WeeklyStatsCardProps) {
           );
         })}
       </div>
-      {stats.plannedCalories > 0 && (
-        <p className="mt-1.5 px-1 text-[11px] font-medium tabular-nums text-muted-foreground">
-          +{stats.plannedCalories} kcal planned (not counted in eaten averages)
-        </p>
-      )}
     </section>
   );
 }

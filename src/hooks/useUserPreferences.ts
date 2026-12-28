@@ -1,6 +1,11 @@
 import { logger } from "@/lib/logger";
 import { useState, useEffect, useCallback } from "react";
-import { isThemeOption } from "@/lib/profileOptions";
+import {
+  MEAL_SLOT_OPTIONS,
+  isThemeOption,
+  normalizeMealSlots,
+  type MealSlotOption,
+} from "@/lib/profileOptions";
 
 export interface UserPreferences {
   weekStartDay: number;
@@ -8,6 +13,7 @@ export interface UserPreferences {
   timezone: string;
   emailRecap: boolean;
   emailReminders: boolean;
+  mealSlots: MealSlotOption[];
 }
 
 const DEFAULT_PREFERENCES: UserPreferences = {
@@ -16,6 +22,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   timezone: "UTC",
   emailRecap: true,
   emailReminders: true,
+  mealSlots: [...MEAL_SLOT_OPTIONS],
 };
 
 const PREFS_CACHE_KEY = "user_prefs_cache";
@@ -45,6 +52,7 @@ function normalizePreferences(data: Partial<UserPreferences>): UserPreferences {
       typeof data.emailReminders === "boolean"
         ? data.emailReminders
         : DEFAULT_PREFERENCES.emailReminders,
+    mealSlots: normalizeMealSlots(data.mealSlots),
   };
 }
 

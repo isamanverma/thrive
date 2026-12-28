@@ -59,6 +59,7 @@ export interface MealComposerModalProps {
   onClose: () => void;
   date: string;
   slot?: Slot;
+  allowedSlots?: Slot[];
   initialDraft?: ComposerInitialDraft | null;
   editingId?: string | null;
   onCommitted?: (entry: MealEntryView) => void;

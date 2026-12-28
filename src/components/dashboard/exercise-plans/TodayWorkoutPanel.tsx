@@ -17,6 +17,7 @@ import {
   type ExercisePlanItemView,
   type ExercisePlanView,
 } from "@/lib/exercisePlans";
+import { useTodayShortcut } from "@/hooks/useTodayShortcut";
 import { toLocalDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 
@@ -68,6 +69,7 @@ export function TodayWorkoutPanel({
   const prefersReducedMotion = useReducedMotion();
   const todayIndex = (today.getDay() + 6) % 7;
   const [selectedDay, setSelectedDay] = useState(todayIndex);
+  useTodayShortcut(() => setSelectedDay(todayIndex));
 
   const weekDates = DAY_NAMES.map((_, index) => {
     const monday = new Date(today);

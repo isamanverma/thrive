@@ -23,7 +23,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
-import { THEME_OPTIONS, type ThemeOption } from "@/lib/profileOptions";
+import {
+  MEAL_SLOT_OPTIONS,
+  THEME_OPTIONS,
+  type MealSlotOption,
+  type ThemeOption,
+} from "@/lib/profileOptions";
 
 import SettingsLoading from "./loading";
 
@@ -217,6 +222,17 @@ export default function SettingsPage() {
     await savePreference({ [key]: !preferences[key] });
   };
 
+  const handleToggleMealSlot = async (slot: MealSlotOption) => {
+    const enabled = preferences.mealSlots.includes(slot);
+    const next = enabled
+      ? preferences.mealSlots.filter((item) => item !== slot)
+      : MEAL_SLOT_OPTIONS.filter(
+          (item) => item === slot || preferences.mealSlots.includes(item),
+        );
+    if (next.length === 0) return;
+    await savePreference({ mealSlots: next });
+  };
+
   const handleExport = async () => {
     setExportStatus("saving");
     try {
@@ -324,6 +340,7 @@ export default function SettingsPage() {
                 onToggleEmailPreference={(key) =>
                   void handleToggleEmailPreference(key)
                 }
+                onToggleMealSlot={(slot) => void handleToggleMealSlot(slot)}
               />
               <DataSection
                 email={user.email}

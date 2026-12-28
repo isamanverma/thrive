@@ -1,9 +1,15 @@
 "use client";
 
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Check, Monitor, Moon, Sun } from "lucide-react";
 
 import type { UserPreferences } from "@/hooks/useUserPreferences";
-import { WEEK_START_DAYS, type ThemeOption } from "@/lib/profileOptions";
+import {
+  MEAL_SLOT_LABELS,
+  MEAL_SLOT_OPTIONS,
+  WEEK_START_DAYS,
+  type MealSlotOption,
+  type ThemeOption,
+} from "@/lib/profileOptions";
 import { cn } from "@/lib/utils";
 
 import { SectionHeading } from "./SectionHeading";
@@ -25,6 +31,7 @@ export function PreferencesSection({
   onWeekStartChange,
   onThemeChange,
   onToggleEmailPreference,
+  onToggleMealSlot,
 }: {
   preferences: UserPreferences;
   preferencesLoading: boolean;
@@ -35,6 +42,7 @@ export function PreferencesSection({
   onWeekStartChange: (value: number) => void;
   onThemeChange: (value: ThemeOption) => void;
   onToggleEmailPreference: (key: "emailRecap" | "emailReminders") => void;
+  onToggleMealSlot: (slot: MealSlotOption) => void;
 }) {
   return (
     <section className="py-6">
@@ -101,6 +109,67 @@ export function PreferencesSection({
             ]}
           />
         </div>
+      </div>
+
+      <div className="mt-5 border-t border-border/60 pt-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <p className="text-[13px] font-medium text-muted-foreground">
+            Meal sections
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            Shown on your meal chart
+          </p>
+        </div>
+        <div
+          role="group"
+          aria-label="Meal sections"
+          className="mt-2 flex flex-wrap gap-2"
+        >
+          {MEAL_SLOT_OPTIONS.map((slot) => {
+            const enabled = preferences.mealSlots.includes(slot);
+            const isLastEnabled =
+              enabled && preferences.mealSlots.length === 1;
+            return (
+              <button
+                key={slot}
+                type="button"
+                aria-pressed={enabled}
+                disabled={preferencesLoading || isLastEnabled}
+                title={
+                  isLastEnabled
+                    ? "Keep at least one meal section on"
+                    : undefined
+                }
+                onClick={() => onToggleMealSlot(slot)}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-60",
+                  enabled
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border/70 bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "flex size-4 items-center justify-center rounded-full border transition-colors",
+                    enabled
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border/80 bg-background",
+                  )}
+                >
+                  {enabled && (
+                    <Check className="size-2.5" strokeWidth={3} aria-hidden="true" />
+                  )}
+                </span>
+                {MEAL_SLOT_LABELS[slot]}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+          Turn off sections you don&apos;t use — only enabled rows appear on
+          the meal plan board.
+        </p>
       </div>
 
       <div className="mt-5 grid min-w-0 gap-4 border-t border-border/60 pt-4 sm:grid-cols-2">

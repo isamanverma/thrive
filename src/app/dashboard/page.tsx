@@ -25,8 +25,10 @@ import { DesktopHeaderNotifications } from "@/components/dashboard/HeaderNotific
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { useDashboardData } from "@/hooks/useDashboardData";
+import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { toLocalDateKey } from "@/lib/mealDate";
 import type { MealEntryView, Slot } from "@/lib/mealEntry";
+import { MEAL_SLOT_OPTIONS } from "@/lib/profileOptions";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 
@@ -59,6 +61,16 @@ export default function DashboardPage() {
     toggleExercise,
     busyExerciseIds,
   } = useDashboardData(selectedDate);
+  const { preferences, isLoading: preferencesLoading } = useUserPreferences();
+  const enabledMealSlots = useMemo(() => {
+    const active = preferencesLoading
+      ? MEAL_SLOT_OPTIONS
+      : preferences.mealSlots;
+    const set = new Set<string>(active);
+    const visible = mealSlots.filter((item) => set.has(item.slot));
+    return visible.length > 0 ? visible : mealSlots;
+  }, [preferences.mealSlots, preferencesLoading]);
+
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerSlot, setComposerSlot] = useState<Slot | undefined>(undefined);
   const [editingEntry, setEditingEntry] = useState<MealEntryView | null>(null);
@@ -116,8 +128,12 @@ export default function DashboardPage() {
     .reduce((sum, meal) => sum + meal.calories, 0);
 
   const openCreate = (slot?: Slot) => {
+    const inferred = inferSlot(selectedDate);
+    const fallback = enabledMealSlots.some((item) => item.slot === inferred)
+      ? inferred
+      : enabledMealSlots[0]?.slot ?? "breakfast";
     setEditingEntry(null);
-    setComposerSlot(slot ?? inferSlot(selectedDate));
+    setComposerSlot(slot ?? fallback);
     setComposerOpen(true);
   };
 
@@ -154,22 +170,6 @@ export default function DashboardPage() {
       >
         <div className="grid shrink-0 grid-cols-1 items-center gap-2.5 border-b border-border/60 pb-3 lg:grid-cols-[1fr_auto_1fr]">
           <h1 className="sr-only">Dashboard</h1>
-          <div className="hidden justify-end lg:col-start-1 lg:row-start-1 lg:flex">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedDate(new Date())}
-              aria-hidden={isTodayFn(selectedDate) || undefined}
-              tabIndex={isTodayFn(selectedDate) ? -1 : undefined}
-              className={cn(
-                "h-9 rounded-full px-3 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary",
-                isTodayFn(selectedDate) && "invisible pointer-events-none",
-              )}
-            >
-              Today
-            </Button>
-          </div>
           <div className="flex justify-center lg:col-start-2 lg:row-start-1">
             <DashboardDateNav
               selectedDate={selectedDate}
@@ -290,9 +290,9 @@ export default function DashboardPage() {
 
           <div className="min-h-0 flex-1 lg:overflow-y-auto lg:pr-1">
             <div>
-              {mealSlots.map(({ label, slot, icon: SlotIcon }, index) => {
+              {enabledMealSlots.map(({ label, slot, icon: SlotIcon }, index) => {
                 const slotMeals = mealGroups[label];
-                const isLast = index === mealSlots.length - 1;
+                const isLast = index === enabledMealSlots.length - 1;
                 const completedInSlot = slotMeals.filter(
                   (meal) => meal.completed,
                 ).length;
@@ -529,6 +529,7 @@ export default function DashboardPage() {
         }}
         date={toLocalDateKey(selectedDate)}
         slot={composerSlot}
+        allowedSlots={preferencesLoading ? undefined : preferences.mealSlots}
         initialDraft={editingEntry}
         editingId={editingEntry?.id ?? null}
         onCommitted={() => {

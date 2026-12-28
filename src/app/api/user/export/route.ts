@@ -4,6 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import { computeTargets, resolveEffectiveWeight } from "@/lib/nutritionTargets";
 import { toNotificationView } from "@/lib/notifications";
+import { normalizeMealSlots } from "@/lib/profileOptions";
 
 export async function GET() {
   const { userId: clerkId } = await auth();
@@ -93,6 +94,7 @@ export async function GET() {
             timezone: preferences.timezone,
             emailRecap: preferences.emailRecap,
             emailReminders: preferences.emailReminders,
+            mealSlots: normalizeMealSlots(preferences.mealSlots),
           }
         : null,
       progress: progress.map((row) => ({

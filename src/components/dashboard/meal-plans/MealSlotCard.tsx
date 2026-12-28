@@ -63,10 +63,10 @@ interface MealSlotCardProps {
   isToday?: boolean;
   isFuture?: boolean;
   isDropTarget?: boolean;
-  isEatDropTarget?: boolean;
   isDragging?: boolean;
-  showEatStrip?: boolean;
   disabled?: boolean;
+  selected?: boolean;
+  onSelect?: () => void;
   onAdd: () => void;
   onEditEntry: (entry: MealEntryView) => void;
   onOpenReceipt?: (entry: MealEntryView) => void;
@@ -84,8 +84,6 @@ interface MealSlotCardProps {
   onTouchDragCancel: () => void;
   onDragOver: (event: React.DragEvent<HTMLDivElement>) => void;
   onDrop: (event: React.DragEvent<HTMLDivElement>) => void;
-  onEatDragOver?: (event: React.DragEvent<HTMLDivElement>) => void;
-  onEatDrop?: (event: React.DragEvent<HTMLDivElement>) => void;
 }
 
 function MealSlotCardInner({
@@ -97,10 +95,10 @@ function MealSlotCardInner({
   isToday = false,
   isFuture = false,
   isDropTarget = false,
-  isEatDropTarget = false,
   isDragging = false,
-  showEatStrip = false,
   disabled = false,
+  selected = false,
+  onSelect,
   onAdd,
   onEditEntry,
   onOpenReceipt,
@@ -118,8 +116,6 @@ function MealSlotCardInner({
   onTouchDragCancel,
   onDragOver,
   onDrop,
-  onEatDragOver,
-  onEatDrop,
 }: MealSlotCardProps) {
   const eatenCalories = entries
     .filter((entry) => entry.completed)
@@ -130,6 +126,22 @@ function MealSlotCardInner({
   const hasEntries = entries.length > 0;
   const singleEntry = entries.length === 1;
   const primaryEntry = entries[0];
+  const groupedEntries: Array<{ entry: MealEntryView; count: number }> = [];
+  const groupedByTitle = new Map<
+    string,
+    { entry: MealEntryView; count: number }
+  >();
+  for (const entry of entries) {
+    const key = entry.title.trim().toLowerCase();
+    const existing = groupedByTitle.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      const group = { entry, count: 1 };
+      groupedByTitle.set(key, group);
+      groupedEntries.push(group);
+    }
+  }
   const hasPlanned = entries.some((entry) => !entry.completed);
   const hasEaten = entries.some((entry) => entry.completed);
   const allPlanned = hasEntries && !hasEaten;
@@ -353,21 +365,46 @@ function MealSlotCardInner({
     </span>
   );
 
+  const stackLayerCount = hasEntries
+    ? Math.min(entries.length - 1, 4)
+    : 0;
+
   return (
-    <>
+    <div className="relative h-full w-full">
+      {Array.from({ length: stackLayerCount }, (_, layerIndex) => {
+        const depth = layerIndex + 1;
+        const direction = depth % 2 === 1 ? 1 : -1;
+        const angle = direction * (4.2 + (depth - 1) * 1.4);
+        const offsetX = direction * (9 + (depth - 1) * 2);
+        const offsetY = 5 + (depth - 1) * 1.5;
+        const scale = 1 - depth * 0.015;
+        return (
+          <div
+            key={depth}
+            data-stack-layer={depth}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-2xl border border-foreground/20 bg-foreground/20 shadow-[0_12px_28px_-12px_rgba(15,23,42,0.45)]"
+            style={{
+              zIndex: 10 - depth,
+              transform: `translate(${offsetX}px, ${offsetY}px) rotate(${angle}deg) scale(${scale})`,
+            }}
+          />
+        );
+      })}
       <ContextMenu>
         <ContextMenuTrigger asChild disabled={disabled || !hasEntries}>
           <div
             role="group"
             tabIndex={hasEntries && !disabled ? 0 : -1}
             data-meal-state={allPlanned ? "planned" : "eaten"}
+            data-selected={selected || undefined}
             aria-label={
               hasEntries
                 ? `${mealType} for day ${dayIndex + 1}: ${entries.length} ${
                     entries.length === 1 ? "entry" : "entries"
                   }, ${allPlanned ? "planned" : "eaten"}, ${
                     allPlanned ? plannedCalories : eatenCalories
-                  } kcal. Press Enter to view this meal; use the actions menu to add, eat, move, edit or delete.`
+                  } kcal.${selected ? " Selected." : ""} Press Enter to view this meal; use the actions menu to add, eat, move, edit or delete.`
                 : undefined
             }
             data-drop-day-index={dayIndex}
@@ -416,13 +453,17 @@ function MealSlotCardInner({
               ) {
                 return;
               }
-              // Clicking an existing card views/edits it; adding another meal
-              // lives in the actions menu so cards never silently become "log meal".
+              if (!selected && onSelect) {
+                onSelect();
+                return;
+              }
+              // A selected card opens on the next click (or Enter); adding
+              // another meal lives in the actions menu.
               if (singleEntry) onEditEntry(primaryEntry);
               else setEntriesDialogOpen(true);
             }}
             className={cn(
-              "group/slot relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border text-left transition-[border-color,background-color,box-shadow,opacity,transform] duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background motion-reduce:transition-none",
+              "group/slot relative z-10 flex h-full min-h-0 w-full flex-col overflow-hidden rounded-2xl border text-left transition-[border-color,background-color,box-shadow,opacity,transform] duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-1 focus-visible:ring-offset-background motion-reduce:transition-none",
               hasEntries
                 ? allPlanned
                   ? "border-dashed border-border/80 bg-muted/20 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
@@ -430,11 +471,11 @@ function MealSlotCardInner({
                 : "border-dashed border-border/70 bg-muted/15 hover:border-primary/40 hover:bg-muted/30",
               isDropTarget &&
                 "border-solid border-primary bg-primary/10 ring-2 ring-inset ring-primary/35",
-              isEatDropTarget &&
-                "border-solid border-emerald-500 ring-2 ring-inset ring-emerald-500/50",
-              isToday && !isDropTarget && !isEatDropTarget && "border-primary/60 ring-1 ring-primary/15",
+              isToday && !isDropTarget && "border-primary/60 ring-1 ring-primary/15",
               hasEntries && !disabled && "cursor-grab active:cursor-grabbing",
               isDragging && "opacity-45 ring-2 ring-primary/35",
+              selected &&
+                "ring-2 ring-primary ring-offset-2 ring-offset-background",
               isPressing && !isDragging && "border-primary/50",
               disabled && "opacity-60",
             )}
@@ -468,12 +509,17 @@ function MealSlotCardInner({
                     <MealIcon className="h-3 w-3" aria-hidden="true" />
                   )}
                 </span>
+                {entries.length > 1 && (
+                  <span
+                    title={`${entries.length} cards stacked`}
+                    className="absolute left-10 top-2 z-10 inline-flex h-6 items-center rounded-full bg-black/50 px-1.5 text-[10px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md"
+                  >
+                    ×{entries.length}
+                  </span>
+                )}
 
                 <div
-                  className={cn(
-                    "relative z-10 flex min-h-0 flex-1 flex-col justify-end p-2.5 pt-9",
-                    showEatStrip && "pb-11",
-                  )}
+                  className="relative z-10 flex min-h-0 flex-1 flex-col justify-end p-2.5 pt-9"
                 >
                   <div className="mb-1.5 space-y-0.5">
                     {singleEntry ? (
@@ -489,24 +535,29 @@ function MealSlotCardInner({
                       </div>
                     ) : (
                       <>
-                        {entries.slice(0, 2).map((entry) => (
+                        {groupedEntries.slice(0, 2).map((group) => (
                           <div
-                            key={entry.id}
+                            key={group.entry.id}
                             className="flex items-center gap-1.5"
                           >
-                            {entry.completed ? (
+                            {group.entry.completed ? (
                               <Check className="h-2.5 w-2.5 shrink-0 text-white" aria-hidden="true" />
                             ) : (
                               <CalendarDays className="h-2.5 w-2.5 shrink-0 text-white" aria-hidden="true" />
                             )}
-                            <p className="truncate text-[11px] font-semibold leading-[1.2] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.65)]">
-                              {entry.title}
+                            <p className="min-w-0 truncate text-[11px] font-semibold leading-[1.2] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.65)]">
+                              {group.entry.title}
+                              {groupedEntries.length > 1 && group.count > 1 && (
+                                <span className="ml-1 text-[9px] font-semibold text-white/80">
+                                  ×{group.count}
+                                </span>
+                              )}
                             </p>
                           </div>
                         ))}
-                        {entries.length > 2 && (
+                        {groupedEntries.length > 2 && (
                           <p className="pl-4 text-[9px] font-medium text-white">
-                            +{entries.length - 2} more
+                            +{groupedEntries.length - 2} more
                           </p>
                         )}
                       </>
@@ -607,17 +658,21 @@ function MealSlotCardInner({
                 </div>
               </>
             ) : (
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={onAdd}
+              <div
+                role="group"
                 aria-label={`${isFuture ? "Plan" : "Add"} ${mealType.toLowerCase()} for ${dayLabels[dayIndex] ?? `day ${dayIndex + 1}`}`}
+                onClick={() => {
+                  if (!disabled) onSelect?.();
+                }}
                 className={cn(
-                  "group flex h-full min-h-0 w-full flex-col items-center justify-center rounded-2xl p-2 text-muted-foreground transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
+                  "group relative z-10 flex h-full min-h-0 w-full flex-col items-center justify-center rounded-2xl p-2 text-muted-foreground transition-colors duration-150 motion-reduce:transition-none",
                   isToday &&
                     !isDropTarget &&
                     "bg-primary/5 ring-1 ring-inset ring-primary/25",
                   isDropTarget && "bg-primary/5",
+                  selected &&
+                    "bg-primary/5 ring-2 ring-inset ring-primary/45",
+                  disabled && "opacity-50",
                 )}
               >
                 {isDropTarget ? (
@@ -625,7 +680,16 @@ function MealSlotCardInner({
                     Drop here
                   </span>
                 ) : (
-                  <span className="flex size-9 items-center justify-center rounded-full bg-background/60 text-muted-foreground shadow-sm ring-1 ring-border/60 transition-transform group-hover:scale-105 group-hover:text-primary">
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      onAdd();
+                    }}
+                    aria-label={`${isFuture ? "Plan" : "Add"} ${mealType.toLowerCase()} for ${dayLabels[dayIndex] ?? `day ${dayIndex + 1}`}`}
+                    className="flex size-9 items-center justify-center rounded-full bg-background/60 text-muted-foreground shadow-sm ring-1 ring-border/60 transition-transform hover:scale-105 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50"
+                  >
                     <svg
                       viewBox="0 0 24 24"
                       className="size-4"
@@ -637,37 +701,11 @@ function MealSlotCardInner({
                     >
                       <path d="M12 5v14M5 12h14" />
                     </svg>
-                  </span>
+                  </button>
                 )}
-              </button>
-            )}
-
-            {showEatStrip && (
-              <div
-                data-eat-strip
-                data-eat-day-index={dayIndex}
-                data-eat-slot={mealKey}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-                  onEatDragOver?.(event);
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onEatDrop?.(event);
-                }}
-                className={cn(
-                  "absolute inset-x-0 bottom-0 z-30 flex h-9 items-center justify-center gap-1 bg-emerald-500 text-[10px] font-semibold uppercase tracking-wide text-white shadow-[0_-4px_12px_rgba(0,0,0,0.25)] transition-colors",
-                  isEatDropTarget &&
-                    "bg-emerald-400 ring-2 ring-inset ring-white/80",
-                )}
-              >
-                <Check className="size-3" aria-hidden="true" />
-                Ate it ✓
               </div>
             )}
+
           </div>
         </ContextMenuTrigger>
 
@@ -690,7 +728,7 @@ function MealSlotCardInner({
         onOpenChange={setEntriesDialogOpen}
         actions={menuActions}
       />
-    </>
+    </div>
   );
 }
 

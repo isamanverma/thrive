@@ -127,6 +127,7 @@ model UserPreference {
   timezone       String   @default("UTC")
   emailRecap     Boolean  @default(true)
   emailReminders Boolean  @default(true)
+  mealSlots      String   @default("breakfast,lunch,snack,dinner")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -1,4 +1,4 @@
-import { addDays, toLocalSlotTimestamp } from "@/lib/mealDate";
+import { toLocalSlotTimestamp } from "@/lib/mealDate";
 import type {
   Assumption,
   Ingredient,
@@ -164,9 +164,14 @@ export function planSlotMove(
   targetSlot: MealType,
   targetDateKey: string,
   now = Date.now(),
+  options?: { entryIds?: string[] },
 ): SlotMovePlan | null {
-  const sourceEntries =
+  const allSourceEntries =
     weeklyMeals[sourceDayIndex]?.[sourceSlot] ?? [];
+  const entryIdSet = options?.entryIds ? new Set(options.entryIds) : null;
+  const sourceEntries = entryIdSet
+    ? allSourceEntries.filter((entry) => entryIdSet.has(entry.id))
+    : allSourceEntries;
   if (sourceEntries.length === 0) return null;
   if (sourceDayIndex === targetDayIndex && sourceSlot === targetSlot) {
     return null;
@@ -175,7 +180,9 @@ export function planSlotMove(
   const next: WeeklyMeals = { ...weeklyMeals };
 
   const sourceDay = { ...(next[sourceDayIndex] ?? {}) };
-  sourceDay[sourceSlot] = [];
+  sourceDay[sourceSlot] = entryIdSet
+    ? allSourceEntries.filter((entry) => !entryIdSet.has(entry.id))
+    : [];
   next[sourceDayIndex] = sourceDay;
 
   const targetDay = { ...(next[targetDayIndex] ?? {}) };
@@ -380,31 +387,71 @@ export function buildCopyDayDrafts(
 }
 
 /**
- * Plan this week like last week: map each previous-week entry forward by 7
- * days into target dates, skipping meals already present on the target date
- * (same slot + title). Duplicate source entries collapse to one draft.
+ * Copy a day's meals to several target dates as planned. Each target date is
+ * deduped independently against existing meals, so the same source meal can be
+ * added to multiple days while repeated runs stay idempotent.
  */
-export function buildPlanLikeLastWeekDrafts(
-  previousEntries: MealEntryView[],
+export function buildCopyDayDraftsToDates(
+  sourceEntries: MealEntryView[],
   targetDateKeys: string[],
   existingEntries: MealEntryView[],
   options?: {
     slotTimestamp?: (dateKey: string, slot: MealType) => string;
   },
 ): PlannedCopyDraft[] {
-  const targets = new Set(targetDateKeys);
-  return buildPlannedDrafts(
-    [...previousEntries].sort((a, b) => {
-      const byDate = a.date.localeCompare(b.date);
-      return byDate !== 0
-        ? byDate
-        : a.timestamp.localeCompare(b.timestamp);
-    }),
-    (entry) => {
-      const candidate = addDays(entry.date, 7);
-      return targets.has(candidate) ? candidate : null;
-    },
-    existingEntries,
-    options,
+  const uniqueTargets = Array.from(new Set(targetDateKeys));
+  return uniqueTargets.flatMap((targetDateKey) =>
+    buildCopyDayDrafts(sourceEntries, targetDateKey, existingEntries, options),
   );
+}
+
+/**
+ * Copy one card's meals into a target day/slot as planned. Existing meals in
+ * the target card with the same slot + title are skipped (idempotent paste).
+ */
+export function buildCardPasteDrafts(
+  sourceEntries: MealEntryView[],
+  targetDateKey: string,
+  targetSlot: MealType,
+  existingEntries: MealEntryView[],
+  options?: {
+    slotTimestamp?: (dateKey: string, slot: MealType) => string;
+  },
+): PlannedCopyDraft[] {
+  const slotTimestamp =
+    options?.slotTimestamp ??
+    ((dateKey: string, slot: MealType) =>
+      toLocalSlotTimestamp(dateKey, slot));
+  const seen = new Set(
+    existingEntries.map((entry) =>
+      copyDraftKey(entry.date, entry.slot, entry.title),
+    ),
+  );
+  const drafts: PlannedCopyDraft[] = [];
+
+  for (const source of [...sourceEntries].sort((a, b) =>
+    a.timestamp.localeCompare(b.timestamp),
+  )) {
+    const title = source.title.trim();
+    if (!title) continue;
+    const key = copyDraftKey(targetDateKey, targetSlot, title);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const draft: PlannedCopyDraft = {
+      date: targetDateKey,
+      timestamp: slotTimestamp(targetDateKey, targetSlot),
+      slot: targetSlot,
+      title,
+      ingredients: source.ingredients,
+      macros: source.macros,
+      assumptions: source.assumptions ?? [],
+      visualMode: "none",
+      sourceEntryId: source.id,
+      completed: false,
+    };
+    if (source.chatNote) draft.chatNote = source.chatNote;
+    drafts.push(draft);
+  }
+
+  return drafts;
 }

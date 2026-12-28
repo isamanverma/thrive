@@ -19,6 +19,7 @@ interface ComposerPreviewCardProps {
   draft: ComposerDraft;
   entryId?: string | null;
   slot?: Slot;
+  allowedSlots?: Slot[];
   onSlotChange?: (slot: Slot) => void;
   onDraftChange: (patch: Partial<ComposerDraft>) => void;
   onDateChange?: (dateKey: string) => void;
@@ -37,6 +38,7 @@ export function ComposerPreviewCard({
   draft,
   entryId,
   slot,
+  allowedSlots,
   onSlotChange,
   onDraftChange,
   onDateChange,
@@ -175,6 +177,7 @@ export function ComposerPreviewCard({
           {slot && onSlotChange ? (
             <MealSlotSelect
               value={slot}
+              slots={allowedSlots}
               onValueChange={onSlotChange}
               disabled={disabled}
             />

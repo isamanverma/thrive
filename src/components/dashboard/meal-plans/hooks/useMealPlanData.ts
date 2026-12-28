@@ -4,7 +4,8 @@ import { logger } from "@/lib/logger";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useUserPreferences } from "@/hooks/useUserPreferences";
-import { addDays, toLocalDateKey, toLocalSlotTimestamp } from "@/lib/mealDate";
+import { toLocalDateKey, toLocalSlotTimestamp } from "@/lib/mealDate";
+import { MEAL_SLOT_OPTIONS } from "@/lib/profileOptions";
 import {
   createMeal,
   duplicateMeal,
@@ -13,12 +14,10 @@ import {
   type MealEntryView,
 } from "@/lib/mealsClient";
 import {
-  buildCopyDayDrafts,
-  buildPlanLikeLastWeekDrafts,
-  collectBoardEntries,
   planSlotDuplicate,
   planSlotEat,
   planSlotMove,
+  type PlannedCopyDraft,
 } from "../mealPlanMutations";
 
 import type {
@@ -310,6 +309,9 @@ export function useMealPlanData() {
 
   const { preferences, isLoading: preferencesLoading } = useUserPreferences();
   const weekStartDay = preferencesLoading ? 1 : (preferences.weekStartDay ?? 1);
+  const mealSlots = preferencesLoading
+    ? [...MEAL_SLOT_OPTIONS]
+    : preferences.mealSlots;
   const isMultiDay = viewMode === "weekly";
 
   // Restore the last Day/Multi-Day view and selected date/range after route
@@ -402,6 +404,19 @@ export function useMealPlanData() {
 
   const dayCount = dayDates.length;
   const dayKeys = useMemo(() => dayDates.map(toLocalDateKey), [dayDates]);
+  /**
+   * Dates the planning actions operate on: the selected range in Multi-Day
+   * view, and only the selected day in Day view (so planning never silently
+   * touches hidden days from the week window).
+   */
+  const planningDates = useMemo(
+    () => (isMultiDay ? dayDates : [normalizeLocalDate(currentDate)]),
+    [isMultiDay, dayDates, currentDate],
+  );
+  const planningDayKeys = useMemo(
+    () => planningDates.map(toLocalDateKey),
+    [planningDates],
+  );
 
   const currentDayIndex = useMemo(() => {
     const key = toLocalDateKey(currentDate);
@@ -499,9 +514,9 @@ export function useMealPlanData() {
       dayIndex: number,
       slot: MealType,
       options?: { asPlanned?: boolean },
-    ) => {
+    ): Promise<MealEntryView[]> => {
       const sourceEntries = weeklyMeals[dayIndex]?.[slot] ?? [];
-      if (sourceEntries.length === 0) return;
+      if (sourceEntries.length === 0) return [];
 
       const asPlanned = options?.asPlanned === true;
       const previous = weeklyMeals;
@@ -512,12 +527,13 @@ export function useMealPlanData() {
       );
       setIsMutating(true);
       try {
-        await Promise.all(
+        const copies = await Promise.all(
           sourceEntries.map((entry) =>
             duplicateMeal(entry.id, asPlanned ? { asPlanned: true } : undefined),
           ),
         );
         await loadMeals({ preserveUI: true });
+        return copies;
       } catch (error) {
         setWeeklyMeals(previous);
         await loadMeals({ preserveUI: true });
@@ -673,62 +689,27 @@ export function useMealPlanData() {
     [weeklyMeals, loadMeals],
   );
 
-  /** Copy previous week's meals into this board as planned (skipping existing). */
-  const planLikeLastWeek = useCallback(async (): Promise<number> => {
-    const from = addDays(dayKeys[0], -7);
-    const to = addDays(dayKeys[dayKeys.length - 1], -7);
-    setIsMutating(true);
-    try {
-      const previousData = await fetchMeals(from, to, { force: true });
-      if (!previousData) throw new Error("Failed to load last week's meals");
-      const drafts = buildPlanLikeLastWeekDrafts(
-        previousData.entries,
-        dayKeys,
-        collectBoardEntries(weeklyMeals),
-      );
-      if (drafts.length === 0) return 0;
-      await Promise.all(drafts.map((draft) => createMeal(draft)));
-      await loadMeals({ preserveUI: true });
-      return drafts.length;
-    } finally {
-      setIsMutating(false);
-    }
-  }, [dayKeys, weeklyMeals, loadMeals]);
-
-  /** Copy a day's meals to another date as planned (idempotent). */
-  const copyDayToDate = useCallback(
-    async (sourceDateKey: string, targetDateKey: string): Promise<number> => {
-      const sourceEntries = collectBoardEntries(weeklyMeals).filter(
-        (entry) => entry.date === sourceDateKey,
-      );
-      if (sourceEntries.length === 0) return 0;
+  /** Create already-previewed planned copy drafts, then refresh once. */
+  const applyPlannedDrafts = useCallback(
+    async (drafts: PlannedCopyDraft[]): Promise<MealEntryView[]> => {
+      if (drafts.length === 0) return [];
       setIsMutating(true);
       try {
-        let targetExisting = collectBoardEntries(weeklyMeals).filter(
-          (entry) => entry.date === targetDateKey,
+        const created = await Promise.all(
+          drafts.map((draft) => createMeal(draft)),
         );
-        if (!dayKeys.includes(targetDateKey)) {
-          const targetData = await fetchMeals(
-            targetDateKey,
-            targetDateKey,
-            { force: true },
-          );
-          targetExisting = targetData?.entries ?? targetExisting;
-        }
-        const drafts = buildCopyDayDrafts(
-          sourceEntries,
-          targetDateKey,
-          targetExisting,
-        );
-        if (drafts.length === 0) return 0;
-        await Promise.all(drafts.map((draft) => createMeal(draft)));
         await loadMeals({ preserveUI: true });
-        return drafts.length;
+        return created;
+      } catch (error) {
+        // A multi-create may partially succeed; refresh so the board reflects
+        // whatever was saved before surfacing the error.
+        await loadMeals({ preserveUI: true });
+        throw error;
       } finally {
         setIsMutating(false);
       }
     },
-    [weeklyMeals, dayKeys, loadMeals],
+    [loadMeals],
   );
 
   const moveSlot = useCallback(
@@ -738,6 +719,7 @@ export function useMealPlanData() {
       targetDayIndex: number,
       targetSlot: MealType,
       targetDateKey: string,
+      entryIds?: string[],
     ) => {
       const plan = planSlotMove(
         weeklyMeals,
@@ -746,6 +728,8 @@ export function useMealPlanData() {
         targetDayIndex,
         targetSlot,
         targetDateKey,
+        undefined,
+        entryIds ? { entryIds } : undefined,
       );
       if (!plan) return;
 
@@ -931,9 +915,11 @@ export function useMealPlanData() {
     currentDayIndex,
     todayInCurrentWeek,
     weekStartDay,
+    mealSlots,
     dayCount,
     dayKeys,
     dayDates,
+    planningDayKeys,
     weeklyMeals,
     dailyEntries,
     targets,
@@ -950,8 +936,7 @@ export function useMealPlanData() {
     markSlotEaten,
     unplanSlot,
     eatSlot,
-    planLikeLastWeek,
-    copyDayToDate,
+    applyPlannedDrafts,
   };
 }
 

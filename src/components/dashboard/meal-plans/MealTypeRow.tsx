@@ -23,7 +23,8 @@ interface MealTypeRowProps {
   futureDays: boolean[];
   dropTarget: MealDropTarget | null;
   draggingCell: MealDropTarget | null;
-  showEatStrip: boolean;
+  selectedCell?: { dayIndex: number; slot: MealType } | null;
+  onSelectCell?: (dayIndex: number, slot: MealType) => void;
   disabled?: boolean;
   onAddEntry: (mealType: string, dayIndex: number) => void;
   onEditEntry: (entry: MealEntryView) => void;
@@ -51,16 +52,6 @@ interface MealTypeRowProps {
     event: React.DragEvent<HTMLDivElement>,
   ) => void;
   onSlotDrop: (
-    dayIndex: number,
-    slot: MealType,
-    event: React.DragEvent<HTMLDivElement>,
-  ) => void;
-  onSlotEatDragOver?: (
-    dayIndex: number,
-    slot: MealType,
-    event: React.DragEvent<HTMLDivElement>,
-  ) => void;
-  onSlotEatDrop?: (
     dayIndex: number,
     slot: MealType,
     event: React.DragEvent<HTMLDivElement>,
@@ -110,8 +101,9 @@ function MealTypeRowInner({
   futureDays,
   dropTarget,
   draggingCell,
-  showEatStrip,
   disabled = false,
+  selectedCell = null,
+  onSelectCell,
   onAddEntry,
   onEditEntry,
   onOpenReceipt,
@@ -125,8 +117,6 @@ function MealTypeRowInner({
   onCardDragEnd,
   onSlotDragOver,
   onSlotDrop,
-  onSlotEatDragOver,
-  onSlotEatDrop,
   onTouchDragStart,
   onTouchDragMove,
   onTouchDragEnd,
@@ -153,19 +143,17 @@ function MealTypeRowInner({
           todayInCurrentWeek !== null && index === todayInCurrentWeek;
         const isDropTarget =
           dropTarget?.dayIndex === index &&
-          dropTarget.slot === mealKey &&
-          (dropTarget.action ?? "move") === "move";
-        const isEatDropTarget =
-          dropTarget?.dayIndex === index &&
-          dropTarget.slot === mealKey &&
-          dropTarget.action === "eat";
+          dropTarget.slot === mealKey;
         const isDragging =
           draggingCell?.dayIndex === index && draggingCell.slot === mealKey;
+        const isSelected =
+          selectedCell?.dayIndex === index && selectedCell.slot === mealKey;
 
         return (
           <div
             key={`${mealType.toLowerCase()}-${index}`}
-            className="relative h-full min-h-0 overflow-hidden rounded-2xl"
+            data-meal-card-cell
+            className="relative h-full min-h-0"
           >
             <MealSlotCard
               entries={entries}
@@ -176,10 +164,10 @@ function MealTypeRowInner({
               isToday={isToday}
               isFuture={futureDays[index] ?? false}
               isDropTarget={isDropTarget}
-              isEatDropTarget={isEatDropTarget}
               isDragging={isDragging}
-              showEatStrip={showEatStrip}
               disabled={disabled}
+              selected={isSelected}
+              onSelect={() => onSelectCell?.(index, mealKey)}
               onAdd={() => onAddEntry(mealType, index)}
               onEditEntry={onEditEntry}
               onOpenReceipt={onOpenReceipt}
@@ -203,10 +191,6 @@ function MealTypeRowInner({
               onTouchDragCancel={onTouchDragCancel}
               onDragOver={(event) => onSlotDragOver(index, mealKey, event)}
               onDrop={(event) => onSlotDrop(index, mealKey, event)}
-              onEatDragOver={(event) =>
-                onSlotEatDragOver?.(index, mealKey, event)
-              }
-              onEatDrop={(event) => onSlotEatDrop?.(index, mealKey, event)}
             />
           </div>
         );

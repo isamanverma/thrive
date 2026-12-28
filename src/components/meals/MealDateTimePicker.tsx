@@ -16,6 +16,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { useTodayShortcut } from "@/hooks/useTodayShortcut";
 import { formatTimeInput } from "@/lib/format";
 import { toLocalDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
@@ -67,6 +68,14 @@ export function MealDateTimePicker({
 }: MealDateTimePickerProps) {
   const [dateOpen, setDateOpen] = useState(false);
   const [timeOpen, setTimeOpen] = useState(false);
+
+  useTodayShortcut(
+    () => {
+      onDateChange?.(toLocalDateKey(new Date()));
+      setDateOpen(false);
+    },
+    { enabled: !disabled && Boolean(onDateChange), allowInModal: true },
+  );
 
   const selectedDate = localDateFromKey(dateKey);
   const isToday = dateKey === toLocalDateKey(new Date());

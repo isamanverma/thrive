@@ -13,6 +13,7 @@ import { SLOTS, SLOT_LABELS, type Slot } from "./types";
 
 interface MealSlotSelectProps {
   value: Slot;
+  slots?: Slot[];
   onValueChange: (slot: Slot) => void;
   disabled?: boolean;
   size?: "sm" | "default";
@@ -21,11 +22,13 @@ interface MealSlotSelectProps {
 
 export function MealSlotSelect({
   value,
+  slots = SLOTS,
   onValueChange,
   disabled = false,
   size = "sm",
   className,
 }: MealSlotSelectProps) {
+  const options = slots.length > 0 ? slots : SLOTS;
   return (
     <Select
       value={value}
@@ -43,7 +46,7 @@ export function MealSlotSelect({
         <SelectValue />
       </SelectTrigger>
       <SelectContent position="popper" align="start" sideOffset={4} className="min-w-[8rem] rounded-xl">
-        {SLOTS.map((slot) => (
+        {options.map((slot) => (
           <SelectItem key={slot} value={slot} className="rounded-lg py-1.5 pl-2.5 pr-7 text-xs">
             {SLOT_LABELS[slot]}
           </SelectItem>

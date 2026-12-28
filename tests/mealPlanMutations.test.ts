@@ -1,7 +1,8 @@
 import type { MealEntryView } from "../src/components/dashboard/meal-plans/types";
 import {
+  buildCardPasteDrafts,
   buildCopyDayDrafts,
-  buildPlanLikeLastWeekDrafts,
+  buildCopyDayDraftsToDates,
   collectBoardEntries,
   collectPlannedEntries,
   locateEntry,
@@ -172,6 +173,32 @@ describe("meal plan mutations", () => {
     expect(plan!.updates).toEqual([
       { id: "a1", timestamp: "2026-12-26T10:00:00.000Z" },
       { id: "a2", timestamp: "2026-12-26T10:00:00.001Z" },
+    ]);
+  });
+
+  it("moves one entry out of a stacked card when entry ids are provided", () => {
+    const a1 = entry("a1", { timestamp: "2026-12-21T08:00:00.000Z" });
+    const a2 = entry("a2", { timestamp: "2026-12-21T08:00:00.001Z" });
+    const weekly = { 0: { breakfast: [a1, a2] } };
+    const now = Date.parse("2026-12-26T10:00:00.000Z");
+
+    const plan = planSlotMove(
+      weekly,
+      0,
+      "breakfast",
+      1,
+      "lunch",
+      "2026-12-22",
+      now,
+      { entryIds: ["a1"] },
+    );
+    expect(plan).not.toBeNull();
+    expect(plan!.weeklyMeals[0].breakfast?.map((item) => item.id)).toEqual([
+      "a2",
+    ]);
+    expect(plan!.weeklyMeals[1].lunch?.map((item) => item.id)).toEqual(["a1"]);
+    expect(plan!.updates).toEqual([
+      { id: "a1", timestamp: "2026-12-26T10:00:00.000Z" },
     ]);
   });
 
@@ -393,35 +420,93 @@ describe("planned/eaten board mutations", () => {
     expect(again).toEqual([]);
   });
 
-  it("plans like last week only into target dates and skips existing meals", () => {
-    const previous = [
-      entry("mon", { date: "2026-12-21", slot: "breakfast", title: "Oats" }),
-      entry("mon-dup", {
+  it("copies a day to multiple target dates and dedupes each day separately", () => {
+    const source = [
+      entry("a1", {
         date: "2026-12-21",
         slot: "breakfast",
         title: "Oats",
       }),
-      entry("tue", { date: "2026-12-22", slot: "lunch", title: "Salad" }),
-      entry("outside", { date: "2026-12-20", slot: "dinner", title: "Pasta" }),
-    ];
-    const targetKeys = ["2026-12-28", "2026-12-29"];
-    const existing = [
-      entry("already", {
-        date: "2026-12-29",
-        slot: "lunch",
-        title: "Salad",
+      entry("a2", {
+        date: "2026-12-21",
+        slot: "dinner",
+        title: "Paneer curry",
       }),
     ];
-    const drafts = buildPlanLikeLastWeekDrafts(previous, targetKeys, existing);
+    const existing = [
+      entry("existing", {
+        date: "2026-12-23",
+        slot: "breakfast",
+        title: "oats",
+      }),
+    ];
+    const drafts = buildCopyDayDraftsToDates(
+      source,
+      ["2026-12-22", "2026-12-23", "2026-12-22"],
+      existing,
+    );
+    expect(drafts.map((draft) => `${draft.date}|${draft.title}`)).toEqual([
+      "2026-12-22|Oats",
+      "2026-12-22|Paneer curry",
+      "2026-12-23|Paneer curry",
+    ]);
+    expect(
+      drafts.every((draft) => draft.completed === false),
+    ).toBe(true);
+  });
+
+  it("builds card paste drafts into a target day/slot as planned and skips duplicates", () => {
+    const source = [
+      entry("a1", {
+        date: "2026-12-21",
+        slot: "breakfast",
+        title: "Oats",
+        completed: true,
+      }),
+      entry("a2", {
+        date: "2026-12-21",
+        slot: "breakfast",
+        title: "Dal toast",
+        completed: true,
+      }),
+    ];
+    const existing = [
+      entry("existing", {
+        date: "2026-12-29",
+        slot: "lunch",
+        title: "oats",
+      }),
+    ];
+    const drafts = buildCardPasteDrafts(
+      source,
+      "2026-12-29",
+      "lunch",
+      existing,
+    );
     expect(drafts).toHaveLength(1);
     expect(drafts[0]).toMatchObject({
-      date: "2026-12-28",
-      slot: "breakfast",
-      title: "Oats",
+      date: "2026-12-29",
+      slot: "lunch",
+      title: "Dal toast",
       completed: false,
-      sourceEntryId: "mon",
+      sourceEntryId: "a2",
+      visualMode: "none",
     });
+    expect(drafts[0].timestamp).toBe(
+      toLocalSlotTimestamp("2026-12-29", "lunch"),
+    );
+    // Pasting again with the target entry present is idempotent.
+    const again = buildCardPasteDrafts(source, "2026-12-29", "lunch", [
+      ...existing,
+      entry("pasted", {
+        date: "2026-12-29",
+        slot: "lunch",
+        title: "Dal toast",
+      }),
+    ]);
+    expect(again).toEqual([]);
   });
+
 });
 
 describe("drop target resolution", () => {

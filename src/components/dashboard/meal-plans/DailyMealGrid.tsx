@@ -1,4 +1,4 @@
-import type { MealEntryView, MealTypeCapitalized } from "./types";
+import type { MealEntryView, MealType, MealTypeCapitalized } from "./types";
 
 import {
   Coffee,
@@ -19,6 +19,7 @@ interface DailyMealGridProps {
   onToggleEntry: (entry: MealEntryView) => void;
   onDeleteEntry: (entry: MealEntryView) => void;
   busyEntryId?: string | null;
+  mealSlots?: MealType[];
 }
 
 const mealTypes: MealTypeCapitalized[] = [
@@ -120,7 +121,16 @@ export function DailyMealGrid({
   onToggleEntry,
   onDeleteEntry,
   busyEntryId,
+  mealSlots,
 }: DailyMealGridProps) {
+  const activeSlots = new Set<MealType>(
+    mealSlots && mealSlots.length > 0
+      ? mealSlots
+      : ["breakfast", "lunch", "snack", "dinner"],
+  );
+  const visibleMealTypes = mealTypes.filter((type) =>
+    activeSlots.has(type.toLowerCase() as MealType),
+  );
   const entriesByType = (type: MealTypeCapitalized) =>
     entries
       .filter((entry) => entry.slot === type.toLowerCase())
@@ -145,8 +155,13 @@ export function DailyMealGrid({
           </div>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-rows-4 border-t border-border/50">
-          {mealTypes.map((type) => {
+        <div
+          className="grid min-h-0 flex-1 border-t border-border/50"
+          style={{
+            gridTemplateRows: `repeat(${visibleMealTypes.length}, minmax(0, 1fr))`,
+          }}
+        >
+          {visibleMealTypes.map((type) => {
             const typeEntries = entriesByType(type);
             const config = mealTypeConfig[type];
             const Icon = config.icon;
@@ -249,7 +264,7 @@ export function DailyMealGrid({
 
       {/* Compact timeline below wide breakpoint */}
       <div className="flex flex-col gap-4 xl:hidden">
-        {mealTypes.map((type) => {
+        {visibleMealTypes.map((type) => {
           const typeEntries = entriesByType(type);
           const config = mealTypeConfig[type];
           const Icon = config.icon;
