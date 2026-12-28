@@ -63,6 +63,13 @@ npm test
 npm run build
 ```
 
+## Production deploy
+
+- **Live app:** https://thrive.isamanverma.me (Vercel project `isthrive`, Hobby plan).
+- **Deploy flow:** push to `main` → Vercel production build. No schema changes are shipped in UI-only phases; additive SQL in `prisma/sql/` is applied manually after a fresh backup (`npx prisma db execute --file <file> --schema prisma/schema.prisma`), followed by `npx prisma generate` and committing `src/generated/prisma/`.
+- **Vercel env (names only):** `DATABASE_URL`, Clerk keys, `OPENCODE_API_KEY` / `OPENCODE_MODEL` / `OPENAI_BASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, optional Upstash Redis vars.
+- **Hourly jobs:** GitHub Actions workflow `.github/workflows/hourly-cron.yml` needs repository secret `CRON_SECRET`; optional repository variable `APP_URL` defaults to `https://thrive.isamanverma.me` (trailing slashes are stripped).
+
 ## Project docs
 - `docs/refactor/` — refactor plan/contract/phase notes.
 - `docs/superpowers/specs/` — feature specs.
