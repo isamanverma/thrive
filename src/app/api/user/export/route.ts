@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
@@ -76,6 +76,10 @@ export async function GET() {
         activityLevel: user.activityLevel,
         goals: user.goals,
         diet_preference: user.diet_preference,
+        targetCalories: user.targetCalories ?? null,
+        targetProtein: user.targetProtein ?? null,
+        targetCarbs: user.targetCarbs ?? null,
+        targetFat: user.targetFat ?? null,
         createdAt: user.createdAt,
       },
       dailyTargets: computeTargets({
@@ -85,6 +89,10 @@ export async function GET() {
         sex: user.sex,
         activityLevel: user.activityLevel,
         goals: user.goals,
+        targetCalories: user.targetCalories,
+        targetProtein: user.targetProtein,
+        targetCarbs: user.targetCarbs,
+        targetFat: user.targetFat,
       }),
       preferences: preferences
         ? {
@@ -156,13 +164,40 @@ export async function GET() {
       })),
     };
 
+    logAppEvent({
+      level: "info",
+      event: "data.exported",
+      scope: "api/user/export",
+      message: "User data exported",
+      userId: user.id,
+      route: "/api/user/export",
+      method: "GET",
+      statusCode: 200,
+      context: {
+        meals: mealEntries.length,
+        weights: progress.length,
+        plans: exercisePlans.length,
+        notifications: notifications.length,
+        emailLogs: emailLogs.length,
+      },
+    });
+
     return NextResponse.json(payload, {
       headers: {
         "Content-Disposition": `attachment; filename="thrive-data-${dateKey}.json"`,
       },
     });
   } catch (error) {
-    logger.error("api/user/export", "Export failed", error);
+    logAppEvent({
+      level: "error",
+      event: "data.export_failed",
+      scope: "api/user/export",
+      message: "Export failed",
+      error,
+      route: "/api/user/export",
+      method: "GET",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to export data" },
       { status: 500 },

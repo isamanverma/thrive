@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -148,7 +148,16 @@ export async function GET(
 
     return NextResponse.json(toExercisePlanView(plan, { dateKey }));
   } catch (error) {
-    logger.error("api/exercise-plans/[id]", "GET failed", error);
+    logAppEvent({
+      level: "error",
+      event: "exercise_plan.load_failed",
+      scope: "api/exercise-plans/[id]",
+      message: "GET failed",
+      error,
+      route: "/api/exercise-plans/[id]",
+      method: "GET",
+      statusCode: 500,
+    });
     return jsonError("Failed to load exercise plan", 500);
   }
 }
@@ -249,6 +258,33 @@ export async function PATCH(
     if (patch.completed === true) {
       await notifyPlanCompleted(user.id, updated.id, updated.name);
     }
+    // Routine active/completed toggles are not logged; only plan content edits.
+    const editedFields = [
+      "name",
+      "focus",
+      "difficulty",
+      "durationMinutes",
+      "frequencyPerWeek",
+      "description",
+      "items",
+    ].filter((field) => field in patch);
+    if (editedFields.length > 0) {
+      logAppEvent({
+        level: "info",
+        event: "exercise_plan.updated",
+        scope: "api/exercise-plans/[id]",
+        message: "Exercise plan updated",
+        userId: user.id,
+        route: "/api/exercise-plans/[id]",
+        method: "PATCH",
+        statusCode: 200,
+        context: {
+          planId: updated.id,
+          fields: editedFields.join(","),
+          isActive: updated.isActive,
+        },
+      });
+    }
     return NextResponse.json(toExercisePlanView(updated, { dateKey }));
   } catch (error) {
     if (error instanceof ValidationError) {
@@ -260,7 +296,16 @@ export async function PATCH(
     if (isRecordNotFound(error)) {
       return jsonError("Exercise plan not found", 404);
     }
-    logger.error("api/exercise-plans/[id]", "PATCH failed", error);
+    logAppEvent({
+      level: "error",
+      event: "exercise_plan.update_failed",
+      scope: "api/exercise-plans/[id]",
+      message: "PATCH failed",
+      error,
+      route: "/api/exercise-plans/[id]",
+      method: "PATCH",
+      statusCode: 500,
+    });
     return jsonError("Failed to update exercise plan", 500);
   }
 }
@@ -304,12 +349,32 @@ export async function DELETE(
     if (!deleted) return jsonError("Exercise plan not found", 404);
 
     await invalidateUserCache(user.id);
+    logAppEvent({
+      level: "info",
+      event: "exercise_plan.deleted",
+      scope: "api/exercise-plans/[id]",
+      message: "Exercise plan deleted",
+      userId: user.id,
+      route: "/api/exercise-plans/[id]",
+      method: "DELETE",
+      statusCode: 200,
+      context: { planId: id },
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     if (isRecordNotFound(error)) {
       return jsonError("Exercise plan not found", 404);
     }
-    logger.error("api/exercise-plans/[id]", "DELETE failed", error);
+    logAppEvent({
+      level: "error",
+      event: "exercise_plan.delete_failed",
+      scope: "api/exercise-plans/[id]",
+      message: "DELETE failed",
+      error,
+      route: "/api/exercise-plans/[id]",
+      method: "DELETE",
+      statusCode: 500,
+    });
     return jsonError("Failed to delete exercise plan", 500);
   }
 }

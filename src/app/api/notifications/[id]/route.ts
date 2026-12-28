@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -32,7 +32,16 @@ export async function PATCH(
 
     return NextResponse.json({ notification });
   } catch (error) {
-    logger.error("api/notifications/[id]", "PATCH failed", error);
+    logAppEvent({
+      level: "error",
+      event: "notifications.update_failed",
+      scope: "api/notifications/[id]",
+      message: "PATCH failed",
+      error,
+      route: "/api/notifications/[id]",
+      method: "PATCH",
+      statusCode: 500,
+    });
     return jsonError("Failed to update notification", 500);
   }
 }

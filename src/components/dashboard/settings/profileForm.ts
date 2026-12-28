@@ -1,5 +1,6 @@
-import { joinList, splitList } from "@/lib/profileOptions";
+import type { MacroTargets } from "@/lib/mealEntry";
 import { computeTargets } from "@/lib/nutritionTargets";
+import { joinList, splitList } from "@/lib/profileOptions";
 
 export interface SettingsUser {
   id: string;
@@ -12,6 +13,10 @@ export interface SettingsUser {
   activityLevel: string | null;
   goals: string | null;
   diet_preference: string | null;
+  targetCalories: number | null;
+  targetProtein: number | null;
+  targetCarbs: number | null;
+  targetFat: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -38,6 +43,21 @@ export interface ProfilePayload {
   diet_preference: string | null;
 }
 
+export interface TargetsForm {
+  mode: "recommended" | "custom";
+  calories: string;
+  protein: string;
+  carbs: string;
+  fat: string;
+}
+
+export interface TargetsPayload {
+  targetCalories: number | null;
+  targetProtein: number | null;
+  targetCarbs: number | null;
+  targetFat: number | null;
+}
+
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
 export const SHORT_WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -50,6 +70,13 @@ export const WEEK_DAY_LABELS = [
   "Friday",
   "Saturday",
 ];
+
+export const TARGET_LIMITS = {
+  calories: { min: 500, max: 10000, label: "Calories" },
+  protein: { min: 1, max: 1000, label: "Protein" },
+  carbs: { min: 1, max: 2000, label: "Carbs" },
+  fat: { min: 1, max: 500, label: "Fat" },
+} as const;
 
 export function parseOptionalNumber(value: string): number | null {
   const trimmed = value.trim();
@@ -112,24 +139,148 @@ export function validateForm(form: ProfileForm): string | null {
   return null;
 }
 
-export function buildTargetPreview(form: ProfileForm) {
+export function buildTargetPreview(
+  form: ProfileForm,
+  options: { latestWeight?: number | null } = {},
+) {
+  const profileWeight = parseOptionalNumber(form.weight);
+  const positiveProfileWeight =
+    profileWeight != null && profileWeight > 0 ? profileWeight : null;
+  const latestWeight =
+    typeof options.latestWeight === "number" &&
+    Number.isFinite(options.latestWeight) &&
+    options.latestWeight > 0
+      ? options.latestWeight
+      : null;
+  const targetWeight = latestWeight ?? positiveProfileWeight;
   const previewTargets = computeTargets({
     age: parseOptionalNumber(form.age),
-    weight: parseOptionalNumber(form.weight),
+    weight: targetWeight,
     height: parseOptionalNumber(form.height),
     sex: form.sex || null,
     activityLevel: form.activityLevel || null,
     goals: joinList(form.goals),
   });
-  const previewWeight = parseOptionalNumber(form.weight);
   const previewHeight = parseOptionalNumber(form.height);
   const hasCompleteMetrics =
     (parseOptionalNumber(form.age) ?? 0) > 0 &&
-    (previewWeight ?? 0) > 0 &&
+    (targetWeight ?? 0) > 0 &&
     (previewHeight ?? 0) > 0;
   const bmi =
-    previewWeight && previewHeight && previewHeight >= 50
-      ? previewWeight / Math.pow(previewHeight / 100, 2)
+    targetWeight && previewHeight && previewHeight >= 50
+      ? targetWeight / Math.pow(previewHeight / 100, 2)
       : null;
-  return { previewTargets, previewWeight, bmi, hasCompleteMetrics };
+  return {
+    previewTargets,
+    previewWeight: targetWeight,
+    // Latest weigh-in wins over profile weight, matching dashboard targets.
+    usingLatestWeighIn: latestWeight != null,
+    bmi,
+    hasCompleteMetrics,
+  };
+}
+
+export function hasSavedCustomTargets(user: SettingsUser): boolean {
+  return (
+    user.targetCalories != null &&
+    user.targetProtein != null &&
+    user.targetCarbs != null &&
+    user.targetFat != null
+  );
+}
+
+export function targetsPayloadFromUser(user: SettingsUser): TargetsPayload {
+  if (!hasSavedCustomTargets(user)) {
+    return {
+      targetCalories: null,
+      targetProtein: null,
+      targetCarbs: null,
+      targetFat: null,
+    };
+  }
+  return {
+    targetCalories: user.targetCalories,
+    targetProtein: user.targetProtein,
+    targetCarbs: user.targetCarbs,
+    targetFat: user.targetFat,
+  };
+}
+
+export function targetsFormFromUser(
+  user: SettingsUser,
+  recommended: MacroTargets,
+): TargetsForm {
+  if (hasSavedCustomTargets(user)) {
+    return {
+      mode: "custom",
+      calories: String(user.targetCalories),
+      protein: String(user.targetProtein),
+      carbs: String(user.targetCarbs),
+      fat: String(user.targetFat),
+    };
+  }
+  return {
+    mode: "recommended",
+    calories: String(recommended.calories),
+    protein: String(recommended.protein),
+    carbs: String(recommended.carbs),
+    fat: String(recommended.fat),
+  };
+}
+
+export function targetsPayloadFromForm(form: TargetsForm): TargetsPayload {
+  if (form.mode === "recommended") {
+    return {
+      targetCalories: null,
+      targetProtein: null,
+      targetCarbs: null,
+      targetFat: null,
+    };
+  }
+  return {
+    targetCalories: parseOptionalNumber(form.calories),
+    targetProtein: parseOptionalNumber(form.protein),
+    targetCarbs: parseOptionalNumber(form.carbs),
+    targetFat: parseOptionalNumber(form.fat),
+  };
+}
+
+export function validateTargetsForm(form: TargetsForm): string | null {
+  if (form.mode === "recommended") return null;
+  const checks: Array<{ key: keyof typeof TARGET_LIMITS; value: string }> = [
+    { key: "calories", value: form.calories },
+    { key: "protein", value: form.protein },
+    { key: "carbs", value: form.carbs },
+    { key: "fat", value: form.fat },
+  ];
+  for (const check of checks) {
+    const limits = TARGET_LIMITS[check.key];
+    const raw = check.value.trim();
+    if (!raw) {
+      return `${limits.label} target is required.`;
+    }
+    if (!/^\d+$/.test(raw)) {
+      return `${limits.label} target must be a whole number.`;
+    }
+    const value = Number(raw);
+    if (value < limits.min || value > limits.max) {
+      return `${limits.label} target must be between ${limits.min} and ${limits.max}.`;
+    }
+  }
+  return null;
+}
+
+export function activeTargetsFromForm(
+  form: TargetsForm,
+  recommended: MacroTargets,
+): MacroTargets {
+  if (form.mode === "recommended" || validateTargetsForm(form)) {
+    return recommended;
+  }
+  return {
+    calories: Number(form.calories),
+    protein: Number(form.protein),
+    carbs: Number(form.carbs),
+    fat: Number(form.fat),
+  };
 }

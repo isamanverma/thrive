@@ -8,12 +8,14 @@ import { useTheme } from "next-themes";
 import { useUser } from "@clerk/nextjs";
 import type { LucideIcon } from "lucide-react";
 import {
+  ArrowLeft,
   ChefHat,
   Dumbbell,
   LayoutDashboard,
   Monitor,
   Moon,
   Settings,
+  ShieldCheck,
   Sun,
   TrendingUp,
 } from "lucide-react";
@@ -30,6 +32,11 @@ import {
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
+import {
+  getSettingsSectionFromPath,
+  isSettingsPath,
+  SETTINGS_SECTIONS,
+} from "@/components/dashboard/settings/settingsNav";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { cn } from "@/lib/utils";
 
@@ -56,9 +63,11 @@ const navItems: NavItem[] = [
   },
 ];
 
-const footerItems: NavItem[] = [
-  { title: "Settings", url: "/dashboard/settings", icon: Settings },
-];
+const adminNavItem: NavItem = {
+  title: "Admin",
+  url: "/admin",
+  icon: ShieldCheck,
+};
 
 const themeOptions = [
   { value: "light", label: "Light", icon: Sun },
@@ -89,11 +98,9 @@ function getInitials(name: string) {
 function SidebarLink({
   item,
   pathname,
-  compact = false,
 }: {
   item: NavItem;
   pathname: string;
-  compact?: boolean;
 }) {
   const active = isActivePath(pathname, item);
   const Icon = item.icon;
@@ -106,7 +113,7 @@ function SidebarLink({
         tooltip={item.title}
         className={cn(
           itemClass,
-          compact ? "h-9" : "h-10",
+          "h-10",
           active ? activeItemClass : idleItemClass,
         )}
       >
@@ -195,25 +202,30 @@ function ProfileCard() {
     <SidebarMenuItem>
       <SidebarMenuButton
         asChild
-        tooltip={displayName}
+        tooltip={`Settings — ${displayName}`}
         className={cn(
           itemClass,
           "h-14 gap-3 px-2.5 py-2 text-sidebar-foreground hover:bg-sidebar-accent group-data-[collapsible=icon]:p-0!",
         )}
       >
-        <Link href="/dashboard/settings">
-          <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+        <Link
+          href="/dashboard/settings"
+          aria-label={`Open settings — ${displayName}`}
+        >
+          <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary transition-colors group-hover/nav-item:bg-primary/15">
             {initials}
             <span
               aria-hidden="true"
-              className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-sidebar bg-emerald-500"
-            />
+              className="absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full border-2 border-sidebar bg-sidebar text-muted-foreground transition-colors group-hover/nav-item:text-primary"
+            >
+              <Settings className="size-2.5" strokeWidth={2.25} />
+            </span>
           </span>
           <span className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
             <span className="truncate text-sm font-medium leading-tight">
               {displayName}
             </span>
-            <span className="truncate text-xs font-normal leading-tight text-muted-foreground">
+            <span className="flex items-center gap-1 truncate text-xs font-normal leading-tight text-muted-foreground">
               {email || "View your account"}
             </span>
           </span>
@@ -223,14 +235,102 @@ function ProfileCard() {
   );
 }
 
-export function AppSidebar() {
+function SettingsSidebar({ pathname }: { pathname: string }) {
+  const activeSection = getSettingsSectionFromPath(pathname);
+  const groups = ["Personal", "App"] as const;
+
+  return (
+    <>
+      <SidebarHeader className="h-16 flex-row items-center gap-2 overflow-hidden border-b border-border px-3 py-0">
+        <Link
+          href="/dashboard"
+          aria-label="Back to main app"
+          className="group/back flex min-w-0 w-full items-center gap-2.5 rounded-xl p-1.5 outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent/60 focus-visible:ring-2"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-sidebar-border bg-background text-muted-foreground transition-colors group-hover/back:text-foreground">
+            <ArrowLeft className="size-4" />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-semibold leading-tight">
+              Back to app
+            </span>
+            <span className="truncate text-[11px] font-normal leading-tight text-muted-foreground">
+              Settings
+            </span>
+          </span>
+        </Link>
+      </SidebarHeader>
+
+      <SidebarContent className="gap-3 py-4">
+        {groups.map((group) => (
+          <SidebarGroup key={group} className="gap-1 px-2 py-0">
+            <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/70">
+              {group}
+            </p>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0.5">
+                {SETTINGS_SECTIONS.filter((item) => item.group === group).map(
+                  (item) => {
+                    const active = item.id === activeSection;
+                    const Icon = item.icon;
+                    return (
+                      <SidebarMenuItem key={item.id}>
+                        <SidebarMenuButton
+                          asChild
+                          isActive={active}
+                          tooltip={item.label}
+                          className={cn(
+                            itemClass,
+                            "h-10",
+                            active ? activeItemClass : idleItemClass,
+                          )}
+                        >
+                          <Link
+                            href={item.href}
+                            aria-current={active ? "page" : undefined}
+                          >
+                            <Icon
+                              className={cn(
+                                "size-4 transition-colors",
+                                active && "text-sidebar-primary",
+                              )}
+                            />
+                            <span className="truncate">{item.label}</span>
+                          </Link>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  },
+                )}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+    </>
+  );
+}
+
+export function AppSidebar({ isAdmin = false }: { isAdmin?: boolean }) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
+  const settingsMode = isSettingsPath(pathname);
 
   // Close the mobile drawer after navigating.
   useEffect(() => {
     if (isMobile) setOpenMobile(false);
   }, [pathname, isMobile, setOpenMobile]);
+
+  if (settingsMode) {
+    return (
+      <Sidebar
+        collapsible="icon"
+        className="border-r border-border bg-sidebar"
+      >
+        <SettingsSidebar pathname={pathname} />
+      </Sidebar>
+    );
+  }
 
   return (
     <Sidebar
@@ -273,14 +373,9 @@ export function AppSidebar() {
 
       <SidebarFooter className="gap-1 border-t border-border p-2">
         <SidebarMenu className="gap-0.5">
-          {footerItems.map((item) => (
-            <SidebarLink
-              key={item.title}
-              item={item}
-              pathname={pathname}
-              compact
-            />
-          ))}
+          {isAdmin ? (
+            <SidebarLink item={adminNavItem} pathname={pathname} />
+          ) : null}
           <ThemeControl />
         </SidebarMenu>
         <SidebarSeparator className="mx-1 my-1.5 bg-sidebar-border/70" />

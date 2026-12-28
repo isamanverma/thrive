@@ -1,0 +1,77 @@
+import {
+  ShieldCheck,
+  SlidersHorizontal,
+  Target,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
+
+export type SettingsSection = "profile" | "targets" | "preferences" | "account";
+
+export interface SettingsSectionMeta {
+  id: SettingsSection;
+  label: string;
+  title: string;
+  subtitle: string;
+  href: string;
+  icon: LucideIcon;
+  group: "Personal" | "App";
+}
+
+export const SETTINGS_SECTIONS: SettingsSectionMeta[] = [
+  {
+    id: "profile",
+    label: "Profile",
+    title: "Profile",
+    subtitle: "Your details, body metrics and goals.",
+    href: "/dashboard/settings/profile",
+    icon: UserRound,
+    group: "Personal",
+  },
+  {
+    id: "targets",
+    label: "Daily targets",
+    title: "Daily targets",
+    subtitle: "Calories, protein, carbs and fat — recommended or your own.",
+    href: "/dashboard/settings/targets",
+    icon: Target,
+    group: "Personal",
+  },
+  {
+    id: "preferences",
+    label: "Preferences",
+    title: "Preferences",
+    subtitle: "Appearance, planner and email reminders.",
+    href: "/dashboard/settings/preferences",
+    icon: SlidersHorizontal,
+    group: "App",
+  },
+  {
+    id: "account",
+    label: "Account & data",
+    title: "Account & data",
+    subtitle: "Manage your account and export your Thrive data.",
+    href: "/dashboard/settings/account",
+    icon: ShieldCheck,
+    group: "App",
+  },
+];
+
+export function getSettingsSectionMeta(section: SettingsSection) {
+  return SETTINGS_SECTIONS.find((item) => item.id === section)!;
+}
+
+export function getSettingsSectionFromPath(pathname: string): SettingsSection {
+  const match = /^\/dashboard\/settings\/([^/]+)/.exec(pathname);
+  const candidate = match?.[1];
+  return SETTINGS_SECTIONS.some((item) => item.id === candidate)
+    ? (candidate as SettingsSection)
+    : "profile";
+}
+
+export function isSettingsPath(pathname: string): boolean {
+  return (
+    pathname === "/dashboard/settings" ||
+    pathname.startsWith("/dashboard/settings/")
+  );
+}

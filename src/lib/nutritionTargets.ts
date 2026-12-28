@@ -14,6 +14,31 @@ export interface TargetProfile {
   sex?: string | null;
   activityLevel?: string | null;
   goals?: string | null;
+  targetCalories?: number | null;
+  targetProtein?: number | null;
+  targetCarbs?: number | null;
+  targetFat?: number | null;
+}
+
+/** True when all four custom targets are present and positive. */
+export function hasCustomTargets(profile: TargetProfile): boolean {
+  return (
+    isPositiveNumber(profile.targetCalories) &&
+    isPositiveNumber(profile.targetProtein) &&
+    isPositiveNumber(profile.targetCarbs) &&
+    isPositiveNumber(profile.targetFat)
+  );
+}
+
+/** User-defined targets; null when any of the four is missing. */
+export function getCustomTargets(profile: TargetProfile): MacroTargets | null {
+  if (!hasCustomTargets(profile)) return null;
+  return {
+    calories: Math.round(profile.targetCalories as number),
+    protein: Math.round(profile.targetProtein as number),
+    carbs: Math.round(profile.targetCarbs as number),
+    fat: Math.round(profile.targetFat as number),
+  };
 }
 
 export type NormalizedSex = "male" | "female" | "other" | null;
@@ -78,9 +103,13 @@ export function resolveEffectiveWeight(
 
 /**
  * Mifflin-St Jeor BMR * activity factor * goal adjustment.
- * Falls back to FALLBACK_TARGETS when profile inputs are incomplete.
+ * Custom user targets win when set. Falls back to FALLBACK_TARGETS when
+ * profile inputs are incomplete.
  */
 export function computeTargets(user: TargetProfile): MacroTargets {
+  const custom = getCustomTargets(user);
+  if (custom) return custom;
+
   const { age, weight, height } = user;
   if (
     typeof age !== "number" ||

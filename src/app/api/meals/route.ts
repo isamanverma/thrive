@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -105,6 +105,10 @@ export async function GET(request: NextRequest) {
         sex: user.sex,
         activityLevel: user.activityLevel,
         goals: user.goals,
+        targetCalories: user.targetCalories,
+        targetProtein: user.targetProtein,
+        targetCarbs: user.targetCarbs,
+        targetFat: user.targetFat,
       }),
       dailyTotals: buildDailyTotals(entries),
     };
@@ -113,7 +117,16 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(responseData);
   } catch (error) {
-    logger.error("api/meals", "GET failed", error);
+    logAppEvent({
+      level: "error",
+      event: "meals.load_failed",
+      scope: "api/meals",
+      message: "GET failed",
+      error,
+      route: "/api/meals",
+      method: "GET",
+      statusCode: 500,
+    });
     return jsonError("Failed to load meals", 500);
   }
 }
@@ -170,6 +183,25 @@ export async function POST(request: NextRequest) {
     const created = await prisma.mealEntry.create({ data: createData });
     await invalidateUserCache(user.id);
     await notifyStreakMilestone(user.id);
+    logAppEvent({
+      level: "info",
+      event: "meal.logged",
+      scope: "api/meals",
+      message: "Meal saved",
+      userId: user.id,
+      route: "/api/meals",
+      method: "POST",
+      statusCode: 201,
+      context: {
+        mealId: created.id,
+        slot: draft.slot,
+        completed: draft.completed ?? true,
+        hasSource: Boolean(draft.sourceEntryId),
+        ingredientCount: Array.isArray(draft.ingredients)
+          ? draft.ingredients.length
+          : 0,
+      },
+    });
 
     return NextResponse.json(toMealEntryView(created), { status: 201 });
   } catch (error) {
@@ -179,7 +211,16 @@ export async function POST(request: NextRequest) {
     if (error instanceof SyntaxError) {
       return jsonError("Invalid JSON body", 400);
     }
-    logger.error("api/meals", "POST failed", error);
+    logAppEvent({
+      level: "error",
+      event: "meals.create_failed",
+      scope: "api/meals",
+      message: "POST failed",
+      error,
+      route: "/api/meals",
+      method: "POST",
+      statusCode: 500,
+    });
     return jsonError("Failed to create meal", 500);
   }
 }

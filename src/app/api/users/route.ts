@@ -6,6 +6,7 @@ import {
   getUserByClerkIdServer,
 } from "@/lib/prisma";
 import { UserData } from "@/lib/api";
+import { logAppEvent } from "@/lib/appLogs";
 import { logger } from "@/lib/logger";
 import { sendWelcomeEmail } from "@/lib/email";
 import { parseProfileUpdate } from "@/lib/profileValidation";
@@ -104,7 +105,16 @@ export async function POST(request: NextRequest) {
 
     const isDbConnected = await checkDatabaseConnection();
     if (!isDbConnected) {
-      logger.warn("api/users", "Database unavailable; returning fallback user");
+      logAppEvent({
+        level: "warn",
+        event: "user.saved_fallback",
+        scope: "api/users",
+        message: "Database unavailable; returning fallback user",
+        route: "/api/users",
+        method: "POST",
+        statusCode: 200,
+        context: { fallback: true, reason: "db_unavailable" },
+      });
       return NextResponse.json(
         { fallback: true, user: userData },
         { status: 200 },
@@ -115,6 +125,17 @@ export async function POST(request: NextRequest) {
       const savedUser = await createOrUpdateUserServer(userData);
       await invalidateUserCache(savedUser.id);
       await notifyWelcome(savedUser.id);
+      logAppEvent({
+        level: "info",
+        event: "user.saved",
+        scope: "api/users",
+        message: "User profile saved",
+        userId: savedUser.id,
+        route: "/api/users",
+        method: "POST",
+        statusCode: 200,
+        context: { fallback: false },
+      });
       const dispatchWelcomeEmail = async (): Promise<void> => {
         await sendWelcomeEmail({
           userId: savedUser.id,
@@ -132,7 +153,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(serializeUser(savedUser), { status: 200 });
     } catch (dbError) {
       if (isDatabaseUnavailable(dbError)) {
-        logger.warn("api/users", "Save failed; returning fallback user", dbError);
+        logAppEvent({
+          level: "warn",
+          event: "user.saved_fallback",
+          scope: "api/users",
+          message: "Save failed; returning fallback user",
+          error: dbError,
+          route: "/api/users",
+          method: "POST",
+          statusCode: 200,
+          context: { fallback: true, reason: "db_unavailable" },
+        });
         return NextResponse.json(
           { fallback: true, user: userData },
           { status: 200 },
@@ -142,13 +173,31 @@ export async function POST(request: NextRequest) {
     }
   } catch (error) {
     if (isDatabaseUnavailable(error)) {
-      logger.warn("api/users", "Database unavailable during save", error);
+      logAppEvent({
+        level: "warn",
+        event: "user.save_unavailable",
+        scope: "api/users",
+        message: "Database unavailable during save",
+        error,
+        route: "/api/users",
+        method: "POST",
+        statusCode: 503,
+      });
       return NextResponse.json(
         { error: "Database temporarily unavailable" },
         { status: 503 },
       );
     }
-    logger.error("api/users", "Failed to save user", error);
+    logAppEvent({
+      level: "error",
+      event: "user.save_failed",
+      scope: "api/users",
+      message: "Failed to save user",
+      error,
+      route: "/api/users",
+      method: "POST",
+      statusCode: 500,
+    });
     return NextResponse.json(
       {
         error: "Failed to save user data",
@@ -182,7 +231,16 @@ export async function GET(request: NextRequest) {
 
     const isDbConnected = await checkDatabaseConnection();
     if (!isDbConnected) {
-      logger.warn("api/users", "Database unavailable; returning fallback user");
+      logAppEvent({
+        level: "warn",
+        event: "user.lookup_fallback",
+        scope: "api/users",
+        message: "Database unavailable; returning fallback user",
+        route: "/api/users",
+        method: "GET",
+        statusCode: 200,
+        context: { fallback: true, reason: "db_unavailable" },
+      });
       return NextResponse.json(
         {
           exists: true,
@@ -204,13 +262,31 @@ export async function GET(request: NextRequest) {
     );
   } catch (error) {
     if (isDatabaseUnavailable(error)) {
-      logger.warn("api/users", "Database unavailable during lookup", error);
+      logAppEvent({
+        level: "warn",
+        event: "user.lookup_unavailable",
+        scope: "api/users",
+        message: "Database unavailable during lookup",
+        error,
+        route: "/api/users",
+        method: "GET",
+        statusCode: 503,
+      });
       return NextResponse.json(
         { error: "Database temporarily unavailable" },
         { status: 503 },
       );
     }
-    logger.error("api/users", "Failed to fetch user", error);
+    logAppEvent({
+      level: "error",
+      event: "user.lookup_failed",
+      scope: "api/users",
+      message: "Failed to fetch user",
+      error,
+      route: "/api/users",
+      method: "GET",
+      statusCode: 500,
+    });
     return NextResponse.json(
       {
         error: "Failed to fetch user data",

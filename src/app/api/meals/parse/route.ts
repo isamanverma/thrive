@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -196,6 +196,7 @@ function parseRequestBody(raw: unknown): ParsedBody {
 }
 
 export async function POST(request: NextRequest) {
+  const startedAt = Date.now();
   try {
     const { userId } = await auth();
     if (!userId) return jsonError("Unauthorized", 401);
@@ -211,6 +212,17 @@ export async function POST(request: NextRequest) {
 
     const limit = checkParseRateLimit(user.id);
     if (!limit.ok) {
+      logAppEvent({
+        level: "warn",
+        event: "meal.parse_rate_limited",
+        scope: "api/meals/parse",
+        message: "Meal parse rate limit reached",
+        userId: user.id,
+        route: "/api/meals/parse",
+        method: "POST",
+        statusCode: 429,
+        context: { retryAfter: limit.retryAfter },
+      });
       return jsonError("Too many requests", 429, {
         retryAfter: limit.retryAfter,
       });
@@ -246,6 +258,32 @@ export async function POST(request: NextRequest) {
       logTelemetry("meal_parse_failure", {
         message:
           llmError instanceof Error ? llmError.message : "Unknown LLM error",
+      });
+      const llmStatus = llmError instanceof LlmError ? llmError.status : 502;
+      const statusCode =
+        llmStatus === 429 || llmStatus === 504 || llmStatus === 500
+          ? llmStatus
+          : 502;
+      logAppEvent({
+        level: statusCode === 429 || statusCode === 504 ? "warn" : "error",
+        event: "meal.parse_llm_failed",
+        scope: "api/meals/parse",
+        message: "LLM meal parse failed",
+        userId: user.id,
+        route: "/api/meals/parse",
+        method: "POST",
+        statusCode,
+        durationMs: Date.now() - startedAt,
+        context: {
+          reason:
+            statusCode === 429
+              ? "rate_limited"
+              : statusCode === 504
+                ? "timeout"
+                : statusCode === 500
+                  ? "not_configured"
+                  : "provider_error",
+        },
       });
       if (llmError instanceof LlmError) {
         if (llmError.status === 429) {
@@ -294,6 +332,27 @@ export async function POST(request: NextRequest) {
       transcript,
     };
 
+    // Only log the final parse turn; clarifying-question turns are routine UI
+    // interaction and would multiply rows per meal.
+    if (readyToCommit) {
+      logAppEvent({
+        level: "info",
+        event: "meal.parse_succeeded",
+        scope: "api/meals/parse",
+        message: "Meal parsed",
+        userId: user.id,
+        route: "/api/meals/parse",
+        method: "POST",
+        statusCode: 200,
+        durationMs: Date.now() - startedAt,
+        context: {
+          slot: draft.slot,
+          questionCount: clarifyingQuestions.length,
+          turnCount,
+        },
+      });
+    }
+
     return NextResponse.json({
       draft,
       clarifyingQuestions,
@@ -307,7 +366,17 @@ export async function POST(request: NextRequest) {
     if (error instanceof SyntaxError) {
       return jsonError("Invalid JSON body", 400);
     }
-    logger.error("api/meals/parse", "Request failed", error);
+    logAppEvent({
+      level: "error",
+      event: "meal.parse_failed",
+      scope: "api/meals/parse",
+      message: "Request failed",
+      error,
+      route: "/api/meals/parse",
+      method: "POST",
+      statusCode: 500,
+      durationMs: Date.now() - startedAt,
+    });
     return jsonError("Failed to parse meal", 500);
   }
 }

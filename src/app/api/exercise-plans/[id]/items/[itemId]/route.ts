@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -191,7 +191,16 @@ export async function PATCH(
     if (isRecordNotFound(error)) {
       return jsonError("Exercise plan not found", 404);
     }
-    logger.error("api/exercise-plans/[id]/items/[itemId]", "PATCH failed", error);
+    logAppEvent({
+      level: "error",
+      event: "exercise_item.update_failed",
+      scope: "api/exercise-plans/[id]/items/[itemId]",
+      message: "PATCH failed",
+      error,
+      route: "/api/exercise-plans/[id]/items/[itemId]",
+      method: "PATCH",
+      statusCode: 500,
+    });
     return jsonError("Failed to update exercise plan item", 500);
   }
 }

@@ -14,6 +14,7 @@ model User {
   clerkId             String               @unique
   email               String               @unique
   name                String?
+  role                String               @default("user")
   age                 Int?
   weight              Float?
   goals               String?
@@ -23,6 +24,10 @@ model User {
   activityLevel       String?
   height              Float?
   diet_preference     String?
+  targetCalories      Int?
+  targetProtein       Int?
+  targetCarbs         Int?
+  targetFat           Int?
   progress            Progress[]
   mealEntries         MealEntry[]
   exercisePlans       ExercisePlan[]
@@ -30,6 +35,8 @@ model User {
   notifications       Notification[]
   emailLogs           EmailLog[]
   preferences         UserPreference?
+
+  @@index([createdAt])
 }
 
 model ExercisePlan {
@@ -90,6 +97,7 @@ model ExerciseCompletion {
 
   @@unique([planItemId, date])
   @@index([userId, date])
+  @@index([date])
   @@map("exercise_completions")
 }
 
@@ -116,6 +124,8 @@ model MealEntry {
 
   @@index([userId, date])
   @@index([userId, timestamp])
+  @@index([date])
+  @@index([createdAt])
 }
 
 model UserPreference {
@@ -144,6 +154,9 @@ model Progress {
   createdAt        DateTime @default(now())
   caloriesConsumed Int?
   user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@index([date])
 }
 
 model Notification {
@@ -160,6 +173,7 @@ model Notification {
 
   @@unique([userId, dedupeKey])
   @@index([userId, createdAt])
+  @@index([createdAt])
   @@map("notifications")
 }
 
@@ -174,5 +188,31 @@ model EmailLog {
 
   @@unique([userId, type, dedupeKey])
   @@index([userId, sentAt])
+  @@index([sentAt])
+  @@index([type, sentAt])
   @@map("email_logs")
+}
+
+// Curated operational/app logs only (not a mirror of every request/UI event).
+// No FK to User on purpose: logging must never fail because a user row is missing.
+model AppLog {
+  id         String   @id @default(uuid())
+  level      String
+  event      String
+  scope      String
+  message    String
+  context    Json?
+  userId     String?
+  route      String?
+  method     String?
+  statusCode Int?
+  durationMs Int?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([level, createdAt])
+  @@index([event, createdAt])
+  @@index([userId, createdAt])
+  @@index([scope, createdAt])
+  @@map("app_logs")
 }

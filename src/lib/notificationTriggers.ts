@@ -1,4 +1,4 @@
-import { logger } from "./logger";
+import { logAppEvent } from "./appLogs";
 import { addDays, todayDateKey } from "./mealDate";
 import { createNotification } from "./notifications";
 import { prisma } from "./prisma";
@@ -20,7 +20,15 @@ export async function notifyWelcome(userId: string): Promise<void> {
       dedupeKey: "welcome",
     });
   } catch (error) {
-    logger.warn("notifications", "Welcome notification failed", error);
+    logAppEvent({
+      level: "warn",
+      event: "notification.trigger_failed",
+      scope: "notifications",
+      message: "Welcome notification failed",
+      error,
+      userId,
+      context: { trigger: "welcome" },
+    });
   }
 }
 
@@ -49,7 +57,15 @@ export async function notifyStreakMilestone(userId: string): Promise<void> {
       dedupeKey: "streak:7",
     });
   } catch (error) {
-    logger.warn("notifications", "Streak trigger failed", error);
+    logAppEvent({
+      level: "warn",
+      event: "notification.trigger_failed",
+      scope: "notifications",
+      message: "Streak trigger failed",
+      error,
+      userId,
+      context: { trigger: "streak" },
+    });
   }
 }
 
@@ -89,7 +105,15 @@ export async function notifyWeighInMilestones(userId: string): Promise<void> {
       }
     }
   } catch (error) {
-    logger.warn("notifications", "Weigh-in trigger failed", error);
+    logAppEvent({
+      level: "warn",
+      event: "notification.trigger_failed",
+      scope: "notifications",
+      message: "Weigh-in trigger failed",
+      error,
+      userId,
+      context: { trigger: "weigh_in" },
+    });
   }
 }
 
@@ -110,7 +134,15 @@ export async function notifyWeeklyRecapReady(
       dedupeKey: `recap:${periodKey}`,
     });
   } catch (error) {
-    logger.warn("notifications", "Weekly recap trigger failed", error);
+    logAppEvent({
+      level: "warn",
+      event: "notification.trigger_failed",
+      scope: "notifications",
+      message: "Weekly recap trigger failed",
+      error,
+      userId,
+      context: { trigger: "weekly_recap" },
+    });
   }
 }
 
@@ -129,6 +161,14 @@ export async function notifyPlanCompleted(
       dedupeKey: `plan-completed:${planId}`,
     });
   } catch (error) {
-    logger.warn("notifications", "Plan completed trigger failed", error);
+    logAppEvent({
+      level: "warn",
+      event: "notification.trigger_failed",
+      scope: "notifications",
+      message: "Plan completed trigger failed",
+      error,
+      userId,
+      context: { trigger: "plan_completed" },
+    });
   }
 }

@@ -16,7 +16,26 @@ export interface ProfileUpdateData {
   activityLevel?: string | null;
   goals?: string | null;
   diet_preference?: string | null;
+  targetCalories?: number | null;
+  targetProtein?: number | null;
+  targetCarbs?: number | null;
+  targetFat?: number | null;
 }
+
+const CUSTOM_TARGET_FIELDS = [
+  {
+    key: "targetCalories",
+    label: "Calorie target",
+    min: 500,
+    max: 10000,
+  },
+  { key: "targetProtein", label: "Protein target", min: 1, max: 1000 },
+  { key: "targetCarbs", label: "Carbs target", min: 1, max: 2000 },
+  { key: "targetFat", label: "Fat target", min: 1, max: 500 },
+] as const;
+
+const CUSTOM_TARGET_GROUP_ERROR =
+  "Set calories, protein, carbs and fat together, or clear all custom targets.";
 
 function matchOption(
   value: string,
@@ -189,6 +208,48 @@ export function parseProfileUpdate(
       errors.push(parsed.error);
     } else {
       data.diet_preference = parsed.value;
+    }
+  }
+
+  const presentTargetFields = CUSTOM_TARGET_FIELDS.filter(
+    (field) => field.key in body,
+  );
+  if (presentTargetFields.length > 0) {
+    if (presentTargetFields.length !== CUSTOM_TARGET_FIELDS.length) {
+      errors.push(CUSTOM_TARGET_GROUP_ERROR);
+    } else {
+      const parsed: Partial<Record<(typeof CUSTOM_TARGET_FIELDS)[number]["key"], number | null>> =
+        {};
+      let invalid = false;
+      for (const field of CUSTOM_TARGET_FIELDS) {
+        const value = parseNumberRange(
+          body[field.key],
+          field.min,
+          field.max,
+          true,
+        );
+        if (value === "invalid") {
+          errors.push(
+            `${field.label} must be a whole number between ${field.min} and ${field.max}.`,
+          );
+          invalid = true;
+        } else {
+          parsed[field.key] = value;
+        }
+      }
+      if (!invalid) {
+        const values = CUSTOM_TARGET_FIELDS.map(
+          (field) => parsed[field.key] ?? null,
+        );
+        const filled = values.filter((value) => value !== null).length;
+        if (filled !== 0 && filled !== CUSTOM_TARGET_FIELDS.length) {
+          errors.push(CUSTOM_TARGET_GROUP_ERROR);
+        } else {
+          for (const field of CUSTOM_TARGET_FIELDS) {
+            data[field.key] = parsed[field.key] ?? null;
+          }
+        }
+      }
     }
   }
 

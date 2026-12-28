@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -65,6 +65,17 @@ export async function PATCH(
     if (patch.weight !== undefined) {
       await notifyWeighInMilestones(user.id);
     }
+    logAppEvent({
+      level: "info",
+      event: "weight.updated",
+      scope: "api/progress/[id]",
+      message: "Weight entry updated",
+      userId: user.id,
+      route: "/api/progress/[id]",
+      method: "PATCH",
+      statusCode: 200,
+      context: { fields: Object.keys(patch).join(",") },
+    });
 
     return NextResponse.json({ entry: toProgressEntryView(updated) });
   } catch (error) {
@@ -77,7 +88,16 @@ export async function PATCH(
     if ((error as { code?: string })?.code === "P2025") {
       return jsonError("Weight entry not found", 404);
     }
-    logger.error("api/progress/[id]", "PATCH failed", error);
+    logAppEvent({
+      level: "error",
+      event: "weight.update_failed",
+      scope: "api/progress/[id]",
+      message: "PATCH failed",
+      error,
+      route: "/api/progress/[id]",
+      method: "PATCH",
+      statusCode: 500,
+    });
     return jsonError("Failed to update weight entry", 500);
   }
 }
@@ -97,9 +117,28 @@ export async function DELETE(
     if (result.count === 0) return jsonError("Weight entry not found", 404);
 
     await invalidateUserCache(user.id);
+    logAppEvent({
+      level: "info",
+      event: "weight.deleted",
+      scope: "api/progress/[id]",
+      message: "Weight entry deleted",
+      userId: user.id,
+      route: "/api/progress/[id]",
+      method: "DELETE",
+      statusCode: 200,
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
-    logger.error("api/progress/[id]", "DELETE failed", error);
+    logAppEvent({
+      level: "error",
+      event: "weight.delete_failed",
+      scope: "api/progress/[id]",
+      message: "DELETE failed",
+      error,
+      route: "/api/progress/[id]",
+      method: "DELETE",
+      statusCode: 500,
+    });
     return jsonError("Failed to delete weight entry", 500);
   }
 }

@@ -102,7 +102,7 @@ describe("runHourlyJobs — weekly recap", () => {
       errors: 0,
     });
     expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
-      take: 200,
+      take: 201,
       orderBy: { createdAt: "asc" },
       include: { preferences: true },
     });

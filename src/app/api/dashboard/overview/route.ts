@@ -1,3 +1,4 @@
+import { logAppEvent } from "@/lib/appLogs";
 import { logger } from "@/lib/logger";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -226,6 +227,10 @@ export async function GET(request: NextRequest) {
       sex: user.sex,
       activityLevel: user.activityLevel,
       goals: user.goals,
+      targetCalories: user.targetCalories,
+      targetProtein: user.targetProtein,
+      targetCarbs: user.targetCarbs,
+      targetFat: user.targetFat,
     });
 
     const completedToday = todayEntries.filter((entry) => entry.completed);
@@ -297,7 +302,16 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(responseData);
   } catch (error) {
-    logger.error("api/dashboard", "Overview request failed", error);
+    logAppEvent({
+      level: "error",
+      event: "dashboard.load_failed",
+      scope: "api/dashboard",
+      message: "Overview request failed",
+      error,
+      route: "/api/dashboard/overview",
+      method: "GET",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to load dashboard data" },
       { status: 500 },

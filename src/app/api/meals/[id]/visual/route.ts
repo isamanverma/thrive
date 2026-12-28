@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -144,7 +144,16 @@ export async function POST(
 
     return NextResponse.json({ visualUrl });
   } catch (error) {
-    logger.error("api/meals", "Visual lookup failed", error);
+    logAppEvent({
+      level: "error",
+      event: "meal.visual_failed",
+      scope: "api/meals/[id]/visual",
+      message: "Visual lookup failed",
+      error,
+      route: "/api/meals/[id]/visual",
+      method: "POST",
+      statusCode: 500,
+    });
     return jsonError("Failed to resolve meal visual", 500);
   }
 }

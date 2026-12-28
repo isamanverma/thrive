@@ -11,18 +11,21 @@ import { MobileHeaderNotifications } from "@/components/dashboard/HeaderNotifica
 import { TooltipProvider } from "@/components/ui/tooltip";
 import UserCheck from "@/components/UserCheck";
 import { PreferencesSync } from "@/components/preferences-sync";
+import { isAdminViewer } from "@/lib/admin/auth";
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const isAdmin = await isAdminViewer();
+
   return (
     <UserCheck>
       <PreferencesSync />
       <TooltipProvider>
         <SidebarProvider>
-          <AppSidebar />
+          <AppSidebar isAdmin={isAdmin} />
           <SidebarInset className="bg-background">
             <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-4 md:hidden">
               <div className="flex min-w-0 items-center gap-2">

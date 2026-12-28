@@ -7,7 +7,8 @@ import {
   renderWelcomeEmail,
   type WeeklyRecapEmailData,
 } from "./emailTemplates";
-import { logger } from "./logger";
+import { logAppEvent } from "./appLogs";
+import { logger, sanitizeLogText } from "./logger";
 import { prisma } from "./prisma";
 
 export const EMAIL_TYPES = [
@@ -39,8 +40,6 @@ export interface SendEmailInput {
   dedupeKey: string;
 }
 
-const EMAIL_PATTERN = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
-
 function getEmailConfig(): { apiKey: string; from: string } | null {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.EMAIL_FROM?.trim();
@@ -59,7 +58,7 @@ function sanitizeError(error: unknown): Error {
       : typeof error === "string"
         ? error
         : "Email provider error";
-  return new Error(message.replace(EMAIL_PATTERN, "[recipient]"));
+  return new Error(sanitizeLogText(message, 500));
 }
 
 function readProviderId(result: unknown): string | null {
@@ -150,7 +149,16 @@ export async function sendEmail(
     }
     const code = (error as { code?: string })?.code;
     if (code === "P2002") return { sent: false, skipped: "duplicate" };
-    logger.warn("email", `Failed to send ${input.type}`, sanitizeError(error));
+    const sanitized = sanitizeError(error);
+    logAppEvent({
+      level: "warn",
+      event: "email.send_failed",
+      scope: "email",
+      message: `Failed to send ${input.type}`,
+      error: sanitized,
+      userId: input.userId,
+      context: { type: input.type, errorCode: code ?? null },
+    });
     return { sent: false, skipped: "error" };
   }
 }

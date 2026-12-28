@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -139,6 +139,10 @@ export async function GET(request: NextRequest) {
         sex: user.sex,
         activityLevel: user.activityLevel,
         goals: user.goals,
+        targetCalories: user.targetCalories,
+        targetProtein: user.targetProtein,
+        targetCarbs: user.targetCarbs,
+        targetFat: user.targetFat,
       }),
       profileWeight: user.weight,
       goalLabel: user.goals,
@@ -147,7 +151,16 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(responseData);
   } catch (error) {
-    logger.error("api/progress", "GET failed", error);
+    logAppEvent({
+      level: "error",
+      event: "progress.load_failed",
+      scope: "api/progress",
+      message: "GET failed",
+      error,
+      route: "/api/progress",
+      method: "GET",
+      statusCode: 500,
+    });
     return jsonError("Failed to load progress", 500);
   }
 }
@@ -201,6 +214,17 @@ export async function POST(request: NextRequest) {
 
     await invalidateUserCache(user.id);
     await notifyWeighInMilestones(user.id);
+    logAppEvent({
+      level: "info",
+      event: result.created ? "weight.logged" : "weight.updated",
+      scope: "api/progress",
+      message: result.created ? "Weight entry logged" : "Weight entry updated",
+      userId: user.id,
+      route: "/api/progress",
+      method: "POST",
+      statusCode: result.created ? 201 : 200,
+      context: { created: result.created, date: input.date },
+    });
 
     return NextResponse.json(
       { entry: toProgressEntryView(result.entry) },
@@ -213,7 +237,16 @@ export async function POST(request: NextRequest) {
     if (error instanceof SyntaxError) {
       return jsonError("Invalid JSON body", 400);
     }
-    logger.error("api/progress", "POST failed", error);
+    logAppEvent({
+      level: "error",
+      event: "weight.save_failed",
+      scope: "api/progress",
+      message: "POST failed",
+      error,
+      route: "/api/progress",
+      method: "POST",
+      statusCode: 500,
+    });
     return jsonError("Failed to save weight entry", 500);
   }
 }

@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -24,7 +24,16 @@ export async function GET() {
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
-    logger.error("api/notifications", "GET failed", error);
+    logAppEvent({
+      level: "error",
+      event: "notifications.load_failed",
+      scope: "api/notifications",
+      message: "GET failed",
+      error,
+      route: "/api/notifications",
+      method: "GET",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to load notifications" },
       { status: 500 },

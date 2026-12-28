@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -22,7 +22,16 @@ export async function POST() {
     const updated = await markAllNotificationsRead(user.id);
     return NextResponse.json({ updated, unreadCount: 0 });
   } catch (error) {
-    logger.error("api/notifications/read-all", "POST failed", error);
+    logAppEvent({
+      level: "error",
+      event: "notifications.read_all_failed",
+      scope: "api/notifications/read-all",
+      message: "POST failed",
+      error,
+      route: "/api/notifications/read-all",
+      method: "POST",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to mark notifications as read" },
       { status: 500 },

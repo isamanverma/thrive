@@ -125,6 +125,7 @@ exports.Prisma.UserScalarFieldEnum = {
   clerkId: 'clerkId',
   email: 'email',
   name: 'name',
+  role: 'role',
   age: 'age',
   weight: 'weight',
   goals: 'goals',
@@ -133,7 +134,11 @@ exports.Prisma.UserScalarFieldEnum = {
   updatedAt: 'updatedAt',
   activityLevel: 'activityLevel',
   height: 'height',
-  diet_preference: 'diet_preference'
+  diet_preference: 'diet_preference',
+  targetCalories: 'targetCalories',
+  targetProtein: 'targetProtein',
+  targetCarbs: 'targetCarbs',
+  targetFat: 'targetFat'
 };
 
 exports.Prisma.ExercisePlanScalarFieldEnum = {
@@ -245,6 +250,21 @@ exports.Prisma.EmailLogScalarFieldEnum = {
   sentAt: 'sentAt'
 };
 
+exports.Prisma.AppLogScalarFieldEnum = {
+  id: 'id',
+  level: 'level',
+  event: 'event',
+  scope: 'scope',
+  message: 'message',
+  context: 'context',
+  userId: 'userId',
+  route: 'route',
+  method: 'method',
+  statusCode: 'statusCode',
+  durationMs: 'durationMs',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -285,7 +305,8 @@ exports.Prisma.ModelName = {
   UserPreference: 'UserPreference',
   Progress: 'Progress',
   Notification: 'Notification',
-  EmailLog: 'EmailLog'
+  EmailLog: 'EmailLog',
+  AppLog: 'AppLog'
 };
 
 /**

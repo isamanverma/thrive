@@ -13,6 +13,7 @@ AI meal logger and planner — describe what you ate in plain language (typed or
 - **Profile, settings, data export** — Clerk auth, onboarding, week start/theme preferences, JSON export (profile, targets, progress, meals incl. `reviewedAt`, exercise plans + per-date completions).
 - **In-app notifications** — persisted notification feed (`/api/notifications`), unread badge, mark one/all read, triggers for welcome, 7-day streak, weigh-in milestones and completed plans; export includes read state.
 - **Email & scheduled jobs** — Resend-powered welcome, weekly recap, evening meal reminder (names planned meals) and weekly weigh-in nudge; Settings toggles + synced timezone; hourly `/api/cron/hourly` (protected by `CRON_SECRET`) with per-user local-time windows and idempotent dedupe via `EmailLog`; triggered by `.github/workflows/hourly-cron.yml` on GitHub Actions (because Vercel Hobby blocks hourly crons). Export includes email preferences + send log metadata. Without `RESEND_API_KEY`/`EMAIL_FROM`, sends are skipped safely.
+- **Application logging** — structured stdout logs (single-line JSON in production) with central email/token/secret scrubbing, plus curated DB logs in `app_logs` for important lifecycle events and failures only (onboarding/profile/export, meal save/content edits/deletes/parse failures, exercise plan/weight changes, email failures, notification failures, cron summaries/errors). Not UI clicks/slot moves/toggles/receipts. DB writes are fire-and-forget via `after()`, never block requests, and are pruned hourly (default 30-day retention / 100k row cap).
 
 ## Tech stack
 
@@ -50,8 +51,19 @@ Open http://localhost:3000.
 - **Scheduling:** Vercel Hobby rejects crons more frequent than daily, so `.github/workflows/hourly-cron.yml` runs hourly on GitHub Actions and calls the production cron route. Add `CRON_SECRET` as a GitHub repository secret (same value as the Vercel env var); optionally set a repository variable `APP_URL` (defaults to `https://thrive.isamanverma.me`; trailing slashes are stripped by the workflow). On Vercel Pro you can switch to a `vercel.json` hourly cron instead.
 - Local check: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/hourly` (jobs only fire when a user's local time falls in the job windows: Monday 08–11 recap, 19–23 meal reminder, Sunday 09–13 weigh-in nudge; time windows tolerate delayed scheduler runs and dedupe makes them idempotent).
 
+### Logging notes
+- `logger` (`src/lib/logger.ts`) writes sanitized stdout lines; production defaults to `LOG_LEVEL=info` and JSON lines (`LOG_LEVEL=warn`/`error`/`debug` to override).
+- `logAppEvent` (`src/lib/appLogs.ts`) handles important curated server events: stdout + `app_logs` row (set `APP_LOG_DB=false` to skip DB writes). Retention defaults to 30 days and 100k rows, enforced by the hourly cron (`APP_LOG_RETENTION_DAYS`, `APP_LOG_MAX_ROWS`). Logs contain IDs/counts/status only — never emails, names, meal titles/transcripts, prompts or tokens.
+- `app_logs` is operational data: not included in user exports.
+
+### Admin console
+- Read-only operator console at `/admin` (Overview, Analytics, Users, Logs, Emails, Cron, System) with its own sidebar. Admins also get an **Admin** shortcut in the main sidebar.
+- Access uses `User.role` (`'user'` default, `'admin'`); apply `prisma/sql/2026-12-28-admin-console.sql` once, then promote an account with SQL: `UPDATE "User" SET "role" = 'admin' WHERE lower("email") = lower('you@example.com');`.
+- Optional bootstrap: set `ADMIN_BOOTSTRAP_CLERK_IDS` (comma-separated Clerk user IDs) to promote a matching signed-in user only while no admin exists; remove it after promoting. Signed-in non-admins get a 404 on `/admin`. The console has no mutation endpoints, exports or send actions.
+- Logs view reads `app_logs` (sanitized curated events only); Emails reads `email_logs`; System shows env key **presence** only, never values.
+
 ### Database notes
-- Apply additive SQL files in `prisma/sql/` as needed (e.g. `2026-12-26-exercise-plans.sql`) with `npx prisma db execute --file ... --schema prisma/schema.prisma`.
+- Apply additive SQL files in `prisma/sql/` as needed (e.g. `2026-12-26-exercise-plans.sql`, `2026-12-28-app-logs.sql`, `2026-12-28-admin-console.sql`) with `npx prisma db execute --file ... --schema prisma/schema.prisma`.
 - Do not run destructive `prisma db push --accept-data-loss` or `migrate reset` without a backup and explicit approval.
 
 ### Verification
@@ -67,7 +79,7 @@ npm run build
 
 - **Live app:** https://thrive.isamanverma.me (Vercel project `isthrive`, Hobby plan).
 - **Deploy flow:** push to `main` → Vercel production build. No schema changes are shipped in UI-only phases; additive SQL in `prisma/sql/` is applied manually after a fresh backup (`npx prisma db execute --file <file> --schema prisma/schema.prisma`), followed by `npx prisma generate` and committing `src/generated/prisma/`.
-- **Vercel env (names only):** `DATABASE_URL`, Clerk keys, `OPENCODE_API_KEY` / `OPENCODE_MODEL` / `OPENAI_BASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, optional Upstash Redis vars.
+- **Vercel env (names only):** `DATABASE_URL`, Clerk keys, `OPENCODE_API_KEY` / `OPENCODE_MODEL` / `OPENAI_BASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, optional Upstash Redis vars, optional logging vars (`LOG_LEVEL`, `LOG_FORMAT`, `APP_LOG_DB`, `APP_LOG_RETENTION_DAYS`, `APP_LOG_MAX_ROWS`).
 - **Hourly jobs:** GitHub Actions workflow `.github/workflows/hourly-cron.yml` needs repository secret `CRON_SECRET`; optional repository variable `APP_URL` defaults to `https://thrive.isamanverma.me` (trailing slashes are stripped).
 
 ## Project docs

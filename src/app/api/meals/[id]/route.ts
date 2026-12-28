@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -50,7 +50,16 @@ export async function GET(
 
     return NextResponse.json(toMealEntryView(entry));
   } catch (error) {
-    logger.error("api/meals", "GET entry failed", error);
+    logAppEvent({
+      level: "error",
+      event: "meal.load_failed",
+      scope: "api/meals/[id]",
+      message: "GET entry failed",
+      error,
+      route: "/api/meals/[id]",
+      method: "GET",
+      statusCode: 500,
+    });
     return jsonError("Failed to load meal", 500);
   }
 }
@@ -143,6 +152,30 @@ export async function PATCH(
     if (patch.completed === true && !existing.completed) {
       await notifyStreakMilestone(user.id);
     }
+    // Only content edits are logged; slot/date moves and eaten/planned toggles
+    // are normal board interactions and intentionally excluded.
+    const editedFields = [
+      "title",
+      "ingredients",
+      "macros",
+      "assumptions",
+    ].filter((field) => field in patch);
+    if (editedFields.length > 0) {
+      logAppEvent({
+        level: "info",
+        event: "meal.updated",
+        scope: "api/meals/[id]",
+        message: "Meal updated",
+        userId: user.id,
+        route: "/api/meals/[id]",
+        method: "PATCH",
+        statusCode: 200,
+        context: {
+          mealId: existing.id,
+          fields: editedFields.join(","),
+        },
+      });
+    }
 
     return NextResponse.json(toMealEntryView(updated));
   } catch (error) {
@@ -152,7 +185,16 @@ export async function PATCH(
     if (error instanceof SyntaxError) {
       return jsonError("Invalid JSON body", 400);
     }
-    logger.error("api/meals", "PATCH failed", error);
+    logAppEvent({
+      level: "error",
+      event: "meal.update_failed",
+      scope: "api/meals/[id]",
+      message: "PATCH failed",
+      error,
+      route: "/api/meals/[id]",
+      method: "PATCH",
+      statusCode: 500,
+    });
     return jsonError("Failed to update meal", 500);
   }
 }
@@ -172,9 +214,29 @@ export async function DELETE(
     if (result.count === 0) return jsonError("Meal not found", 404);
 
     await invalidateUserCache(user.id);
+    logAppEvent({
+      level: "info",
+      event: "meal.deleted",
+      scope: "api/meals/[id]",
+      message: "Meal deleted",
+      userId: user.id,
+      route: "/api/meals/[id]",
+      method: "DELETE",
+      statusCode: 200,
+      context: { mealId: id },
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
-    logger.error("api/meals", "DELETE failed", error);
+    logAppEvent({
+      level: "error",
+      event: "meal.delete_failed",
+      scope: "api/meals/[id]",
+      message: "DELETE failed",
+      error,
+      route: "/api/meals/[id]",
+      method: "DELETE",
+      statusCode: 500,
+    });
     return jsonError("Failed to delete meal", 500);
   }
 }

@@ -1,3 +1,4 @@
+import { cleanupAppLogs, logAppEvent } from "./appLogs";
 import { logger } from "./logger";
 import { addDays, formatDateKey, parseDateKey } from "./mealDate";
 import {
@@ -45,6 +46,10 @@ interface CronUser {
   sex: string | null;
   activityLevel: string | null;
   goals: string | null;
+  targetCalories: number | null;
+  targetProtein: number | null;
+  targetCarbs: number | null;
+  targetFat: number | null;
   preferences: {
     timezone: string;
     emailRecap: boolean;
@@ -132,6 +137,10 @@ async function runWeeklyRecap(
     sex: user.sex,
     activityLevel: user.activityLevel,
     goals: user.goals,
+    targetCalories: user.targetCalories,
+    targetProtein: user.targetProtein,
+    targetCarbs: user.targetCarbs,
+    targetFat: user.targetFat,
   });
   const weightChange =
     weights.length >= 2
@@ -306,6 +315,7 @@ async function runWeighInNudge(
 export async function runHourlyJobs(
   now: Date = new Date(),
 ): Promise<HourlyJobSummary> {
+  const startedAt = Date.now();
   const summary: HourlyJobSummary = {
     usersScanned: 0,
     notificationsCreated: 0,
@@ -313,11 +323,13 @@ export async function runHourlyJobs(
     errors: 0,
   };
 
-  const users = (await prisma.user.findMany({
-    take: CRON_USER_BATCH_LIMIT,
+  const fetchedUsers = (await prisma.user.findMany({
+    take: CRON_USER_BATCH_LIMIT + 1,
     orderBy: { createdAt: "asc" },
     include: { preferences: true },
   })) as unknown as CronUser[];
+  const hasMoreUsers = fetchedUsers.length > CRON_USER_BATCH_LIMIT;
+  const users = fetchedUsers.slice(0, CRON_USER_BATCH_LIMIT);
 
   for (const user of users) {
     summary.usersScanned += 1;
@@ -361,9 +373,52 @@ export async function runHourlyJobs(
     }
   }
 
-  logger.info(
-    "cron/hourly",
-    `scanned=${summary.usersScanned} notifications=${summary.notificationsCreated} emails=${summary.emailsSent} errors=${summary.errors}`,
-  );
+  if (hasMoreUsers) {
+    logAppEvent({
+      level: "warn",
+      event: "cron.batch_truncated",
+      scope: "cron/hourly",
+      message: "Hourly cron reached the per-run user batch limit",
+      context: { limit: CRON_USER_BATCH_LIMIT, scanned: summary.usersScanned },
+    });
+  }
+
+  logAppEvent({
+    level: summary.errors > 0 ? "warn" : "info",
+    event: "cron.run_completed",
+    scope: "cron/hourly",
+    message: `scanned=${summary.usersScanned} notifications=${summary.notificationsCreated} emails=${summary.emailsSent} errors=${summary.errors}`,
+    durationMs: Date.now() - startedAt,
+    context: {
+      usersScanned: summary.usersScanned,
+      notificationsCreated: summary.notificationsCreated,
+      emailsSent: summary.emailsSent,
+      errors: summary.errors,
+    },
+  });
+
+  let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const cleaned = await Promise.race([
+      cleanupAppLogs(now),
+      new Promise<never>((_, reject) => {
+        cleanupTimer = setTimeout(
+          () => reject(new Error("App log cleanup timed out")),
+          5000,
+        );
+      }),
+    ]);
+    if (cleaned.expiredDeleted > 0 || cleaned.overflowDeleted > 0) {
+      logger.debug(
+        "app-logs",
+        `cleanup deleted expired=${cleaned.expiredDeleted} overflow=${cleaned.overflowDeleted}`,
+      );
+    }
+  } catch (error) {
+    logger.warn("app-logs", "App log cleanup failed", error);
+  } finally {
+    if (cleanupTimer) clearTimeout(cleanupTimer);
+  }
+
   return summary;
 }

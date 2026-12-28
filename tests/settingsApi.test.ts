@@ -10,7 +10,7 @@ const mockPrisma: Record<string, any> = {
     create: jest.fn(),
     upsert: jest.fn(),
   },
-  progress: { findMany: jest.fn() },
+  progress: { findMany: jest.fn(), findFirst: jest.fn() },
   mealEntry: { findMany: jest.fn() },
   exercisePlan: { findMany: jest.fn() },
   notification: { findMany: jest.fn() },
@@ -64,6 +64,7 @@ describe("GET/PATCH /api/user", () => {
     jest.clearAllMocks();
     mockAuth.mockResolvedValue({ userId: "test-user" });
     mockPrisma.user.findUnique.mockResolvedValue(baseUser);
+    mockPrisma.progress.findFirst.mockResolvedValue(null);
   });
 
   it("returns 401 when unauthenticated", async () => {
@@ -79,7 +80,28 @@ describe("GET/PATCH /api/user", () => {
     expect(data.user.email).toBe("test@example.com");
     expect(data.user.clerkId).toBeUndefined();
     expect(data.targets.calories).toBeGreaterThan(0);
+    expect(data.latestWeight).toBeNull();
+    expect(data.effectiveWeight).toBe(80);
     expect(mockInvalidateUserCache).not.toHaveBeenCalled();
+  });
+
+  it("uses the latest weigh-in over profile weight for recommended targets", async () => {
+    mockPrisma.progress.findFirst.mockResolvedValueOnce({ weight: 70 });
+    const { computeTargets } = require("../src/lib/nutritionTargets");
+
+    const res = await getUser();
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data.latestWeight).toBe(70);
+    expect(data.effectiveWeight).toBe(70);
+    expect(data.targets).toEqual(
+      computeTargets({ ...baseUser, weight: 70 }),
+    );
+    expect(mockPrisma.progress.findFirst).toHaveBeenCalledWith({
+      where: { userId: "user-1", weight: { not: null } },
+      orderBy: [{ date: "desc" }, { id: "desc" }],
+      select: { weight: true },
+    });
   });
 
   it("provisions a missing user with a race-safe upsert", async () => {
@@ -158,6 +180,100 @@ describe("GET/PATCH /api/user", () => {
       where: { id: "user-1" },
       data: { diet_preference: "None" },
     });
+  });
+
+  it("saves and clears custom daily targets", async () => {
+    mockPrisma.user.update.mockImplementation(async ({ data }: any) => ({
+      ...baseUser,
+      ...data,
+    }));
+
+    const saved = await patchUser(
+      jsonRequest({
+        targetCalories: 2350,
+        targetProtein: 180,
+        targetCarbs: 260,
+        targetFat: 75,
+      }),
+    );
+    expect(saved.status).toBe(200);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: {
+        targetCalories: 2350,
+        targetProtein: 180,
+        targetCarbs: 260,
+        targetFat: 75,
+      },
+    });
+    const savedData = await saved.json();
+    expect(savedData.user.targetCalories).toBe(2350);
+    expect(savedData.targets).toEqual({
+      calories: 2350,
+      protein: 180,
+      carbs: 260,
+      fat: 75,
+    });
+
+    mockPrisma.user.update.mockClear();
+    const cleared = await patchUser(
+      jsonRequest({
+        targetCalories: null,
+        targetProtein: null,
+        targetCarbs: null,
+        targetFat: null,
+      }),
+    );
+    expect(cleared.status).toBe(200);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: "user-1" },
+      data: {
+        targetCalories: null,
+        targetProtein: null,
+        targetCarbs: null,
+        targetFat: null,
+      },
+    });
+    const clearedData = await cleared.json();
+    expect(clearedData.user.targetCalories).toBeNull();
+    expect(clearedData.targets.calories).toBeGreaterThan(0);
+  });
+
+  it("rejects partial or out-of-range custom targets", async () => {
+    mockPrisma.user.update.mockClear();
+    const partial = await patchUser(jsonRequest({ targetCalories: 2200 }));
+    expect(partial.status).toBe(400);
+
+    const mixed = await patchUser(
+      jsonRequest({
+        targetCalories: 2200,
+        targetProtein: null,
+        targetCarbs: null,
+        targetFat: null,
+      }),
+    );
+    expect(mixed.status).toBe(400);
+
+    const outOfRange = await patchUser(
+      jsonRequest({
+        targetCalories: 100,
+        targetProtein: 150,
+        targetCarbs: 200,
+        targetFat: 65,
+      }),
+    );
+    expect(outOfRange.status).toBe(400);
+
+    const nonInteger = await patchUser(
+      jsonRequest({
+        targetCalories: 2200.5,
+        targetProtein: 150,
+        targetCarbs: 200,
+        targetFat: 65,
+      }),
+    );
+    expect(nonInteger.status).toBe(400);
+    expect(mockPrisma.user.update).not.toHaveBeenCalled();
   });
 
   it("rejects invalid age, email changes, and unknown preferences", async () => {
@@ -383,6 +499,7 @@ describe("GET /api/user/export", () => {
     );
     const data = await res.json();
     expect(data.profile.email).toBe("test@example.com");
+    expect(data.profile.targetCalories).toBeNull();
     expect(data.preferences).toEqual({
       weekStartDay: 1,
       dayCount: 7,

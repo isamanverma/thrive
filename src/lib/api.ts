@@ -11,6 +11,10 @@ export interface UserData {
   activityLevel?: string | null;
   height?: number | null;
   diet_preference?: string | null;
+  targetCalories?: number | null;
+  targetProtein?: number | null;
+  targetCarbs?: number | null;
+  targetFat?: number | null;
 }
 
 export async function createOrUpdateUser(userData: UserData) {

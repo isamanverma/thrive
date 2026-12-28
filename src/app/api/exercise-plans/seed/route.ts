@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -107,6 +107,17 @@ export async function POST(_request: NextRequest) {
 
     if (result.created > 0) {
       await invalidateUserCache(user.id);
+      logAppEvent({
+        level: "info",
+        event: "exercise_plan.seeded",
+        scope: "api/exercise-plans/seed",
+        message: "Starter exercise plans seeded",
+        userId: user.id,
+        route: "/api/exercise-plans/seed",
+        method: "POST",
+        statusCode: 200,
+        context: { created: result.created },
+      });
     }
 
     return NextResponse.json({
@@ -116,7 +127,16 @@ export async function POST(_request: NextRequest) {
       created: result.created,
     });
   } catch (error) {
-    logger.error("api/exercise-plans/seed", "POST failed", error);
+    logAppEvent({
+      level: "error",
+      event: "exercise_plans.seed_failed",
+      scope: "api/exercise-plans/seed",
+      message: "POST failed",
+      error,
+      route: "/api/exercise-plans/seed",
+      method: "POST",
+      statusCode: 500,
+    });
     return jsonError("Failed to seed exercise plans", 500);
   }
 }

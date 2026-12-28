@@ -1,8 +1,8 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
-import { computeTargets } from "@/lib/nutritionTargets";
+import { computeTargets, resolveEffectiveWeight } from "@/lib/nutritionTargets";
 import { parseProfileUpdate } from "@/lib/profileValidation";
 import { invalidateUserCache } from "@/lib/redis";
 import { ensureUserForClerk } from "@/lib/userAccount";
@@ -21,6 +21,10 @@ interface UserRecord {
   activityLevel: string | null;
   height: number | null;
   diet_preference: string | null;
+  targetCalories: number | null;
+  targetProtein: number | null;
+  targetCarbs: number | null;
+  targetFat: number | null;
 }
 
 function serializeUser(user: UserRecord) {
@@ -35,6 +39,10 @@ function serializeUser(user: UserRecord) {
     activityLevel: user.activityLevel,
     goals: user.goals,
     diet_preference: user.diet_preference,
+    targetCalories: user.targetCalories ?? null,
+    targetProtein: user.targetProtein ?? null,
+    targetCarbs: user.targetCarbs ?? null,
+    targetFat: user.targetFat ?? null,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
@@ -42,6 +50,29 @@ function serializeUser(user: UserRecord) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+async function getLatestWeight(userId: string): Promise<number | null> {
+  const latest = await prisma.progress.findFirst({
+    where: { userId, weight: { not: null } },
+    orderBy: [{ date: "desc" }, { id: "desc" }],
+    select: { weight: true },
+  });
+  return typeof latest?.weight === "number" && Number.isFinite(latest.weight)
+    ? latest.weight
+    : null;
+}
+
+function buildTargetsResponse(user: UserRecord, latestWeight: number | null) {
+  const effectiveWeight = resolveEffectiveWeight(user.weight, latestWeight);
+  return {
+    targets: computeTargets({
+      ...user,
+      weight: effectiveWeight ?? user.weight,
+    }),
+    latestWeight,
+    effectiveWeight,
+  };
 }
 
 export async function GET() {
@@ -52,12 +83,22 @@ export async function GET() {
 
   try {
     const user = await ensureUserForClerk(clerkId);
+    const latestWeight = await getLatestWeight(user.id);
     return NextResponse.json({
       user: serializeUser(user),
-      targets: computeTargets(user),
+      ...buildTargetsResponse(user, latestWeight),
     });
   } catch (error) {
-    logger.error("api/user", "GET failed", error);
+    logAppEvent({
+      level: "error",
+      event: "user.load_failed",
+      scope: "api/user",
+      message: "GET failed",
+      error,
+      route: "/api/user",
+      method: "GET",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to load profile" },
       { status: 500 },
@@ -94,20 +135,45 @@ export async function PATCH(request: Request) {
       );
     }
 
+    const changedFields = Object.keys(data);
     const updated =
-      Object.keys(data).length > 0
+      changedFields.length > 0
         ? await prisma.user.update({ where: { id: user.id }, data })
         : user;
-    if (Object.keys(data).length > 0) {
+    if (changedFields.length > 0) {
       await invalidateUserCache(user.id);
+      logAppEvent({
+        level: "info",
+        event: "profile.updated",
+        scope: "api/user",
+        message: "Profile updated",
+        userId: user.id,
+        route: "/api/user",
+        method: "PATCH",
+        statusCode: 200,
+        context: {
+          fields: changedFields.join(","),
+          fieldCount: changedFields.length,
+        },
+      });
     }
 
+    const latestWeight = await getLatestWeight(updated.id);
     return NextResponse.json({
       user: serializeUser(updated),
-      targets: computeTargets(updated),
+      ...buildTargetsResponse(updated, latestWeight),
     });
   } catch (error) {
-    logger.error("api/user", "PATCH failed", error);
+    logAppEvent({
+      level: "error",
+      event: "user.update_failed",
+      scope: "api/user",
+      message: "PATCH failed",
+      error,
+      route: "/api/user",
+      method: "PATCH",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to save profile" },
       { status: 500 },

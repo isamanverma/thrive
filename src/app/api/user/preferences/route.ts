@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
@@ -40,7 +40,16 @@ export async function GET() {
 
     return NextResponse.json(withMealSlots(preferences));
   } catch (error) {
-    logger.error("api/preferences", "GET failed", error);
+    logAppEvent({
+      level: "error",
+      event: "preferences.load_failed",
+      scope: "api/preferences",
+      message: "GET failed",
+      error,
+      route: "/api/user/preferences",
+      method: "GET",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to load preferences" },
       { status: 500 },
@@ -194,7 +203,16 @@ export async function PATCH(request: Request) {
 
     return NextResponse.json(withMealSlots(preferences));
   } catch (error) {
-    logger.error("api/preferences", "PATCH failed", error);
+    logAppEvent({
+      level: "error",
+      event: "preferences.update_failed",
+      scope: "api/preferences",
+      message: "PATCH failed",
+      error,
+      route: "/api/user/preferences",
+      method: "PATCH",
+      statusCode: 500,
+    });
     return NextResponse.json(
       { error: "Failed to save preferences" },
       { status: 500 },

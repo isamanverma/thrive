@@ -58,6 +58,11 @@ export type Notification = $Result.DefaultSelection<Prisma.$NotificationPayload>
  * 
  */
 export type EmailLog = $Result.DefaultSelection<Prisma.$EmailLogPayload>
+/**
+ * Model AppLog
+ * 
+ */
+export type AppLog = $Result.DefaultSelection<Prisma.$AppLogPayload>
 
 /**
  * ##  Prisma Client ʲˢ
@@ -266,6 +271,16 @@ export class PrismaClient<
     * ```
     */
   get emailLog(): Prisma.EmailLogDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.appLog`: Exposes CRUD operations for the **AppLog** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more AppLogs
+    * const appLogs = await prisma.appLog.findMany()
+    * ```
+    */
+  get appLog(): Prisma.AppLogDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -714,7 +729,8 @@ export namespace Prisma {
     UserPreference: 'UserPreference',
     Progress: 'Progress',
     Notification: 'Notification',
-    EmailLog: 'EmailLog'
+    EmailLog: 'EmailLog',
+    AppLog: 'AppLog'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -733,7 +749,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "user" | "exercisePlan" | "exercisePlanItem" | "exerciseCompletion" | "mealEntry" | "userPreference" | "progress" | "notification" | "emailLog"
+      modelProps: "user" | "exercisePlan" | "exercisePlanItem" | "exerciseCompletion" | "mealEntry" | "userPreference" | "progress" | "notification" | "emailLog" | "appLog"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -1403,6 +1419,80 @@ export namespace Prisma {
           }
         }
       }
+      AppLog: {
+        payload: Prisma.$AppLogPayload<ExtArgs>
+        fields: Prisma.AppLogFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.AppLogFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.AppLogFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload>
+          }
+          findFirst: {
+            args: Prisma.AppLogFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.AppLogFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload>
+          }
+          findMany: {
+            args: Prisma.AppLogFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload>[]
+          }
+          create: {
+            args: Prisma.AppLogCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload>
+          }
+          createMany: {
+            args: Prisma.AppLogCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.AppLogCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload>[]
+          }
+          delete: {
+            args: Prisma.AppLogDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload>
+          }
+          update: {
+            args: Prisma.AppLogUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload>
+          }
+          deleteMany: {
+            args: Prisma.AppLogDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.AppLogUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.AppLogUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload>[]
+          }
+          upsert: {
+            args: Prisma.AppLogUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AppLogPayload>
+          }
+          aggregate: {
+            args: Prisma.AppLogAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateAppLog>
+          }
+          groupBy: {
+            args: Prisma.AppLogGroupByArgs<ExtArgs>
+            result: $Utils.Optional<AppLogGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.AppLogCountArgs<ExtArgs>
+            result: $Utils.Optional<AppLogCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -1504,6 +1594,7 @@ export namespace Prisma {
     progress?: ProgressOmit
     notification?: NotificationOmit
     emailLog?: EmailLogOmit
+    appLog?: AppLogOmit
   }
 
   /* Types for Logging */
@@ -1737,12 +1828,20 @@ export namespace Prisma {
     age: number | null
     weight: number | null
     height: number | null
+    targetCalories: number | null
+    targetProtein: number | null
+    targetCarbs: number | null
+    targetFat: number | null
   }
 
   export type UserSumAggregateOutputType = {
     age: number | null
     weight: number | null
     height: number | null
+    targetCalories: number | null
+    targetProtein: number | null
+    targetCarbs: number | null
+    targetFat: number | null
   }
 
   export type UserMinAggregateOutputType = {
@@ -1750,6 +1849,7 @@ export namespace Prisma {
     clerkId: string | null
     email: string | null
     name: string | null
+    role: string | null
     age: number | null
     weight: number | null
     goals: string | null
@@ -1759,6 +1859,10 @@ export namespace Prisma {
     activityLevel: string | null
     height: number | null
     diet_preference: string | null
+    targetCalories: number | null
+    targetProtein: number | null
+    targetCarbs: number | null
+    targetFat: number | null
   }
 
   export type UserMaxAggregateOutputType = {
@@ -1766,6 +1870,7 @@ export namespace Prisma {
     clerkId: string | null
     email: string | null
     name: string | null
+    role: string | null
     age: number | null
     weight: number | null
     goals: string | null
@@ -1775,6 +1880,10 @@ export namespace Prisma {
     activityLevel: string | null
     height: number | null
     diet_preference: string | null
+    targetCalories: number | null
+    targetProtein: number | null
+    targetCarbs: number | null
+    targetFat: number | null
   }
 
   export type UserCountAggregateOutputType = {
@@ -1782,6 +1891,7 @@ export namespace Prisma {
     clerkId: number
     email: number
     name: number
+    role: number
     age: number
     weight: number
     goals: number
@@ -1791,6 +1901,10 @@ export namespace Prisma {
     activityLevel: number
     height: number
     diet_preference: number
+    targetCalories: number
+    targetProtein: number
+    targetCarbs: number
+    targetFat: number
     _all: number
   }
 
@@ -1799,12 +1913,20 @@ export namespace Prisma {
     age?: true
     weight?: true
     height?: true
+    targetCalories?: true
+    targetProtein?: true
+    targetCarbs?: true
+    targetFat?: true
   }
 
   export type UserSumAggregateInputType = {
     age?: true
     weight?: true
     height?: true
+    targetCalories?: true
+    targetProtein?: true
+    targetCarbs?: true
+    targetFat?: true
   }
 
   export type UserMinAggregateInputType = {
@@ -1812,6 +1934,7 @@ export namespace Prisma {
     clerkId?: true
     email?: true
     name?: true
+    role?: true
     age?: true
     weight?: true
     goals?: true
@@ -1821,6 +1944,10 @@ export namespace Prisma {
     activityLevel?: true
     height?: true
     diet_preference?: true
+    targetCalories?: true
+    targetProtein?: true
+    targetCarbs?: true
+    targetFat?: true
   }
 
   export type UserMaxAggregateInputType = {
@@ -1828,6 +1955,7 @@ export namespace Prisma {
     clerkId?: true
     email?: true
     name?: true
+    role?: true
     age?: true
     weight?: true
     goals?: true
@@ -1837,6 +1965,10 @@ export namespace Prisma {
     activityLevel?: true
     height?: true
     diet_preference?: true
+    targetCalories?: true
+    targetProtein?: true
+    targetCarbs?: true
+    targetFat?: true
   }
 
   export type UserCountAggregateInputType = {
@@ -1844,6 +1976,7 @@ export namespace Prisma {
     clerkId?: true
     email?: true
     name?: true
+    role?: true
     age?: true
     weight?: true
     goals?: true
@@ -1853,6 +1986,10 @@ export namespace Prisma {
     activityLevel?: true
     height?: true
     diet_preference?: true
+    targetCalories?: true
+    targetProtein?: true
+    targetCarbs?: true
+    targetFat?: true
     _all?: true
   }
 
@@ -1947,6 +2084,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name: string | null
+    role: string
     age: number | null
     weight: number | null
     goals: string | null
@@ -1956,6 +2094,10 @@ export namespace Prisma {
     activityLevel: string | null
     height: number | null
     diet_preference: string | null
+    targetCalories: number | null
+    targetProtein: number | null
+    targetCarbs: number | null
+    targetFat: number | null
     _count: UserCountAggregateOutputType | null
     _avg: UserAvgAggregateOutputType | null
     _sum: UserSumAggregateOutputType | null
@@ -1982,6 +2124,7 @@ export namespace Prisma {
     clerkId?: boolean
     email?: boolean
     name?: boolean
+    role?: boolean
     age?: boolean
     weight?: boolean
     goals?: boolean
@@ -1991,6 +2134,10 @@ export namespace Prisma {
     activityLevel?: boolean
     height?: boolean
     diet_preference?: boolean
+    targetCalories?: boolean
+    targetProtein?: boolean
+    targetCarbs?: boolean
+    targetFat?: boolean
     progress?: boolean | User$progressArgs<ExtArgs>
     mealEntries?: boolean | User$mealEntriesArgs<ExtArgs>
     exercisePlans?: boolean | User$exercisePlansArgs<ExtArgs>
@@ -2006,6 +2153,7 @@ export namespace Prisma {
     clerkId?: boolean
     email?: boolean
     name?: boolean
+    role?: boolean
     age?: boolean
     weight?: boolean
     goals?: boolean
@@ -2015,6 +2163,10 @@ export namespace Prisma {
     activityLevel?: boolean
     height?: boolean
     diet_preference?: boolean
+    targetCalories?: boolean
+    targetProtein?: boolean
+    targetCarbs?: boolean
+    targetFat?: boolean
   }, ExtArgs["result"]["user"]>
 
   export type UserSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -2022,6 +2174,7 @@ export namespace Prisma {
     clerkId?: boolean
     email?: boolean
     name?: boolean
+    role?: boolean
     age?: boolean
     weight?: boolean
     goals?: boolean
@@ -2031,6 +2184,10 @@ export namespace Prisma {
     activityLevel?: boolean
     height?: boolean
     diet_preference?: boolean
+    targetCalories?: boolean
+    targetProtein?: boolean
+    targetCarbs?: boolean
+    targetFat?: boolean
   }, ExtArgs["result"]["user"]>
 
   export type UserSelectScalar = {
@@ -2038,6 +2195,7 @@ export namespace Prisma {
     clerkId?: boolean
     email?: boolean
     name?: boolean
+    role?: boolean
     age?: boolean
     weight?: boolean
     goals?: boolean
@@ -2047,9 +2205,13 @@ export namespace Prisma {
     activityLevel?: boolean
     height?: boolean
     diet_preference?: boolean
+    targetCalories?: boolean
+    targetProtein?: boolean
+    targetCarbs?: boolean
+    targetFat?: boolean
   }
 
-  export type UserOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "clerkId" | "email" | "name" | "age" | "weight" | "goals" | "sex" | "createdAt" | "updatedAt" | "activityLevel" | "height" | "diet_preference", ExtArgs["result"]["user"]>
+  export type UserOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "clerkId" | "email" | "name" | "role" | "age" | "weight" | "goals" | "sex" | "createdAt" | "updatedAt" | "activityLevel" | "height" | "diet_preference" | "targetCalories" | "targetProtein" | "targetCarbs" | "targetFat", ExtArgs["result"]["user"]>
   export type UserInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     progress?: boolean | User$progressArgs<ExtArgs>
     mealEntries?: boolean | User$mealEntriesArgs<ExtArgs>
@@ -2079,6 +2241,7 @@ export namespace Prisma {
       clerkId: string
       email: string
       name: string | null
+      role: string
       age: number | null
       weight: number | null
       goals: string | null
@@ -2088,6 +2251,10 @@ export namespace Prisma {
       activityLevel: string | null
       height: number | null
       diet_preference: string | null
+      targetCalories: number | null
+      targetProtein: number | null
+      targetCarbs: number | null
+      targetFat: number | null
     }, ExtArgs["result"]["user"]>
     composites: {}
   }
@@ -2522,6 +2689,7 @@ export namespace Prisma {
     readonly clerkId: FieldRef<"User", 'String'>
     readonly email: FieldRef<"User", 'String'>
     readonly name: FieldRef<"User", 'String'>
+    readonly role: FieldRef<"User", 'String'>
     readonly age: FieldRef<"User", 'Int'>
     readonly weight: FieldRef<"User", 'Float'>
     readonly goals: FieldRef<"User", 'String'>
@@ -2531,6 +2699,10 @@ export namespace Prisma {
     readonly activityLevel: FieldRef<"User", 'String'>
     readonly height: FieldRef<"User", 'Float'>
     readonly diet_preference: FieldRef<"User", 'String'>
+    readonly targetCalories: FieldRef<"User", 'Int'>
+    readonly targetProtein: FieldRef<"User", 'Int'>
+    readonly targetCarbs: FieldRef<"User", 'Int'>
+    readonly targetFat: FieldRef<"User", 'Int'>
   }
     
 
@@ -12370,6 +12542,1126 @@ export namespace Prisma {
 
 
   /**
+   * Model AppLog
+   */
+
+  export type AggregateAppLog = {
+    _count: AppLogCountAggregateOutputType | null
+    _avg: AppLogAvgAggregateOutputType | null
+    _sum: AppLogSumAggregateOutputType | null
+    _min: AppLogMinAggregateOutputType | null
+    _max: AppLogMaxAggregateOutputType | null
+  }
+
+  export type AppLogAvgAggregateOutputType = {
+    statusCode: number | null
+    durationMs: number | null
+  }
+
+  export type AppLogSumAggregateOutputType = {
+    statusCode: number | null
+    durationMs: number | null
+  }
+
+  export type AppLogMinAggregateOutputType = {
+    id: string | null
+    level: string | null
+    event: string | null
+    scope: string | null
+    message: string | null
+    userId: string | null
+    route: string | null
+    method: string | null
+    statusCode: number | null
+    durationMs: number | null
+    createdAt: Date | null
+  }
+
+  export type AppLogMaxAggregateOutputType = {
+    id: string | null
+    level: string | null
+    event: string | null
+    scope: string | null
+    message: string | null
+    userId: string | null
+    route: string | null
+    method: string | null
+    statusCode: number | null
+    durationMs: number | null
+    createdAt: Date | null
+  }
+
+  export type AppLogCountAggregateOutputType = {
+    id: number
+    level: number
+    event: number
+    scope: number
+    message: number
+    context: number
+    userId: number
+    route: number
+    method: number
+    statusCode: number
+    durationMs: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type AppLogAvgAggregateInputType = {
+    statusCode?: true
+    durationMs?: true
+  }
+
+  export type AppLogSumAggregateInputType = {
+    statusCode?: true
+    durationMs?: true
+  }
+
+  export type AppLogMinAggregateInputType = {
+    id?: true
+    level?: true
+    event?: true
+    scope?: true
+    message?: true
+    userId?: true
+    route?: true
+    method?: true
+    statusCode?: true
+    durationMs?: true
+    createdAt?: true
+  }
+
+  export type AppLogMaxAggregateInputType = {
+    id?: true
+    level?: true
+    event?: true
+    scope?: true
+    message?: true
+    userId?: true
+    route?: true
+    method?: true
+    statusCode?: true
+    durationMs?: true
+    createdAt?: true
+  }
+
+  export type AppLogCountAggregateInputType = {
+    id?: true
+    level?: true
+    event?: true
+    scope?: true
+    message?: true
+    context?: true
+    userId?: true
+    route?: true
+    method?: true
+    statusCode?: true
+    durationMs?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type AppLogAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AppLog to aggregate.
+     */
+    where?: AppLogWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AppLogs to fetch.
+     */
+    orderBy?: AppLogOrderByWithRelationInput | AppLogOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: AppLogWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AppLogs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AppLogs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned AppLogs
+    **/
+    _count?: true | AppLogCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: AppLogAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: AppLogSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: AppLogMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: AppLogMaxAggregateInputType
+  }
+
+  export type GetAppLogAggregateType<T extends AppLogAggregateArgs> = {
+        [P in keyof T & keyof AggregateAppLog]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateAppLog[P]>
+      : GetScalarType<T[P], AggregateAppLog[P]>
+  }
+
+
+
+
+  export type AppLogGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AppLogWhereInput
+    orderBy?: AppLogOrderByWithAggregationInput | AppLogOrderByWithAggregationInput[]
+    by: AppLogScalarFieldEnum[] | AppLogScalarFieldEnum
+    having?: AppLogScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: AppLogCountAggregateInputType | true
+    _avg?: AppLogAvgAggregateInputType
+    _sum?: AppLogSumAggregateInputType
+    _min?: AppLogMinAggregateInputType
+    _max?: AppLogMaxAggregateInputType
+  }
+
+  export type AppLogGroupByOutputType = {
+    id: string
+    level: string
+    event: string
+    scope: string
+    message: string
+    context: JsonValue | null
+    userId: string | null
+    route: string | null
+    method: string | null
+    statusCode: number | null
+    durationMs: number | null
+    createdAt: Date
+    _count: AppLogCountAggregateOutputType | null
+    _avg: AppLogAvgAggregateOutputType | null
+    _sum: AppLogSumAggregateOutputType | null
+    _min: AppLogMinAggregateOutputType | null
+    _max: AppLogMaxAggregateOutputType | null
+  }
+
+  type GetAppLogGroupByPayload<T extends AppLogGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<AppLogGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof AppLogGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], AppLogGroupByOutputType[P]>
+            : GetScalarType<T[P], AppLogGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type AppLogSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    level?: boolean
+    event?: boolean
+    scope?: boolean
+    message?: boolean
+    context?: boolean
+    userId?: boolean
+    route?: boolean
+    method?: boolean
+    statusCode?: boolean
+    durationMs?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["appLog"]>
+
+  export type AppLogSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    level?: boolean
+    event?: boolean
+    scope?: boolean
+    message?: boolean
+    context?: boolean
+    userId?: boolean
+    route?: boolean
+    method?: boolean
+    statusCode?: boolean
+    durationMs?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["appLog"]>
+
+  export type AppLogSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    level?: boolean
+    event?: boolean
+    scope?: boolean
+    message?: boolean
+    context?: boolean
+    userId?: boolean
+    route?: boolean
+    method?: boolean
+    statusCode?: boolean
+    durationMs?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["appLog"]>
+
+  export type AppLogSelectScalar = {
+    id?: boolean
+    level?: boolean
+    event?: boolean
+    scope?: boolean
+    message?: boolean
+    context?: boolean
+    userId?: boolean
+    route?: boolean
+    method?: boolean
+    statusCode?: boolean
+    durationMs?: boolean
+    createdAt?: boolean
+  }
+
+  export type AppLogOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "level" | "event" | "scope" | "message" | "context" | "userId" | "route" | "method" | "statusCode" | "durationMs" | "createdAt", ExtArgs["result"]["appLog"]>
+
+  export type $AppLogPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "AppLog"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      level: string
+      event: string
+      scope: string
+      message: string
+      context: Prisma.JsonValue | null
+      userId: string | null
+      route: string | null
+      method: string | null
+      statusCode: number | null
+      durationMs: number | null
+      createdAt: Date
+    }, ExtArgs["result"]["appLog"]>
+    composites: {}
+  }
+
+  type AppLogGetPayload<S extends boolean | null | undefined | AppLogDefaultArgs> = $Result.GetResult<Prisma.$AppLogPayload, S>
+
+  type AppLogCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<AppLogFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: AppLogCountAggregateInputType | true
+    }
+
+  export interface AppLogDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['AppLog'], meta: { name: 'AppLog' } }
+    /**
+     * Find zero or one AppLog that matches the filter.
+     * @param {AppLogFindUniqueArgs} args - Arguments to find a AppLog
+     * @example
+     * // Get one AppLog
+     * const appLog = await prisma.appLog.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends AppLogFindUniqueArgs>(args: SelectSubset<T, AppLogFindUniqueArgs<ExtArgs>>): Prisma__AppLogClient<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one AppLog that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {AppLogFindUniqueOrThrowArgs} args - Arguments to find a AppLog
+     * @example
+     * // Get one AppLog
+     * const appLog = await prisma.appLog.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends AppLogFindUniqueOrThrowArgs>(args: SelectSubset<T, AppLogFindUniqueOrThrowArgs<ExtArgs>>): Prisma__AppLogClient<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first AppLog that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AppLogFindFirstArgs} args - Arguments to find a AppLog
+     * @example
+     * // Get one AppLog
+     * const appLog = await prisma.appLog.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends AppLogFindFirstArgs>(args?: SelectSubset<T, AppLogFindFirstArgs<ExtArgs>>): Prisma__AppLogClient<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first AppLog that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AppLogFindFirstOrThrowArgs} args - Arguments to find a AppLog
+     * @example
+     * // Get one AppLog
+     * const appLog = await prisma.appLog.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends AppLogFindFirstOrThrowArgs>(args?: SelectSubset<T, AppLogFindFirstOrThrowArgs<ExtArgs>>): Prisma__AppLogClient<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more AppLogs that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AppLogFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all AppLogs
+     * const appLogs = await prisma.appLog.findMany()
+     * 
+     * // Get first 10 AppLogs
+     * const appLogs = await prisma.appLog.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const appLogWithIdOnly = await prisma.appLog.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends AppLogFindManyArgs>(args?: SelectSubset<T, AppLogFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a AppLog.
+     * @param {AppLogCreateArgs} args - Arguments to create a AppLog.
+     * @example
+     * // Create one AppLog
+     * const AppLog = await prisma.appLog.create({
+     *   data: {
+     *     // ... data to create a AppLog
+     *   }
+     * })
+     * 
+     */
+    create<T extends AppLogCreateArgs>(args: SelectSubset<T, AppLogCreateArgs<ExtArgs>>): Prisma__AppLogClient<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many AppLogs.
+     * @param {AppLogCreateManyArgs} args - Arguments to create many AppLogs.
+     * @example
+     * // Create many AppLogs
+     * const appLog = await prisma.appLog.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends AppLogCreateManyArgs>(args?: SelectSubset<T, AppLogCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many AppLogs and returns the data saved in the database.
+     * @param {AppLogCreateManyAndReturnArgs} args - Arguments to create many AppLogs.
+     * @example
+     * // Create many AppLogs
+     * const appLog = await prisma.appLog.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many AppLogs and only return the `id`
+     * const appLogWithIdOnly = await prisma.appLog.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends AppLogCreateManyAndReturnArgs>(args?: SelectSubset<T, AppLogCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a AppLog.
+     * @param {AppLogDeleteArgs} args - Arguments to delete one AppLog.
+     * @example
+     * // Delete one AppLog
+     * const AppLog = await prisma.appLog.delete({
+     *   where: {
+     *     // ... filter to delete one AppLog
+     *   }
+     * })
+     * 
+     */
+    delete<T extends AppLogDeleteArgs>(args: SelectSubset<T, AppLogDeleteArgs<ExtArgs>>): Prisma__AppLogClient<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one AppLog.
+     * @param {AppLogUpdateArgs} args - Arguments to update one AppLog.
+     * @example
+     * // Update one AppLog
+     * const appLog = await prisma.appLog.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends AppLogUpdateArgs>(args: SelectSubset<T, AppLogUpdateArgs<ExtArgs>>): Prisma__AppLogClient<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more AppLogs.
+     * @param {AppLogDeleteManyArgs} args - Arguments to filter AppLogs to delete.
+     * @example
+     * // Delete a few AppLogs
+     * const { count } = await prisma.appLog.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends AppLogDeleteManyArgs>(args?: SelectSubset<T, AppLogDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AppLogs.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AppLogUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many AppLogs
+     * const appLog = await prisma.appLog.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends AppLogUpdateManyArgs>(args: SelectSubset<T, AppLogUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AppLogs and returns the data updated in the database.
+     * @param {AppLogUpdateManyAndReturnArgs} args - Arguments to update many AppLogs.
+     * @example
+     * // Update many AppLogs
+     * const appLog = await prisma.appLog.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more AppLogs and only return the `id`
+     * const appLogWithIdOnly = await prisma.appLog.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends AppLogUpdateManyAndReturnArgs>(args: SelectSubset<T, AppLogUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one AppLog.
+     * @param {AppLogUpsertArgs} args - Arguments to update or create a AppLog.
+     * @example
+     * // Update or create a AppLog
+     * const appLog = await prisma.appLog.upsert({
+     *   create: {
+     *     // ... data to create a AppLog
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the AppLog we want to update
+     *   }
+     * })
+     */
+    upsert<T extends AppLogUpsertArgs>(args: SelectSubset<T, AppLogUpsertArgs<ExtArgs>>): Prisma__AppLogClient<$Result.GetResult<Prisma.$AppLogPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of AppLogs.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AppLogCountArgs} args - Arguments to filter AppLogs to count.
+     * @example
+     * // Count the number of AppLogs
+     * const count = await prisma.appLog.count({
+     *   where: {
+     *     // ... the filter for the AppLogs we want to count
+     *   }
+     * })
+    **/
+    count<T extends AppLogCountArgs>(
+      args?: Subset<T, AppLogCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], AppLogCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a AppLog.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AppLogAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends AppLogAggregateArgs>(args: Subset<T, AppLogAggregateArgs>): Prisma.PrismaPromise<GetAppLogAggregateType<T>>
+
+    /**
+     * Group by AppLog.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AppLogGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends AppLogGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: AppLogGroupByArgs['orderBy'] }
+        : { orderBy?: AppLogGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, AppLogGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetAppLogGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the AppLog model
+   */
+  readonly fields: AppLogFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for AppLog.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__AppLogClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the AppLog model
+   */
+  interface AppLogFieldRefs {
+    readonly id: FieldRef<"AppLog", 'String'>
+    readonly level: FieldRef<"AppLog", 'String'>
+    readonly event: FieldRef<"AppLog", 'String'>
+    readonly scope: FieldRef<"AppLog", 'String'>
+    readonly message: FieldRef<"AppLog", 'String'>
+    readonly context: FieldRef<"AppLog", 'Json'>
+    readonly userId: FieldRef<"AppLog", 'String'>
+    readonly route: FieldRef<"AppLog", 'String'>
+    readonly method: FieldRef<"AppLog", 'String'>
+    readonly statusCode: FieldRef<"AppLog", 'Int'>
+    readonly durationMs: FieldRef<"AppLog", 'Int'>
+    readonly createdAt: FieldRef<"AppLog", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * AppLog findUnique
+   */
+  export type AppLogFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * Filter, which AppLog to fetch.
+     */
+    where: AppLogWhereUniqueInput
+  }
+
+  /**
+   * AppLog findUniqueOrThrow
+   */
+  export type AppLogFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * Filter, which AppLog to fetch.
+     */
+    where: AppLogWhereUniqueInput
+  }
+
+  /**
+   * AppLog findFirst
+   */
+  export type AppLogFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * Filter, which AppLog to fetch.
+     */
+    where?: AppLogWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AppLogs to fetch.
+     */
+    orderBy?: AppLogOrderByWithRelationInput | AppLogOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AppLogs.
+     */
+    cursor?: AppLogWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AppLogs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AppLogs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AppLogs.
+     */
+    distinct?: AppLogScalarFieldEnum | AppLogScalarFieldEnum[]
+  }
+
+  /**
+   * AppLog findFirstOrThrow
+   */
+  export type AppLogFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * Filter, which AppLog to fetch.
+     */
+    where?: AppLogWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AppLogs to fetch.
+     */
+    orderBy?: AppLogOrderByWithRelationInput | AppLogOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AppLogs.
+     */
+    cursor?: AppLogWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AppLogs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AppLogs.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AppLogs.
+     */
+    distinct?: AppLogScalarFieldEnum | AppLogScalarFieldEnum[]
+  }
+
+  /**
+   * AppLog findMany
+   */
+  export type AppLogFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * Filter, which AppLogs to fetch.
+     */
+    where?: AppLogWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AppLogs to fetch.
+     */
+    orderBy?: AppLogOrderByWithRelationInput | AppLogOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing AppLogs.
+     */
+    cursor?: AppLogWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AppLogs from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AppLogs.
+     */
+    skip?: number
+    distinct?: AppLogScalarFieldEnum | AppLogScalarFieldEnum[]
+  }
+
+  /**
+   * AppLog create
+   */
+  export type AppLogCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * The data needed to create a AppLog.
+     */
+    data: XOR<AppLogCreateInput, AppLogUncheckedCreateInput>
+  }
+
+  /**
+   * AppLog createMany
+   */
+  export type AppLogCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many AppLogs.
+     */
+    data: AppLogCreateManyInput | AppLogCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * AppLog createManyAndReturn
+   */
+  export type AppLogCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * The data used to create many AppLogs.
+     */
+    data: AppLogCreateManyInput | AppLogCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * AppLog update
+   */
+  export type AppLogUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * The data needed to update a AppLog.
+     */
+    data: XOR<AppLogUpdateInput, AppLogUncheckedUpdateInput>
+    /**
+     * Choose, which AppLog to update.
+     */
+    where: AppLogWhereUniqueInput
+  }
+
+  /**
+   * AppLog updateMany
+   */
+  export type AppLogUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update AppLogs.
+     */
+    data: XOR<AppLogUpdateManyMutationInput, AppLogUncheckedUpdateManyInput>
+    /**
+     * Filter which AppLogs to update
+     */
+    where?: AppLogWhereInput
+    /**
+     * Limit how many AppLogs to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * AppLog updateManyAndReturn
+   */
+  export type AppLogUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * The data used to update AppLogs.
+     */
+    data: XOR<AppLogUpdateManyMutationInput, AppLogUncheckedUpdateManyInput>
+    /**
+     * Filter which AppLogs to update
+     */
+    where?: AppLogWhereInput
+    /**
+     * Limit how many AppLogs to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * AppLog upsert
+   */
+  export type AppLogUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * The filter to search for the AppLog to update in case it exists.
+     */
+    where: AppLogWhereUniqueInput
+    /**
+     * In case the AppLog found by the `where` argument doesn't exist, create a new AppLog with this data.
+     */
+    create: XOR<AppLogCreateInput, AppLogUncheckedCreateInput>
+    /**
+     * In case the AppLog was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<AppLogUpdateInput, AppLogUncheckedUpdateInput>
+  }
+
+  /**
+   * AppLog delete
+   */
+  export type AppLogDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+    /**
+     * Filter which AppLog to delete.
+     */
+    where: AppLogWhereUniqueInput
+  }
+
+  /**
+   * AppLog deleteMany
+   */
+  export type AppLogDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AppLogs to delete
+     */
+    where?: AppLogWhereInput
+    /**
+     * Limit how many AppLogs to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * AppLog without action
+   */
+  export type AppLogDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AppLog
+     */
+    select?: AppLogSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AppLog
+     */
+    omit?: AppLogOmit<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -12388,6 +13680,7 @@ export namespace Prisma {
     clerkId: 'clerkId',
     email: 'email',
     name: 'name',
+    role: 'role',
     age: 'age',
     weight: 'weight',
     goals: 'goals',
@@ -12396,7 +13689,11 @@ export namespace Prisma {
     updatedAt: 'updatedAt',
     activityLevel: 'activityLevel',
     height: 'height',
-    diet_preference: 'diet_preference'
+    diet_preference: 'diet_preference',
+    targetCalories: 'targetCalories',
+    targetProtein: 'targetProtein',
+    targetCarbs: 'targetCarbs',
+    targetFat: 'targetFat'
   };
 
   export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
@@ -12533,6 +13830,24 @@ export namespace Prisma {
   };
 
   export type EmailLogScalarFieldEnum = (typeof EmailLogScalarFieldEnum)[keyof typeof EmailLogScalarFieldEnum]
+
+
+  export const AppLogScalarFieldEnum: {
+    id: 'id',
+    level: 'level',
+    event: 'event',
+    scope: 'scope',
+    message: 'message',
+    context: 'context',
+    userId: 'userId',
+    route: 'route',
+    method: 'method',
+    statusCode: 'statusCode',
+    durationMs: 'durationMs',
+    createdAt: 'createdAt'
+  };
+
+  export type AppLogScalarFieldEnum = (typeof AppLogScalarFieldEnum)[keyof typeof AppLogScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -12676,6 +13991,7 @@ export namespace Prisma {
     clerkId?: StringFilter<"User"> | string
     email?: StringFilter<"User"> | string
     name?: StringNullableFilter<"User"> | string | null
+    role?: StringFilter<"User"> | string
     age?: IntNullableFilter<"User"> | number | null
     weight?: FloatNullableFilter<"User"> | number | null
     goals?: StringNullableFilter<"User"> | string | null
@@ -12685,6 +14001,10 @@ export namespace Prisma {
     activityLevel?: StringNullableFilter<"User"> | string | null
     height?: FloatNullableFilter<"User"> | number | null
     diet_preference?: StringNullableFilter<"User"> | string | null
+    targetCalories?: IntNullableFilter<"User"> | number | null
+    targetProtein?: IntNullableFilter<"User"> | number | null
+    targetCarbs?: IntNullableFilter<"User"> | number | null
+    targetFat?: IntNullableFilter<"User"> | number | null
     progress?: ProgressListRelationFilter
     mealEntries?: MealEntryListRelationFilter
     exercisePlans?: ExercisePlanListRelationFilter
@@ -12699,6 +14019,7 @@ export namespace Prisma {
     clerkId?: SortOrder
     email?: SortOrder
     name?: SortOrderInput | SortOrder
+    role?: SortOrder
     age?: SortOrderInput | SortOrder
     weight?: SortOrderInput | SortOrder
     goals?: SortOrderInput | SortOrder
@@ -12708,6 +14029,10 @@ export namespace Prisma {
     activityLevel?: SortOrderInput | SortOrder
     height?: SortOrderInput | SortOrder
     diet_preference?: SortOrderInput | SortOrder
+    targetCalories?: SortOrderInput | SortOrder
+    targetProtein?: SortOrderInput | SortOrder
+    targetCarbs?: SortOrderInput | SortOrder
+    targetFat?: SortOrderInput | SortOrder
     progress?: ProgressOrderByRelationAggregateInput
     mealEntries?: MealEntryOrderByRelationAggregateInput
     exercisePlans?: ExercisePlanOrderByRelationAggregateInput
@@ -12725,6 +14050,7 @@ export namespace Prisma {
     OR?: UserWhereInput[]
     NOT?: UserWhereInput | UserWhereInput[]
     name?: StringNullableFilter<"User"> | string | null
+    role?: StringFilter<"User"> | string
     age?: IntNullableFilter<"User"> | number | null
     weight?: FloatNullableFilter<"User"> | number | null
     goals?: StringNullableFilter<"User"> | string | null
@@ -12734,6 +14060,10 @@ export namespace Prisma {
     activityLevel?: StringNullableFilter<"User"> | string | null
     height?: FloatNullableFilter<"User"> | number | null
     diet_preference?: StringNullableFilter<"User"> | string | null
+    targetCalories?: IntNullableFilter<"User"> | number | null
+    targetProtein?: IntNullableFilter<"User"> | number | null
+    targetCarbs?: IntNullableFilter<"User"> | number | null
+    targetFat?: IntNullableFilter<"User"> | number | null
     progress?: ProgressListRelationFilter
     mealEntries?: MealEntryListRelationFilter
     exercisePlans?: ExercisePlanListRelationFilter
@@ -12748,6 +14078,7 @@ export namespace Prisma {
     clerkId?: SortOrder
     email?: SortOrder
     name?: SortOrderInput | SortOrder
+    role?: SortOrder
     age?: SortOrderInput | SortOrder
     weight?: SortOrderInput | SortOrder
     goals?: SortOrderInput | SortOrder
@@ -12757,6 +14088,10 @@ export namespace Prisma {
     activityLevel?: SortOrderInput | SortOrder
     height?: SortOrderInput | SortOrder
     diet_preference?: SortOrderInput | SortOrder
+    targetCalories?: SortOrderInput | SortOrder
+    targetProtein?: SortOrderInput | SortOrder
+    targetCarbs?: SortOrderInput | SortOrder
+    targetFat?: SortOrderInput | SortOrder
     _count?: UserCountOrderByAggregateInput
     _avg?: UserAvgOrderByAggregateInput
     _max?: UserMaxOrderByAggregateInput
@@ -12772,6 +14107,7 @@ export namespace Prisma {
     clerkId?: StringWithAggregatesFilter<"User"> | string
     email?: StringWithAggregatesFilter<"User"> | string
     name?: StringNullableWithAggregatesFilter<"User"> | string | null
+    role?: StringWithAggregatesFilter<"User"> | string
     age?: IntNullableWithAggregatesFilter<"User"> | number | null
     weight?: FloatNullableWithAggregatesFilter<"User"> | number | null
     goals?: StringNullableWithAggregatesFilter<"User"> | string | null
@@ -12781,6 +14117,10 @@ export namespace Prisma {
     activityLevel?: StringNullableWithAggregatesFilter<"User"> | string | null
     height?: FloatNullableWithAggregatesFilter<"User"> | number | null
     diet_preference?: StringNullableWithAggregatesFilter<"User"> | string | null
+    targetCalories?: IntNullableWithAggregatesFilter<"User"> | number | null
+    targetProtein?: IntNullableWithAggregatesFilter<"User"> | number | null
+    targetCarbs?: IntNullableWithAggregatesFilter<"User"> | number | null
+    targetFat?: IntNullableWithAggregatesFilter<"User"> | number | null
   }
 
   export type ExercisePlanWhereInput = {
@@ -13468,11 +14808,101 @@ export namespace Prisma {
     sentAt?: DateTimeWithAggregatesFilter<"EmailLog"> | Date | string
   }
 
+  export type AppLogWhereInput = {
+    AND?: AppLogWhereInput | AppLogWhereInput[]
+    OR?: AppLogWhereInput[]
+    NOT?: AppLogWhereInput | AppLogWhereInput[]
+    id?: StringFilter<"AppLog"> | string
+    level?: StringFilter<"AppLog"> | string
+    event?: StringFilter<"AppLog"> | string
+    scope?: StringFilter<"AppLog"> | string
+    message?: StringFilter<"AppLog"> | string
+    context?: JsonNullableFilter<"AppLog">
+    userId?: StringNullableFilter<"AppLog"> | string | null
+    route?: StringNullableFilter<"AppLog"> | string | null
+    method?: StringNullableFilter<"AppLog"> | string | null
+    statusCode?: IntNullableFilter<"AppLog"> | number | null
+    durationMs?: IntNullableFilter<"AppLog"> | number | null
+    createdAt?: DateTimeFilter<"AppLog"> | Date | string
+  }
+
+  export type AppLogOrderByWithRelationInput = {
+    id?: SortOrder
+    level?: SortOrder
+    event?: SortOrder
+    scope?: SortOrder
+    message?: SortOrder
+    context?: SortOrderInput | SortOrder
+    userId?: SortOrderInput | SortOrder
+    route?: SortOrderInput | SortOrder
+    method?: SortOrderInput | SortOrder
+    statusCode?: SortOrderInput | SortOrder
+    durationMs?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type AppLogWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: AppLogWhereInput | AppLogWhereInput[]
+    OR?: AppLogWhereInput[]
+    NOT?: AppLogWhereInput | AppLogWhereInput[]
+    level?: StringFilter<"AppLog"> | string
+    event?: StringFilter<"AppLog"> | string
+    scope?: StringFilter<"AppLog"> | string
+    message?: StringFilter<"AppLog"> | string
+    context?: JsonNullableFilter<"AppLog">
+    userId?: StringNullableFilter<"AppLog"> | string | null
+    route?: StringNullableFilter<"AppLog"> | string | null
+    method?: StringNullableFilter<"AppLog"> | string | null
+    statusCode?: IntNullableFilter<"AppLog"> | number | null
+    durationMs?: IntNullableFilter<"AppLog"> | number | null
+    createdAt?: DateTimeFilter<"AppLog"> | Date | string
+  }, "id">
+
+  export type AppLogOrderByWithAggregationInput = {
+    id?: SortOrder
+    level?: SortOrder
+    event?: SortOrder
+    scope?: SortOrder
+    message?: SortOrder
+    context?: SortOrderInput | SortOrder
+    userId?: SortOrderInput | SortOrder
+    route?: SortOrderInput | SortOrder
+    method?: SortOrderInput | SortOrder
+    statusCode?: SortOrderInput | SortOrder
+    durationMs?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: AppLogCountOrderByAggregateInput
+    _avg?: AppLogAvgOrderByAggregateInput
+    _max?: AppLogMaxOrderByAggregateInput
+    _min?: AppLogMinOrderByAggregateInput
+    _sum?: AppLogSumOrderByAggregateInput
+  }
+
+  export type AppLogScalarWhereWithAggregatesInput = {
+    AND?: AppLogScalarWhereWithAggregatesInput | AppLogScalarWhereWithAggregatesInput[]
+    OR?: AppLogScalarWhereWithAggregatesInput[]
+    NOT?: AppLogScalarWhereWithAggregatesInput | AppLogScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"AppLog"> | string
+    level?: StringWithAggregatesFilter<"AppLog"> | string
+    event?: StringWithAggregatesFilter<"AppLog"> | string
+    scope?: StringWithAggregatesFilter<"AppLog"> | string
+    message?: StringWithAggregatesFilter<"AppLog"> | string
+    context?: JsonNullableWithAggregatesFilter<"AppLog">
+    userId?: StringNullableWithAggregatesFilter<"AppLog"> | string | null
+    route?: StringNullableWithAggregatesFilter<"AppLog"> | string | null
+    method?: StringNullableWithAggregatesFilter<"AppLog"> | string | null
+    statusCode?: IntNullableWithAggregatesFilter<"AppLog"> | number | null
+    durationMs?: IntNullableWithAggregatesFilter<"AppLog"> | number | null
+    createdAt?: DateTimeWithAggregatesFilter<"AppLog"> | Date | string
+  }
+
   export type UserCreateInput = {
     id?: string
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -13482,6 +14912,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
@@ -13496,6 +14930,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -13505,6 +14940,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
@@ -13519,6 +14958,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -13528,6 +14968,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
@@ -13542,6 +14986,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -13551,6 +14996,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
@@ -13565,6 +15014,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -13574,6 +15024,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
   }
 
   export type UserUpdateManyMutationInput = {
@@ -13581,6 +15035,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -13590,6 +15045,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type UserUncheckedUpdateManyInput = {
@@ -13597,6 +15056,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -13606,6 +15066,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
   }
 
   export type ExercisePlanCreateInput = {
@@ -14370,6 +15834,111 @@ export namespace Prisma {
     sentAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type AppLogCreateInput = {
+    id?: string
+    level: string
+    event: string
+    scope: string
+    message: string
+    context?: NullableJsonNullValueInput | InputJsonValue
+    userId?: string | null
+    route?: string | null
+    method?: string | null
+    statusCode?: number | null
+    durationMs?: number | null
+    createdAt?: Date | string
+  }
+
+  export type AppLogUncheckedCreateInput = {
+    id?: string
+    level: string
+    event: string
+    scope: string
+    message: string
+    context?: NullableJsonNullValueInput | InputJsonValue
+    userId?: string | null
+    route?: string | null
+    method?: string | null
+    statusCode?: number | null
+    durationMs?: number | null
+    createdAt?: Date | string
+  }
+
+  export type AppLogUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    level?: StringFieldUpdateOperationsInput | string
+    event?: StringFieldUpdateOperationsInput | string
+    scope?: StringFieldUpdateOperationsInput | string
+    message?: StringFieldUpdateOperationsInput | string
+    context?: NullableJsonNullValueInput | InputJsonValue
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    route?: NullableStringFieldUpdateOperationsInput | string | null
+    method?: NullableStringFieldUpdateOperationsInput | string | null
+    statusCode?: NullableIntFieldUpdateOperationsInput | number | null
+    durationMs?: NullableIntFieldUpdateOperationsInput | number | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AppLogUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    level?: StringFieldUpdateOperationsInput | string
+    event?: StringFieldUpdateOperationsInput | string
+    scope?: StringFieldUpdateOperationsInput | string
+    message?: StringFieldUpdateOperationsInput | string
+    context?: NullableJsonNullValueInput | InputJsonValue
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    route?: NullableStringFieldUpdateOperationsInput | string | null
+    method?: NullableStringFieldUpdateOperationsInput | string | null
+    statusCode?: NullableIntFieldUpdateOperationsInput | number | null
+    durationMs?: NullableIntFieldUpdateOperationsInput | number | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AppLogCreateManyInput = {
+    id?: string
+    level: string
+    event: string
+    scope: string
+    message: string
+    context?: NullableJsonNullValueInput | InputJsonValue
+    userId?: string | null
+    route?: string | null
+    method?: string | null
+    statusCode?: number | null
+    durationMs?: number | null
+    createdAt?: Date | string
+  }
+
+  export type AppLogUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    level?: StringFieldUpdateOperationsInput | string
+    event?: StringFieldUpdateOperationsInput | string
+    scope?: StringFieldUpdateOperationsInput | string
+    message?: StringFieldUpdateOperationsInput | string
+    context?: NullableJsonNullValueInput | InputJsonValue
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    route?: NullableStringFieldUpdateOperationsInput | string | null
+    method?: NullableStringFieldUpdateOperationsInput | string | null
+    statusCode?: NullableIntFieldUpdateOperationsInput | number | null
+    durationMs?: NullableIntFieldUpdateOperationsInput | number | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AppLogUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    level?: StringFieldUpdateOperationsInput | string
+    event?: StringFieldUpdateOperationsInput | string
+    scope?: StringFieldUpdateOperationsInput | string
+    message?: StringFieldUpdateOperationsInput | string
+    context?: NullableJsonNullValueInput | InputJsonValue
+    userId?: NullableStringFieldUpdateOperationsInput | string | null
+    route?: NullableStringFieldUpdateOperationsInput | string | null
+    method?: NullableStringFieldUpdateOperationsInput | string | null
+    statusCode?: NullableIntFieldUpdateOperationsInput | number | null
+    durationMs?: NullableIntFieldUpdateOperationsInput | number | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -14508,6 +16077,7 @@ export namespace Prisma {
     clerkId?: SortOrder
     email?: SortOrder
     name?: SortOrder
+    role?: SortOrder
     age?: SortOrder
     weight?: SortOrder
     goals?: SortOrder
@@ -14517,12 +16087,20 @@ export namespace Prisma {
     activityLevel?: SortOrder
     height?: SortOrder
     diet_preference?: SortOrder
+    targetCalories?: SortOrder
+    targetProtein?: SortOrder
+    targetCarbs?: SortOrder
+    targetFat?: SortOrder
   }
 
   export type UserAvgOrderByAggregateInput = {
     age?: SortOrder
     weight?: SortOrder
     height?: SortOrder
+    targetCalories?: SortOrder
+    targetProtein?: SortOrder
+    targetCarbs?: SortOrder
+    targetFat?: SortOrder
   }
 
   export type UserMaxOrderByAggregateInput = {
@@ -14530,6 +16108,7 @@ export namespace Prisma {
     clerkId?: SortOrder
     email?: SortOrder
     name?: SortOrder
+    role?: SortOrder
     age?: SortOrder
     weight?: SortOrder
     goals?: SortOrder
@@ -14539,6 +16118,10 @@ export namespace Prisma {
     activityLevel?: SortOrder
     height?: SortOrder
     diet_preference?: SortOrder
+    targetCalories?: SortOrder
+    targetProtein?: SortOrder
+    targetCarbs?: SortOrder
+    targetFat?: SortOrder
   }
 
   export type UserMinOrderByAggregateInput = {
@@ -14546,6 +16129,7 @@ export namespace Prisma {
     clerkId?: SortOrder
     email?: SortOrder
     name?: SortOrder
+    role?: SortOrder
     age?: SortOrder
     weight?: SortOrder
     goals?: SortOrder
@@ -14555,12 +16139,20 @@ export namespace Prisma {
     activityLevel?: SortOrder
     height?: SortOrder
     diet_preference?: SortOrder
+    targetCalories?: SortOrder
+    targetProtein?: SortOrder
+    targetCarbs?: SortOrder
+    targetFat?: SortOrder
   }
 
   export type UserSumOrderByAggregateInput = {
     age?: SortOrder
     weight?: SortOrder
     height?: SortOrder
+    targetCalories?: SortOrder
+    targetProtein?: SortOrder
+    targetCarbs?: SortOrder
+    targetFat?: SortOrder
   }
 
   export type StringWithAggregatesFilter<$PrismaModel = never> = {
@@ -15214,6 +16806,59 @@ export namespace Prisma {
     dedupeKey?: SortOrder
     providerId?: SortOrder
     sentAt?: SortOrder
+  }
+
+  export type AppLogCountOrderByAggregateInput = {
+    id?: SortOrder
+    level?: SortOrder
+    event?: SortOrder
+    scope?: SortOrder
+    message?: SortOrder
+    context?: SortOrder
+    userId?: SortOrder
+    route?: SortOrder
+    method?: SortOrder
+    statusCode?: SortOrder
+    durationMs?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type AppLogAvgOrderByAggregateInput = {
+    statusCode?: SortOrder
+    durationMs?: SortOrder
+  }
+
+  export type AppLogMaxOrderByAggregateInput = {
+    id?: SortOrder
+    level?: SortOrder
+    event?: SortOrder
+    scope?: SortOrder
+    message?: SortOrder
+    userId?: SortOrder
+    route?: SortOrder
+    method?: SortOrder
+    statusCode?: SortOrder
+    durationMs?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type AppLogMinOrderByAggregateInput = {
+    id?: SortOrder
+    level?: SortOrder
+    event?: SortOrder
+    scope?: SortOrder
+    message?: SortOrder
+    userId?: SortOrder
+    route?: SortOrder
+    method?: SortOrder
+    statusCode?: SortOrder
+    durationMs?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type AppLogSumOrderByAggregateInput = {
+    statusCode?: SortOrder
+    durationMs?: SortOrder
   }
 
   export type ProgressCreateNestedManyWithoutUserInput = {
@@ -16482,6 +18127,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -16491,6 +18137,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     exerciseCompletions?: ExerciseCompletionCreateNestedManyWithoutUserInput
@@ -16504,6 +18154,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -16513,6 +18164,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     exerciseCompletions?: ExerciseCompletionUncheckedCreateNestedManyWithoutUserInput
@@ -16590,6 +18245,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -16599,6 +18255,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     exerciseCompletions?: ExerciseCompletionUpdateManyWithoutUserNestedInput
@@ -16612,6 +18272,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -16621,6 +18282,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     exerciseCompletions?: ExerciseCompletionUncheckedUpdateManyWithoutUserNestedInput
@@ -16792,6 +18457,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -16801,6 +18467,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
@@ -16814,6 +18484,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -16823,6 +18494,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
@@ -16895,6 +18570,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -16904,6 +18580,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
@@ -16917,6 +18597,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -16926,6 +18607,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
@@ -16988,6 +18673,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -16997,6 +18683,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
     exerciseCompletions?: ExerciseCompletionCreateNestedManyWithoutUserInput
@@ -17010,6 +18700,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -17019,6 +18710,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
     exerciseCompletions?: ExerciseCompletionUncheckedCreateNestedManyWithoutUserInput
@@ -17048,6 +18743,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17057,6 +18753,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
     exerciseCompletions?: ExerciseCompletionUpdateManyWithoutUserNestedInput
@@ -17070,6 +18770,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17079,6 +18780,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
     exerciseCompletions?: ExerciseCompletionUncheckedUpdateManyWithoutUserNestedInput
@@ -17092,6 +18797,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -17101,6 +18807,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
@@ -17114,6 +18824,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -17123,6 +18834,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
@@ -17152,6 +18867,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17161,6 +18877,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
@@ -17174,6 +18894,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17183,6 +18904,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
@@ -17196,6 +18921,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -17205,6 +18931,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
     exerciseCompletions?: ExerciseCompletionCreateNestedManyWithoutUserInput
@@ -17218,6 +18948,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -17227,6 +18958,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
     exerciseCompletions?: ExerciseCompletionUncheckedCreateNestedManyWithoutUserInput
@@ -17256,6 +18991,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17265,6 +19001,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
     exerciseCompletions?: ExerciseCompletionUpdateManyWithoutUserNestedInput
@@ -17278,6 +19018,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17287,6 +19028,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
     exerciseCompletions?: ExerciseCompletionUncheckedUpdateManyWithoutUserNestedInput
@@ -17300,6 +19045,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -17309,6 +19055,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
@@ -17322,6 +19072,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -17331,6 +19082,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
@@ -17360,6 +19115,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17369,6 +19125,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
@@ -17382,6 +19142,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17391,6 +19152,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput
@@ -17404,6 +19169,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -17413,6 +19179,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanCreateNestedManyWithoutUserInput
@@ -17426,6 +19196,7 @@ export namespace Prisma {
     clerkId: string
     email: string
     name?: string | null
+    role?: string
     age?: number | null
     weight?: number | null
     goals?: string | null
@@ -17435,6 +19206,10 @@ export namespace Prisma {
     activityLevel?: string | null
     height?: number | null
     diet_preference?: string | null
+    targetCalories?: number | null
+    targetProtein?: number | null
+    targetCarbs?: number | null
+    targetFat?: number | null
     progress?: ProgressUncheckedCreateNestedManyWithoutUserInput
     mealEntries?: MealEntryUncheckedCreateNestedManyWithoutUserInput
     exercisePlans?: ExercisePlanUncheckedCreateNestedManyWithoutUserInput
@@ -17464,6 +19239,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17473,6 +19249,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUpdateManyWithoutUserNestedInput
@@ -17486,6 +19266,7 @@ export namespace Prisma {
     clerkId?: StringFieldUpdateOperationsInput | string
     email?: StringFieldUpdateOperationsInput | string
     name?: NullableStringFieldUpdateOperationsInput | string | null
+    role?: StringFieldUpdateOperationsInput | string
     age?: NullableIntFieldUpdateOperationsInput | number | null
     weight?: NullableFloatFieldUpdateOperationsInput | number | null
     goals?: NullableStringFieldUpdateOperationsInput | string | null
@@ -17495,6 +19276,10 @@ export namespace Prisma {
     activityLevel?: NullableStringFieldUpdateOperationsInput | string | null
     height?: NullableFloatFieldUpdateOperationsInput | number | null
     diet_preference?: NullableStringFieldUpdateOperationsInput | string | null
+    targetCalories?: NullableIntFieldUpdateOperationsInput | number | null
+    targetProtein?: NullableIntFieldUpdateOperationsInput | number | null
+    targetCarbs?: NullableIntFieldUpdateOperationsInput | number | null
+    targetFat?: NullableIntFieldUpdateOperationsInput | number | null
     progress?: ProgressUncheckedUpdateManyWithoutUserNestedInput
     mealEntries?: MealEntryUncheckedUpdateManyWithoutUserNestedInput
     exercisePlans?: ExercisePlanUncheckedUpdateManyWithoutUserNestedInput

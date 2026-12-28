@@ -59,6 +59,12 @@ _prisma.emailLog = {
   updateMany: jest.fn(async () => ({ count: 1 })),
   deleteMany: jest.fn(async () => ({ count: 1 })),
 };
+_prisma.appLog = {
+  create: jest.fn(async (opts: any) => ({ id: "app-log-1", ...opts.data })),
+  findMany: jest.fn(async () => []),
+  count: jest.fn(async () => 0),
+  deleteMany: jest.fn(async () => ({ count: 0 })),
+};
 _prisma.$queryRaw = jest.fn(async () => 1);
 _prisma.$transaction = jest.fn(async (fn: any) => {
   // Basic transaction wrapper that calls the passed function with a mock tx equal to prisma

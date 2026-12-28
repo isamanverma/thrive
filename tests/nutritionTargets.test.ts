@@ -1,6 +1,8 @@
 import {
   computeTargets,
   FALLBACK_TARGETS,
+  getCustomTargets,
+  hasCustomTargets,
   isProfileComplete,
   normalizeSex,
   resolveEffectiveWeight,
@@ -76,5 +78,47 @@ describe("computeTargets sex handling", () => {
     expect(computeTargets({ ...baseProfile, height: 0 })).toEqual(
       FALLBACK_TARGETS,
     );
+  });
+});
+
+describe("custom targets", () => {
+  const custom = {
+    targetCalories: 2350,
+    targetProtein: 180,
+    targetCarbs: 260,
+    targetFat: 75,
+  };
+
+  it("detects and returns all four custom targets", () => {
+    expect(hasCustomTargets(custom)).toBe(true);
+    expect(getCustomTargets(custom)).toEqual({
+      calories: 2350,
+      protein: 180,
+      carbs: 260,
+      fat: 75,
+    });
+  });
+
+  it("overrides computed targets even when profile metrics are incomplete", () => {
+    expect(computeTargets({ ...custom })).toEqual({
+      calories: 2350,
+      protein: 180,
+      carbs: 260,
+      fat: 75,
+    });
+    expect(computeTargets({ ...custom, ...baseProfile })).toEqual({
+      calories: 2350,
+      protein: 180,
+      carbs: 260,
+      fat: 75,
+    });
+  });
+
+  it("ignores partial custom targets and falls back to computed", () => {
+    expect(hasCustomTargets({ targetCalories: 2350 })).toBe(false);
+    expect(getCustomTargets({ ...custom, targetFat: null })).toBeNull();
+    expect(
+      computeTargets({ ...baseProfile, targetCalories: 2350 }),
+    ).toEqual(computeTargets(baseProfile));
   });
 });

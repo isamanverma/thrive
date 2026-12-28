@@ -1,5 +1,6 @@
 import { clerkClient } from "@clerk/nextjs/server";
 
+import { logAppEvent } from "./appLogs";
 import { logger } from "./logger";
 import { prisma } from "./prisma";
 
@@ -59,9 +60,20 @@ export async function ensureUserForClerk(
   }
 
   const email = canonicalEmail || `${clerkId}@placeholder.local`;
-  return prisma.user.upsert({
+  const created = await prisma.user.upsert({
     where: { clerkId },
     update: {},
     create: { clerkId, email },
   });
+  logAppEvent({
+    level: "info",
+    event: "user.provisioned",
+    scope: "user-account",
+    message: "Provisioned user record for authenticated Clerk user",
+    userId: created.id,
+    context: {
+      isPlaceholderEmail: isPlaceholderEmail(created.email),
+    },
+  });
+  return created;
 }

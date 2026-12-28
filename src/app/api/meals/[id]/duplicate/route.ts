@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -102,10 +102,34 @@ export async function POST(
 
     const created = await prisma.mealEntry.create({ data });
     await invalidateUserCache(user.id);
+    logAppEvent({
+      level: "info",
+      event: "meal.duplicated",
+      scope: "api/meals/[id]/duplicate",
+      message: "Meal duplicated",
+      userId: user.id,
+      route: "/api/meals/[id]/duplicate",
+      method: "POST",
+      statusCode: 201,
+      context: {
+        sourceId: existing.id,
+        newId: created.id,
+        asPlanned,
+      },
+    });
 
     return NextResponse.json(toMealEntryView(created), { status: 201 });
   } catch (error) {
-    logger.error("api/meals", "Duplicate failed", error);
+    logAppEvent({
+      level: "error",
+      event: "meal.duplicate_failed",
+      scope: "api/meals/[id]/duplicate",
+      message: "Duplicate failed",
+      error,
+      route: "/api/meals/[id]/duplicate",
+      method: "POST",
+      statusCode: 500,
+    });
     return jsonError("Failed to duplicate meal", 500);
   }
 }

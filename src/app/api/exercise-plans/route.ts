@@ -1,4 +1,4 @@
-import { logger } from "@/lib/logger";
+import { logAppEvent } from "@/lib/appLogs";
 import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@clerk/nextjs/server";
@@ -99,7 +99,16 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json(responseData);
   } catch (error) {
-    logger.error("api/exercise-plans", "GET failed", error);
+    logAppEvent({
+      level: "error",
+      event: "exercise_plans.load_failed",
+      scope: "api/exercise-plans",
+      message: "GET failed",
+      error,
+      route: "/api/exercise-plans",
+      method: "GET",
+      statusCode: 500,
+    });
     return jsonError("Failed to load exercise plans", 500);
   }
 }
@@ -147,6 +156,21 @@ export async function POST(request: NextRequest) {
     });
 
     await invalidateUserCache(user.id);
+    logAppEvent({
+      level: "info",
+      event: "exercise_plan.created",
+      scope: "api/exercise-plans",
+      message: "Exercise plan created",
+      userId: user.id,
+      route: "/api/exercise-plans",
+      method: "POST",
+      statusCode: 201,
+      context: {
+        planId: created.id,
+        isActive: created.isActive,
+        itemCount: created.items.length,
+      },
+    });
 
     return NextResponse.json(
       toExercisePlanView(created, { dateKey: todayDateKey() }),
@@ -159,7 +183,16 @@ export async function POST(request: NextRequest) {
     if (error instanceof SyntaxError) {
       return jsonError("Invalid JSON body", 400);
     }
-    logger.error("api/exercise-plans", "POST failed", error);
+    logAppEvent({
+      level: "error",
+      event: "exercise_plans.create_failed",
+      scope: "api/exercise-plans",
+      message: "POST failed",
+      error,
+      route: "/api/exercise-plans",
+      method: "POST",
+      statusCode: 500,
+    });
     return jsonError("Failed to create exercise plan", 500);
   }
 }
