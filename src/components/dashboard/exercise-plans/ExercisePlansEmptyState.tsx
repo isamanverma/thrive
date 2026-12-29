@@ -45,10 +45,10 @@ export function ExercisePlansEmptyState({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-heading text-xl font-semibold tracking-tight">
-            Choose a plan
+            Start fresh
           </h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            Start from a ready-made routine or build your own. Every exercise
+            Pick a ready-made routine or start from scratch. Every exercise
             includes a demo, target muscles, and instructions.
           </p>
         </div>
@@ -60,7 +60,7 @@ export function ExercisePlansEmptyState({
           className="gap-1.5 rounded-full"
         >
           <Plus className="size-4" aria-hidden="true" />
-          Build custom plan
+          Start from scratch
         </Button>
       </div>
 

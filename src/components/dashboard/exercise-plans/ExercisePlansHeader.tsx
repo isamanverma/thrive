@@ -201,7 +201,7 @@ export function ExercisePlansHeader({
             className="h-9 gap-1.5 rounded-full px-3.5 text-xs font-semibold"
           >
             <Pencil className="size-3.5" aria-hidden="true" />
-            {plansCount > 1 ? "Manage plans" : "Edit plan"}
+            Manage plans
           </Button>
           <DesktopHeaderNotifications />
         </div>

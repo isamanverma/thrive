@@ -250,10 +250,7 @@ export default function ExercisePlansPage() {
         onViewModeChange={setViewMode}
         onNavigate={handleNavigate}
         onNewPlan={() => openCreate("chooser")}
-        onEditPlans={() => {
-          if (plans.length === 1) openEdit(plans[0]);
-          else setManagerOpen(true);
-        }}
+        onEditPlans={() => setManagerOpen(true)}
       />
 
       {error && plans.length > 0 && (
