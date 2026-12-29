@@ -110,6 +110,46 @@ export function invalidateExercisePlansClientCache(): void {
   clearSessionCache();
 }
 
+/** Write the full current plans list into the cache for a week/date key. */
+export function setCachedExercisePlans(
+  plans: ExercisePlanView[],
+  dateKey?: string,
+): void {
+  const key = dateKey ? `${CACHE_KEY}:${dateKey}` : CACHE_KEY;
+  const entry: CacheEntry = { ts: Date.now(), data: { plans } };
+  memoryCache.set(key, entry);
+  setSessionCache(key, entry);
+}
+
+/** Update one cached week's copy of a plan (used after optimistic toggle). */
+export function replaceCachedExercisePlan(
+  plan: ExercisePlanView,
+  dateKey?: string,
+): void {
+  const key = dateKey ? `${CACHE_KEY}:${dateKey}` : CACHE_KEY;
+  const memoryEntry = memoryCache.get(key);
+  if (memoryEntry) {
+    const data: GetExercisePlansResponse = {
+      plans: memoryEntry.data.plans.map((item) =>
+        item.id === plan.id ? plan : item,
+      ),
+    };
+    memoryCache.set(key, { ts: Date.now(), data });
+    setSessionCache(key, { ts: Date.now(), data });
+    return;
+  }
+  const sessionEntry = getSessionCache(key);
+  if (sessionEntry) {
+    const data: GetExercisePlansResponse = {
+      plans: sessionEntry.data.plans.map((item) =>
+        item.id === plan.id ? plan : item,
+      ),
+    };
+    memoryCache.set(key, { ts: Date.now(), data });
+    setSessionCache(key, { ts: Date.now(), data });
+  }
+}
+
 async function safeJson(res: Response): Promise<unknown> {
   const text = await res.text();
   try {
@@ -284,6 +324,7 @@ export async function updateExercisePlanItem(
   planId: string,
   itemId: string,
   patch: ExercisePlanItemPatch,
+  options?: { invalidateCache?: boolean },
 ): Promise<ExercisePlanView> {
   const res = await fetch(
     `/api/exercise-plans/${encodeURIComponent(planId)}/items/${encodeURIComponent(itemId)}`,
@@ -297,7 +338,9 @@ export async function updateExercisePlanItem(
   if (!res.ok) {
     throw new Error(errorMessage(payload, "Failed to update exercise item"));
   }
-  invalidateExercisePlansClientCache();
+  if (options?.invalidateCache !== false) {
+    invalidateExercisePlansClientCache();
+  }
   return payload as ExercisePlanView;
 }
 
@@ -306,11 +349,17 @@ export function toggleExercisePlanItem(
   itemId: string,
   completed: boolean,
   date?: string,
+  options?: { invalidateCache?: boolean },
 ): Promise<ExercisePlanView> {
-  return updateExercisePlanItem(planId, itemId, {
-    completed,
-    ...(date ? { date } : {}),
-  });
+  return updateExercisePlanItem(
+    planId,
+    itemId,
+    {
+      completed,
+      ...(date ? { date } : {}),
+    },
+    options,
+  );
 }
 
 export async function seedStarterExercisePlans(): Promise<SeedExercisePlansResponse> {

@@ -6,6 +6,8 @@ import type {
 
 export type { ExerciseDetail, ExerciseLibraryResponse, ExerciseSearchParams };
 
+const detailCache = new Map<string, ExerciseDetail>();
+
 async function safeJson(res: Response): Promise<unknown> {
   const text = await res.text();
   try {
@@ -53,6 +55,8 @@ export async function fetchExerciseDetail(
   id: string,
   options?: { signal?: AbortSignal },
 ): Promise<ExerciseDetail> {
+  const cached = detailCache.get(id);
+  if (cached) return cached;
   const res = await fetch(`/api/exercises/${encodeURIComponent(id)}`, {
     signal: options?.signal,
   });
@@ -64,5 +68,6 @@ export async function fetchExerciseDetail(
   if (!record.exercise) {
     throw new Error("Invalid exercise response");
   }
+  detailCache.set(id, record.exercise);
   return record.exercise;
 }

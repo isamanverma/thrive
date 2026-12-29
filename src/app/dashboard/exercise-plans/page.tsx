@@ -77,7 +77,7 @@ export default function ExercisePlansPage() {
     busyPlanId,
     busyItemId,
     clearError,
-  } = useExercisePlansData(currentDateKey);
+  } = useExercisePlansData(week.weekStartKey);
 
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseSummary | null>(null);
@@ -85,7 +85,6 @@ export default function ExercisePlansPage() {
   const [formInitialMode, setFormInitialMode] = useState<"chooser" | "builder">("chooser");
   const [editingPlan, setEditingPlan] = useState<ExercisePlanView | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-  const [deletingPlan, setDeletingPlan] = useState(false);
 
   const plan =
     plans.find((item) => item.id === selectedPlanId) ??
@@ -162,9 +161,7 @@ export default function ExercisePlansPage() {
   ) => {
     void toggleItem(planId, itemId, completed, dateKey)
       .then((ok) => {
-        if (ok) {
-          toast.success(completed ? "Exercise done" : "Moved back to to-do");
-        }
+        if (!ok) toast.error("Couldn't update that exercise. Try again.");
       })
       .catch((err) => {
         logger.warn("exercise-plans", "Failed to toggle exercise item", err);
@@ -185,24 +182,23 @@ export default function ExercisePlansPage() {
       });
   };
 
-  const confirmDelete = async () => {
-    if (!deleteTargetId || deletingPlan) return;
-    setDeletingPlan(true);
-    try {
-      const ok = await deletePlan(deleteTargetId);
-      if (ok) {
-        toast.success("Exercise plan deleted");
-        setDeleteTargetId(null);
-        if (selectedPlanId === deleteTargetId) setSelectedPlanId(null);
-      } else {
+  const confirmDelete = () => {
+    const targetId = deleteTargetId;
+    if (!targetId) return;
+    setDeleteTargetId(null);
+    if (selectedPlanId === targetId) setSelectedPlanId(null);
+    void deletePlan(targetId)
+      .then((ok) => {
+        if (ok) {
+          toast.success("Exercise plan deleted");
+        } else {
+          toast.error("Couldn't delete that plan. Try again.");
+        }
+      })
+      .catch((err) => {
+        logger.warn("exercise-plans", "Failed to delete plan", err);
         toast.error("Couldn't delete that plan. Try again.");
-      }
-    } catch (err) {
-      logger.warn("exercise-plans", "Failed to delete plan", err);
-      toast.error("Couldn't delete that plan. Try again.");
-    } finally {
-      setDeletingPlan(false);
-    }
+      });
   };
 
   const handleCreateFromTemplate = async (
@@ -426,7 +422,6 @@ export default function ExercisePlansPage() {
         description="This removes the plan and its completion history. This can't be undone."
         confirmLabel="Delete plan"
         destructive
-        loading={deletingPlan}
         onConfirm={confirmDelete}
       />
     </div>
