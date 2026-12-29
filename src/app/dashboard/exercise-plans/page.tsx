@@ -347,12 +347,7 @@ export default function ExercisePlansPage() {
               dateKey={currentDateKey}
               dayOfWeek={dayOfWeekIndex}
               isToday={currentDateKey === todayKey}
-              todayKey={todayKey}
-              weekStats={weekStats}
               busyItemId={busyItemId}
-              onSelectDay={(dateKey) =>
-                setCurrentDate(localDateFromKey(dateKey))
-              }
               onToggleItem={handleToggleItem}
               onOpenExercise={setSelectedExercise}
             />

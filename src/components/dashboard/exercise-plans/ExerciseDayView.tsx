@@ -2,14 +2,13 @@
 
 import { CheckCircle2, Dumbbell, Moon } from "lucide-react";
 
-import { DAY_LABELS, DAY_NAMES } from "@/lib/exercisePlans";
+import { DAY_LABELS } from "@/lib/exercisePlans";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
-import { EXERCISE_MEDIA_ATTRIBUTION, type ExerciseSummary } from "@/lib/exerciseTypes";
+import type { ExerciseSummary } from "@/lib/exerciseTypes";
 import { parseDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 
 import { ExerciseItemCard } from "./ExerciseItemCard";
-import type { ExerciseWeekStats } from "./exerciseWeekStats";
 
 export interface ExerciseDayViewProps {
   items: ExercisePlanItemView[];
@@ -17,10 +16,7 @@ export interface ExerciseDayViewProps {
   dateKey: string;
   dayOfWeek: number;
   isToday: boolean;
-  todayKey: string;
-  weekStats: ExerciseWeekStats;
   busyItemId: string | null;
-  onSelectDay: (dateKey: string) => void;
   onToggleItem: (
     planId: string,
     itemId: string,
@@ -36,10 +32,7 @@ export function ExerciseDayView({
   dateKey,
   dayOfWeek,
   isToday,
-  todayKey,
-  weekStats,
   busyItemId,
-  onSelectDay,
   onToggleItem,
   onOpenExercise,
 }: ExerciseDayViewProps) {
@@ -150,84 +143,6 @@ export function ExerciseDayView({
         )}
       </section>
 
-      <section aria-label="This week" className="space-y-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="font-heading text-sm font-semibold tracking-tight">
-            This week
-          </h3>
-          <p className="text-[11px] text-muted-foreground">
-            Tap a day to view its session
-          </p>
-        </div>
-        <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(120px,1fr))]">
-          {weekStats.days.map((day) => {
-            const selected = day.dateKey === dateKey;
-            const isDayToday = day.dateKey === todayKey;
-            const allDayDone = day.count > 0 && day.done === day.count;
-            const pct =
-              day.count > 0 ? Math.round((day.done / day.count) * 100) : 0;
-            return (
-              <button
-                key={day.dateKey}
-                type="button"
-                onClick={() => onSelectDay(day.dateKey)}
-                aria-pressed={selected}
-                aria-label={`${DAY_LABELS[day.dayOfWeek]} ${
-                  day.count > 0
-                    ? `${day.done} of ${day.count} exercises done`
-                    : "rest day"
-                }`}
-                className={cn(
-                  "rounded-xl border border-border/60 bg-card p-3 text-left transition-colors hover:border-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                  selected && "border-primary/50 bg-primary/[0.04]",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={cn(
-                      "text-xs font-medium",
-                      isDayToday && "text-primary",
-                    )}
-                  >
-                    {DAY_NAMES[day.dayOfWeek]}
-                  </span>
-                  <span className="text-xs tabular-nums text-muted-foreground">
-                    {parseDateKey(day.dateKey).getUTCDate()}
-                  </span>
-                </div>
-                <div className="mt-2 flex items-center justify-between gap-2 text-[11px] tabular-nums text-muted-foreground">
-                  <span className="font-medium text-foreground/80">
-                    {day.count > 0 ? `${day.done} of ${day.count}` : "Rest"}
-                  </span>
-                  {allDayDone && (
-                    <CheckCircle2
-                      className="size-3.5 text-emerald-500"
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-                  <span
-                    className={cn(
-                      "block h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none",
-                      day.count === 0
-                        ? "bg-transparent"
-                        : allDayDone
-                          ? "bg-emerald-500"
-                          : "bg-primary",
-                    )}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <p className="text-[10px] leading-relaxed text-muted-foreground">
-        Exercise media {EXERCISE_MEDIA_ATTRIBUTION}.
-      </p>
     </div>
   );
 }
