@@ -92,6 +92,8 @@ export async function PATCH(
     const itemData: Prisma.ExercisePlanItemUpdateManyMutationInput = {};
     if (patch.name !== undefined) itemData.name = patch.name;
     if (patch.exerciseId !== undefined) itemData.exerciseId = patch.exerciseId;
+    if (patch.dayOfWeek !== undefined) itemData.dayOfWeek = patch.dayOfWeek;
+    if (patch.order !== undefined) itemData.order = patch.order;
     if (patch.sets !== undefined) itemData.sets = patch.sets;
     if (patch.reps !== undefined) itemData.reps = patch.reps;
     if (patch.durationMinutes !== undefined) {

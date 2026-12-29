@@ -13,8 +13,10 @@ import {
   setCachedExercisePlans,
   toggleExercisePlanItem,
   updateExercisePlan,
+  updateExerciseSchedule,
 } from "@/lib/exercisePlansClient";
 
+import { computeExerciseScheduleMove } from "../exerciseScheduleMove";
 import type {
   ExercisePlanDraft,
   ExercisePlanPatch,
@@ -463,6 +465,37 @@ export function useExercisePlansData(referenceDateKey?: string) {
     [commitPlans, referenceDateKey],
   );
 
+  const moveItem = useCallback(
+    async (
+      itemId: string,
+      targetDayOfWeek: number,
+      targetIndex: number,
+    ): Promise<boolean> => {
+      const previous = plansRef.current;
+      const result = computeExerciseScheduleMove(
+        previous,
+        itemId,
+        targetDayOfWeek,
+        targetIndex,
+      );
+      if (!result) return false;
+      if (result.updates.length === 0) return true;
+
+      commitPlans(result.plans, referenceDateKey);
+      try {
+        await updateExerciseSchedule(result.updates);
+        setError(null);
+        return true;
+      } catch (err) {
+        logger.warn("exercise-plans", "Failed to move exercise item", err);
+        commitPlans(previous, referenceDateKey);
+        setError(toErrorMessage(err, "Failed to update exercise schedule."));
+        return false;
+      }
+    },
+    [commitPlans, referenceDateKey],
+  );
+
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -480,6 +513,7 @@ export function useExercisePlansData(referenceDateKey?: string) {
     toggleItem,
     setActivePlan,
     markCompleted,
+    moveItem,
     busyPlanId,
     busyItemId: null as string | null,
     clearError,

@@ -25,6 +25,7 @@ import { PageSkeleton } from "@/components/ui/page-skeleton";
 import {
   exerciseWeekKeys,
   type ExercisePlanDraft,
+  type ExercisePlanItemView,
 } from "@/lib/exercisePlans";
 import {
   STARTER_PLAN_TEMPLATES,
@@ -74,6 +75,7 @@ export default function ExercisePlansPage() {
     deletePlan,
     toggleItem,
     markCompleted,
+    moveItem,
     busyPlanId,
     busyItemId,
     clearError,
@@ -172,6 +174,16 @@ export default function ExercisePlansPage() {
         logger.warn("exercise-plans", "Failed to toggle exercise item", err);
         toast.error("Couldn't update that exercise. Try again.");
       });
+  };
+
+  const handleMoveItem = (
+    item: ExercisePlanItemView,
+    targetDayOfWeek: number,
+    targetIndex: number,
+  ) => {
+    void moveItem(item.id, targetDayOfWeek, targetIndex).then((ok) => {
+      if (!ok) toast.error("Couldn't move that exercise. Try again.");
+    });
   };
 
   const handleToggleCompleted = (target: ExercisePlanView) => {
@@ -322,6 +334,7 @@ export default function ExercisePlansPage() {
               busyItemId={busyItemId}
               onToggleItem={handleToggleItem}
               onOpenExercise={setSelectedExercise}
+              onMoveItem={handleMoveItem}
               onOpenDay={(dateKey) => {
                 setCurrentDate(localDateFromKey(dateKey));
                 setViewMode("day");

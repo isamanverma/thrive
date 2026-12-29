@@ -10,6 +10,7 @@ import type {
   ExercisePlanItemView,
   ExercisePlanPatch,
   ExercisePlanView,
+  ExerciseScheduleUpdate,
 } from "./exercisePlans";
 import type {
   ExercisePlanTemplate,
@@ -26,6 +27,7 @@ export type {
   ExercisePlanItemView,
   ExercisePlanPatch,
   ExercisePlanView,
+  ExerciseScheduleUpdate,
   ExercisePlanTemplate,
   ExercisePlanTemplateItem,
 };
@@ -359,6 +361,20 @@ export function toggleExercisePlanItem(
     },
     options,
   );
+}
+
+export async function updateExerciseSchedule(
+  updates: ExerciseScheduleUpdate[],
+): Promise<void> {
+  const res = await fetch("/api/exercise-plans/schedule", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ items: updates }),
+  });
+  if (!res.ok) {
+    const payload = await safeJson(res);
+    throw new Error(errorMessage(payload, "Failed to update exercise schedule"));
+  }
 }
 
 export async function seedStarterExercisePlans(): Promise<SeedExercisePlansResponse> {

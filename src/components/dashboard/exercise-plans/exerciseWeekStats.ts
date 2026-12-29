@@ -27,7 +27,9 @@ export function computeExerciseWeekStats(
   weekDateKeys: string[],
 ): ExerciseWeekStats {
   const days: ExerciseDaySummary[] = weekDateKeys.map((dateKey, dayOfWeek) => {
-    const items = plan.items.filter((item) => item.dayOfWeek === dayOfWeek);
+    const items = plan.items
+      .filter((item) => item.dayOfWeek === dayOfWeek)
+      .sort((a, b) => a.order - b.order);
     const done = items.filter(
       (item) => item.completedDates?.includes(dateKey) ?? false,
     ).length;

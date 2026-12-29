@@ -36,7 +36,9 @@ export function ExerciseDayView({
   onToggleItem,
   onOpenExercise,
 }: ExerciseDayViewProps) {
-  const items = allItems.filter((item) => item.dayOfWeek === dayOfWeek);
+  const items = allItems
+    .filter((item) => item.dayOfWeek === dayOfWeek)
+    .sort((a, b) => a.order - b.order);
   const rows: ExercisePlanItemView[][] = [];
   for (let index = 0; index < items.length; index += 2) {
     rows.push(items.slice(index, index + 2));

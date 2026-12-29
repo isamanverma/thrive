@@ -196,6 +196,8 @@ export interface ExercisePlanItemPatchData {
   date?: string;
   name?: string;
   exerciseId?: string | null;
+  dayOfWeek?: number;
+  order?: number;
   sets?: number | null;
   reps?: number | null;
   durationMinutes?: number | null;
@@ -207,6 +209,8 @@ export type ExercisePlanItemPatch = Partial<{
   date: string;
   name: string;
   exerciseId: string | null;
+  dayOfWeek: number;
+  order: number;
   sets: number | null;
   reps: number | null;
   durationMinutes: number | null;
@@ -529,6 +533,12 @@ export function parseExercisePlanItemPatch(
   if (hasOwn(body, "exerciseId")) {
     data.exerciseId = parseExerciseId(body.exerciseId, "exerciseId");
   }
+  if (hasOwn(body, "dayOfWeek")) {
+    data.dayOfWeek = parseIntInRange(body.dayOfWeek, "dayOfWeek", 0, 6);
+  }
+  if (hasOwn(body, "order")) {
+    data.order = parseIntInRange(body.order, "order", 0, 999);
+  }
   if (hasOwn(body, "sets")) {
     data.sets = parseOptionalInt(body.sets, "sets", 1, 100);
   }
@@ -551,6 +561,45 @@ export function parseExercisePlanItemPatch(
     throw new ValidationError("No valid fields to update");
   }
   return data;
+}
+
+export interface ExerciseScheduleUpdate {
+  planId: string;
+  itemId: string;
+  dayOfWeek: number;
+  order: number;
+}
+
+export function parseExerciseSchedulePatch(body: unknown): ExerciseScheduleUpdate[] {
+  if (!isRecord(body)) {
+    throw new ValidationError("Request body must be an object");
+  }
+  if (!Array.isArray(body.items) || body.items.length === 0) {
+    throw new ValidationError("items must be a non-empty array");
+  }
+  if (body.items.length > 200) {
+    throw new ValidationError("items has too many entries");
+  }
+  const seen = new Set<string>();
+  return body.items.map((raw, index) => {
+    if (!isRecord(raw)) {
+      throw new ValidationError(`items[${index}] must be an object`);
+    }
+    const planId = typeof raw.planId === "string" ? raw.planId.trim() : "";
+    const itemId = typeof raw.itemId === "string" ? raw.itemId.trim() : "";
+    if (!planId) throw new ValidationError(`items[${index}].planId is required`);
+    if (!itemId) throw new ValidationError(`items[${index}].itemId is required`);
+    if (seen.has(itemId)) {
+      throw new ValidationError(`items[${index}].itemId is duplicated`);
+    }
+    seen.add(itemId);
+    return {
+      planId,
+      itemId,
+      dayOfWeek: parseIntInRange(raw.dayOfWeek, `items[${index}].dayOfWeek`, 0, 6),
+      order: parseIntInRange(raw.order, `items[${index}].order`, 0, 999),
+    };
+  });
 }
 
 function numberOrNull(value: unknown): number | null {

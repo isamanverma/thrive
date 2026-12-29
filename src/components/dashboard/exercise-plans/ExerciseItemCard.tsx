@@ -116,6 +116,7 @@ export function ExerciseItemCard({
   const toggleButton = (
     <button
       type="button"
+      data-no-drag="true"
       data-date={dateKey}
       disabled={busy}
       onClick={onToggle}
