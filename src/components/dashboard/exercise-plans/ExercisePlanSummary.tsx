@@ -103,7 +103,10 @@ export function ExercisePlanSummary({
     { label: "Exercises", value: `${stats.doneExercises} / ${stats.totalExercises}` },
     { label: "Sessions", value: `${stats.sessionsDone} / ${stats.sessionsPlanned}` },
     { label: "Planned time", value: `${stats.plannedMinutes} min` },
-    { label: "Est. burn", value: `${stats.plannedCalories} kcal` },
+    {
+      label: "Rest days",
+      value: `${stats.restDays} ${stats.restDays === 1 ? "day" : "days"}`,
+    },
   ];
 
   return (

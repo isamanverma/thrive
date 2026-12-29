@@ -93,11 +93,6 @@ export function ExerciseCard({
         <span className="text-[11px] text-muted-foreground">
           {item.completed ? "Completed" : "Planned session"}
         </span>
-        {item.calories !== null && (
-          <span className="text-[11px] tabular-nums text-muted-foreground">
-            ~{item.calories} kcal
-          </span>
-        )}
       </div>
     </div>
   );

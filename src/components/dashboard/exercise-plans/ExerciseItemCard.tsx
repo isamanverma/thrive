@@ -117,22 +117,10 @@ export function ExerciseItemCard({
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/50 pt-3.5">
-        <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs leading-tight tabular-nums text-muted-foreground">
-          {info.volume && (
-            <span className="font-medium text-foreground/80">
-              {info.volume}
-            </span>
-          )}
-          {item.calories !== null && (
-            <>
-              {info.volume && (
-                <span className="text-foreground/25" aria-hidden="true">
-                  ·
-                </span>
-              )}
-              <span>~{item.calories} kcal</span>
-            </>
-          )}
+        <p className="flex min-w-0 items-center text-xs leading-tight tabular-nums text-muted-foreground">
+          <span className="font-medium text-foreground/80">
+            {info.volume || info.target}
+          </span>
         </p>
 
         <button

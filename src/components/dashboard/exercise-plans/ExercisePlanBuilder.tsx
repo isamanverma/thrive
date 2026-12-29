@@ -62,7 +62,6 @@ interface ItemRowForm {
   sets: string;
   reps: string;
   durationMinutes: string;
-  calories: string;
   notes: string;
 }
 
@@ -124,7 +123,6 @@ function emptyRow(overrides: Partial<Omit<ItemRowForm, "key">> = {}): ItemRowFor
     sets: "",
     reps: "",
     durationMinutes: "",
-    calories: "",
     notes: "",
     ...overrides,
   };
@@ -187,7 +185,6 @@ function formFromPlan(plan: ExercisePlanView): PlanFormState {
         reps: item.reps == null ? "" : String(item.reps),
         durationMinutes:
           item.durationMinutes == null ? "" : String(item.durationMinutes),
-        calories: item.calories == null ? "" : String(item.calories),
         notes: item.notes ?? "",
       }),
     ),
@@ -274,16 +271,6 @@ function validate(
         error: `${rowName}: minutes must be a whole number between 1 and 300.`,
       };
     }
-    const calories = parseOptionalInt(row.calories);
-    if (
-      calories === "invalid" ||
-      (calories !== null && (calories < 0 || calories > 5000))
-    ) {
-      return {
-        draft: null,
-        error: `${rowName}: calories must be a whole number between 0 and 5000.`,
-      };
-    }
     if (row.notes.trim().length > 500) {
       return {
         draft: null,
@@ -302,7 +289,6 @@ function validate(
       sets,
       reps,
       durationMinutes,
-      calories,
       notes: row.notes.trim() || null,
     });
   }
@@ -702,14 +688,6 @@ export function ExercisePlanBuilder({
                               updateRow(row.key, { durationMinutes: value })
                             }
                             ariaLabel={`Minutes for ${row.name || "exercise"}`}
-                          />
-                          <CompactField
-                            label="Kcal"
-                            value={row.calories}
-                            onChange={(value) =>
-                              updateRow(row.key, { calories: value })
-                            }
-                            ariaLabel={`Calories for ${row.name || "exercise"}`}
                           />
                         </div>
                       </div>

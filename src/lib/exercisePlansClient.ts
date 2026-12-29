@@ -272,7 +272,6 @@ function templateToDraft(template: ExercisePlanTemplate): ExercisePlanDraft {
       sets: item.sets ?? null,
       reps: item.reps ?? null,
       durationMinutes: item.durationMinutes ?? null,
-      calories: item.calories ?? null,
       notes: item.notes ?? null,
     })),
   };

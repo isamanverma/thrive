@@ -11,7 +11,7 @@ timeline + summary sidebar, full-width weekly board).
   Today), left plan switcher + Day/Week switch, right New plan / Edit plan /
   notifications. Plan actions (complete/reopen, delete) live in the plan menu.
 - **`ExerciseStatsStrip`** — 4-column weekly summary strip (exercises done,
-  sessions done, planned minutes, estimated burn) shown above the Week board.
+  sessions done, planned minutes, rest days) shown above the Week board.
 - **`ExerciseDayView`** — Day mode timeline row labelled "Workout" with a
   responsive card grid for the selected date's session (`ExerciseItemCard`).
 - **`ExerciseWeekBoard`** — Week mode 7-day board (horizontal scroll on narrow

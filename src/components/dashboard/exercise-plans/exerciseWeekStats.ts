@@ -17,8 +17,8 @@ export interface ExerciseWeekStats {
   progress: number;
   sessionsPlanned: number;
   sessionsDone: number;
+  restDays: number;
   plannedMinutes: number;
-  plannedCalories: number;
   days: ExerciseDaySummary[];
 }
 
@@ -46,11 +46,6 @@ export function computeExerciseWeekStats(
     (sum, item) => sum + (item.durationMinutes ?? 0),
     0,
   );
-  const plannedCalories = plan.items.reduce(
-    (sum, item) => sum + (item.calories ?? 0),
-    0,
-  );
-
   return {
     totalExercises,
     doneExercises,
@@ -60,8 +55,8 @@ export function computeExerciseWeekStats(
         : 0,
     sessionsPlanned: scheduledDays.length,
     sessionsDone,
+    restDays: days.length - scheduledDays.length,
     plannedMinutes,
-    plannedCalories,
     days,
   };
 }

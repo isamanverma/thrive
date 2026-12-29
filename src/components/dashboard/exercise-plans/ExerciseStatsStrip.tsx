@@ -4,7 +4,7 @@ import {
   CalendarCheck,
   CheckCircle2,
   Clock3,
-  Flame,
+  Moon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -43,11 +43,11 @@ export function ExerciseStatsStrip({ stats }: { stats: ExerciseWeekStats }) {
       colorClass: "text-sky-600 dark:text-sky-400",
     },
     {
-      label: "Est. burn",
-      value: stats.plannedCalories,
-      unit: "kcal",
-      icon: Flame,
-      colorClass: "text-orange-600 dark:text-orange-400",
+      label: "Rest days",
+      value: stats.restDays,
+      unit: "days",
+      icon: Moon,
+      colorClass: "text-amber-600 dark:text-amber-400",
     },
   ];
 

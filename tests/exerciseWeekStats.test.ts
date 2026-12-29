@@ -54,7 +54,7 @@ const weekKeys = [
 ];
 
 describe("computeExerciseWeekStats", () => {
-  it("sums weekly completion, sessions, minutes, and calories per date", () => {
+  it("sums weekly completion, sessions, minutes, and rest days per date", () => {
     const stats = computeExerciseWeekStats(
       plan([
         item({
@@ -87,7 +87,7 @@ describe("computeExerciseWeekStats", () => {
     expect(stats.sessionsPlanned).toBe(2);
     expect(stats.sessionsDone).toBe(1);
     expect(stats.plannedMinutes).toBe(30);
-    expect(stats.plannedCalories).toBe(200);
+    expect(stats.restDays).toBe(5);
     expect(stats.days[0]).toMatchObject({ count: 2, done: 1 });
     expect(stats.days[2]).toMatchObject({ count: 1, done: 1 });
     expect(stats.days[1]).toMatchObject({ count: 0, done: 0 });
@@ -98,6 +98,7 @@ describe("computeExerciseWeekStats", () => {
     expect(empty.totalExercises).toBe(0);
     expect(empty.progress).toBe(0);
     expect(empty.sessionsPlanned).toBe(0);
+    expect(empty.restDays).toBe(7);
     expect(empty.days).toHaveLength(7);
   });
 });
