@@ -16,22 +16,19 @@ function cardInfo(item: ExercisePlanItemView) {
   const equipment = item.exercise
     ? formatExerciseLabel(item.exercise.equipment)
     : "Custom";
-  const volumeParts: string[] = [];
+  let setsReps = "";
   if (item.sets !== null && item.reps !== null) {
-    volumeParts.push(`${item.sets} × ${item.reps}`);
+    setsReps = `${item.sets} × ${item.reps}`;
   } else if (item.sets !== null) {
-    volumeParts.push(`${item.sets} sets`);
+    setsReps = `${item.sets} sets`;
   } else if (item.reps !== null) {
-    volumeParts.push(`${item.reps} reps`);
+    setsReps = `${item.reps} reps`;
   }
-  if (item.durationMinutes !== null) {
-    volumeParts.push(`${item.durationMinutes} min`);
-  }
-  return {
-    target,
-    equipment,
-    volume: volumeParts.join(" · "),
-  };
+  const duration =
+    item.durationMinutes !== null ? `${item.durationMinutes} min` : "";
+  const primaryMetric = setsReps || duration || target;
+  const secondaryMetric = setsReps && duration ? duration : "";
+  return { target, equipment, setsReps, duration, primaryMetric, secondaryMetric };
 }
 
 export interface ExerciseItemCardProps {
@@ -40,6 +37,7 @@ export interface ExerciseItemCardProps {
   completed: boolean;
   planName?: string | null;
   step?: number;
+  variant?: "wide" | "week";
   busy?: boolean;
   onToggle: () => void;
   onOpen: (exercise: ExerciseSummary) => void;
@@ -51,12 +49,138 @@ export function ExerciseItemCard({
   completed,
   planName,
   step,
+  variant = "wide",
   busy = false,
   onToggle,
   onOpen,
 }: ExerciseItemCardProps) {
   const info = cardInfo(item);
   const exercise = item.exercise;
+  const isWeek = variant === "week";
+
+  const media = (
+    <div
+      className={cn(
+        "relative shrink-0 overflow-hidden rounded-xl border border-border/50 bg-white",
+        isWeek ? "aspect-[4/3] w-full" : "size-24",
+      )}
+    >
+      <ExerciseThumbnail
+        image={exercise?.image ?? null}
+        alt={item.name}
+        className={cn(
+          "size-full rounded-xl",
+          isWeek && "object-contain",
+          completed && "opacity-70 saturate-50",
+        )}
+      />
+      {step !== undefined && (
+        <span
+          className={cn(
+            "absolute left-1.5 top-1.5 flex size-6 items-center justify-center rounded-full border border-border/60 bg-background/95 text-[11px] font-bold tabular-nums shadow-sm",
+            completed
+              ? "border-emerald-500/40 bg-emerald-500 text-white"
+              : "text-foreground",
+          )}
+          aria-label={`Step ${step}`}
+        >
+          {step}
+        </span>
+      )}
+      {completed && (
+        <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
+          <Check className="size-3" strokeWidth={3} aria-hidden="true" />
+        </span>
+      )}
+    </div>
+  );
+
+  const toggleButton = (
+    <button
+      type="button"
+      data-date={dateKey}
+      disabled={busy}
+      onClick={onToggle}
+      aria-pressed={completed}
+      aria-label={`Mark ${item.name} ${completed ? "not done" : "done"}`}
+      title={completed ? "Mark not done" : "Mark done"}
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-50",
+        isWeek ? "size-9" : "size-11",
+        completed
+          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
+          : "border-border/70 bg-card text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary",
+      )}
+    >
+      {busy ? (
+        <Loader2 className={cn(isWeek ? "size-3.5" : "size-4", "animate-spin")} aria-hidden="true" />
+      ) : completed ? (
+        <Undo2 className={cn(isWeek ? "size-3.5" : "size-4")} aria-hidden="true" />
+      ) : (
+        <Check className={cn(isWeek ? "size-3.5" : "size-4")} aria-hidden="true" />
+      )}
+    </button>
+  );
+
+  if (isWeek) {
+    return (
+      <div
+        className={cn(
+          "group flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-2.5 transition-colors hover:border-primary/30",
+          completed && "bg-muted/20",
+        )}
+      >
+        {media}
+        <div className="mt-2.5 flex min-w-0 flex-1 flex-col">
+          {planName && (
+            <p className="mb-0.5 truncate text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/80">
+              {planName}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (exercise) onOpen(exercise);
+            }}
+            disabled={!exercise}
+            aria-label={
+              exercise
+                ? `View instructions for ${item.name}`
+                : `${item.name} (custom exercise)`
+            }
+            className="rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-default"
+          >
+            <p
+              className={cn(
+                "line-clamp-2 text-[13px] font-semibold leading-snug tracking-tight",
+                completed
+                  ? "text-muted-foreground line-through decoration-muted-foreground/50"
+                  : "text-foreground",
+              )}
+            >
+              {item.name}
+            </p>
+          </button>
+          <p className="mt-1 truncate text-[10px] text-muted-foreground">
+            {info.equipment} · {info.target}
+          </p>
+          <div className="mt-auto flex items-end justify-between gap-2 border-t border-border/50 pt-2">
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-bold leading-none tabular-nums text-foreground">
+                {info.primaryMetric}
+              </p>
+              {info.secondaryMetric && (
+                <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                  {info.secondaryMetric}
+                </p>
+              )}
+            </div>
+            {toggleButton}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -66,34 +190,7 @@ export function ExerciseItemCard({
       )}
     >
       <div className="flex items-start gap-4">
-        <div className="relative size-24 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted/40">
-          <ExerciseThumbnail
-            image={exercise?.image ?? null}
-            alt={item.name}
-            className={cn(
-              "size-full rounded-xl",
-              completed && "opacity-70 saturate-50",
-            )}
-          />
-          {step !== undefined && (
-            <span
-              className={cn(
-                "absolute left-1.5 top-1.5 flex size-6 items-center justify-center rounded-full border border-border/60 bg-background/95 text-[11px] font-bold tabular-nums shadow-sm",
-                completed
-                  ? "border-emerald-500/40 bg-emerald-500 text-white"
-                  : "text-foreground",
-              )}
-              aria-label={`Step ${step}`}
-            >
-              {step}
-            </span>
-          )}
-          {completed && (
-            <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
-              <Check className="size-3" strokeWidth={3} aria-hidden="true" />
-            </span>
-          )}
-        </div>
+        {media}
 
         <button
           type="button"
@@ -139,35 +236,17 @@ export function ExerciseItemCard({
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/50 pt-3.5">
-        <p className="flex min-w-0 items-center text-xs leading-tight tabular-nums text-muted-foreground">
-          <span className="font-medium text-foreground/80">
-            {info.volume || info.target}
+        <p className="flex min-w-0 items-baseline gap-x-2 text-muted-foreground">
+          <span className="truncate text-[15px] font-bold tabular-nums leading-none text-foreground">
+            {info.primaryMetric}
           </span>
+          {info.secondaryMetric && (
+            <span className="truncate text-xs tabular-nums">
+              {info.secondaryMetric}
+            </span>
+          )}
         </p>
-
-        <button
-          type="button"
-          data-date={dateKey}
-          disabled={busy}
-          onClick={onToggle}
-          aria-pressed={completed}
-          aria-label={`Mark ${item.name} ${completed ? "not done" : "done"}`}
-          title={completed ? "Mark not done" : "Mark done"}
-          className={cn(
-            "flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-50",
-            completed
-              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
-              : "border-border/70 bg-card text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary",
-          )}
-        >
-          {busy ? (
-            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-          ) : completed ? (
-            <Undo2 className="size-4" aria-hidden="true" />
-          ) : (
-            <Check className="size-4" aria-hidden="true" />
-          )}
-        </button>
+        {toggleButton}
       </div>
     </div>
   );
