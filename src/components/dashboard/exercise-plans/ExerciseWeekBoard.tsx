@@ -249,7 +249,8 @@ export function ExerciseWeekBoard({
                   data-week-day={day.dayOfWeek}
                   className={cn(
                     "min-h-[160px] min-w-0 rounded-2xl transition-colors duration-150",
-                    isDropColumn && "bg-primary/[0.035] ring-1 ring-primary/25",
+                    isDropColumn &&
+                      "bg-primary/[0.035] ring-1 ring-inset ring-primary/25",
                   )}
                 >
                   <button
