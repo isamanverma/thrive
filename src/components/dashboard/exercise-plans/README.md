@@ -1,48 +1,41 @@
 # Exercise Components
 
-Components for `/dashboard/exercise-plans`.
+Components for `/dashboard/exercise-plans`, styled to match the Meal Plans
+workspace (compact header toolbar, stats strip, Day/Week toggle, dense Day
+timeline + summary sidebar, full-width weekly board).
 
-## User journey
+## Layout
 
-One screen, no duplicated plan data:
+- **`ExercisePlansHeader`** — compact toolbar mirroring `MealPlanHeader`:
+  sr-only `h1`, center date/week navigation (`DateRangePicker`, prev/next,
+  Today), left plan switcher + Day/Week switch, right New plan / Edit plan /
+  notifications. Plan actions (complete/reopen, delete) live in the plan menu.
+- **`ExerciseStatsStrip`** — 4-column weekly summary strip (exercises done,
+  sessions done, planned minutes, estimated burn) shown above the Week board.
+- **`ExerciseDayView`** — Day mode timeline row labelled "Workout" with a
+  responsive card grid for the selected date's session (`ExerciseItemCard`).
+- **`ExerciseWeekBoard`** — Week mode 7-day board (horizontal scroll on narrow
+  screens) with per-date completion toggles; clicking a day header opens that
+  day in Day mode.
+- **`ExercisePlanSummary`** — right-hand 400px summary card in Day mode
+  (weekly progress ring, stats, clickable per-day progress bars); compact
+  version appears above the timeline on smaller screens.
+- **`ExerciseItemCard`** — shared exercise card (full or compact board variant).
+- **`ExerciseDetailSheet`** — detail sheet with lazy GIF, muscles, and steps.
+- **`ExercisePlanFormModal` + `ExercisePlanBuilder`** — single plan editor
+  (library picker or custom rows), used for New/Edit plan.
+- **`ExercisePlansEmptyState` + `ExerciseTemplateGallery`** — starter plans or
+  build custom when no plan exists.
 
-1. **Header (`ExercisePlansHeader`)** — the plan name is the page title and plan
-   switcher; plan meta appears once below it. Actions: Edit plan, plan overflow
-   (complete/reopen, delete), New plan. No separate plan list/tabs.
-2. **Week navigation (`ExerciseWeekNav`)** — one week list (Mon–Sun) with date
-   and a compact status marker (partial dot / done check). Selecting a day
-   controls the session; it does not repeat exercise lists.
-3. **Day session (`ExerciseDaySession`)** — the selected day's exercises in one
-   flat list: thumbnail, name, notes, target/equipment/volume columns on wide
-   screens, and a per-date check-off. Clicking an exercise opens
-   `ExerciseDetailSheet` (lazy GIF, muscles, numbered instructions).
-4. **Plan editing (`ExercisePlanFormModal` + `ExercisePlanBuilder`)** — one
-   editor for creating/updating a plan. Pick from the searchable library
-   (`ExercisePickerView`) or add a custom entry; added rows land on the
-   selected day and save once. No standalone library tab or add-to-plan dialog.
-5. **Empty state (`ExercisePlansEmptyState`)** — template gallery
-   (`ExerciseTemplateGallery`) or build custom directly.
+## Data / helpers
 
-## State / data
+- `exerciseWeekStats.ts` — pure weekly stats/day summaries for board & summary.
+- `hooks/useExercisePlansData.ts` — plan CRUD + per-date completions.
+- `hooks/useExerciseLibrary.ts` — debounced library search for the picker.
+- `src/lib/exerciseCatalog*.ts` — catalog search/detail + plan enrichment.
 
-- `hooks/useExercisePlansData.ts` — plans fetch/mutations; item views include
-  the enriched `exercise` summary.
-- `hooks/useExerciseLibrary.ts` — debounced search/filters/pagination.
-- `src/lib/exerciseCatalog.ts` / `exercisePlanCatalog.ts` — server catalog and
-  plan-view enrichment (`exerciseId` validation).
-- `src/lib/exerciseCatalogClient.ts` — client fetches for `/api/exercises`.
-- `src/lib/exercisePlanTemplates.ts` — six dataset-backed starter routines.
+## API & assets
 
-## API
-
-- `GET /api/exercises`, `GET /api/exercises/[id]` — public catalog search/detail.
-- `GET/POST /api/exercise-plans`, `GET/PATCH/DELETE /api/exercise-plans/[id]`,
-  `PATCH /api/exercise-plans/[id]/items/[itemId]`, `POST /api/exercise-plans/seed`
-  — owner-scoped plan CRUD, per-date completions, seeding.
-
-## Assets
-
-- Thumbnails: `public/exercises/images/` (1,324 files, immutable cache).
-- Data: `src/data/exercises.json` (English-trimmed catalog).
-- GIFs: lazy from jsDelivr CDN. Attribution: `© Gym visual — https://gymvisual.com/`
-  (see `docs/exercise-dataset-attribution.md`).
+- `GET /api/exercises`, `GET /api/exercises/[id]`; `/api/exercise-plans/**`.
+- Thumbnails: `public/exercises/images/`; catalog: `src/data/exercises.json`;
+  GIFs lazy from jsDelivr. Attribution: `© Gym visual — https://gymvisual.com/`.

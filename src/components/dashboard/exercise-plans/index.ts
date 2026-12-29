@@ -1,10 +1,15 @@
 export { ExercisePlansHeader } from "./ExercisePlansHeader";
-export { ExerciseWeekNav } from "./ExerciseWeekNav";
-export { ExerciseDaySession } from "./ExerciseDaySession";
+export type { ExerciseViewMode } from "./ExercisePlansHeader";
+export { ExerciseStatsStrip } from "./ExerciseStatsStrip";
+export { ExerciseWeekBoard } from "./ExerciseWeekBoard";
+export { ExerciseDayView } from "./ExerciseDayView";
+export { ExerciseItemCard } from "./ExerciseItemCard";
+export { ExercisePlanSummary } from "./ExercisePlanSummary";
 export { ExerciseDetailSheet } from "./ExerciseDetailSheet";
 export { ExercisePlanFormModal } from "./ExercisePlanFormModal";
 export { ExercisePlansEmptyState } from "./ExercisePlansEmptyState";
 export { ExerciseTemplateGallery } from "./ExerciseTemplateGallery";
 export { ExerciseThumbnail } from "./ExerciseThumbnail";
+export { computeExerciseWeekStats } from "./exerciseWeekStats";
 export { useExercisePlansData } from "./hooks/useExercisePlansData";
 export * from "./types";

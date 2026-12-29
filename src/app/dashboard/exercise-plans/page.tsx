@@ -1,16 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
-import { BlurFade } from "@/components/magicui/blur-fade";
-import { ExerciseDaySession } from "@/components/dashboard/exercise-plans/ExerciseDaySession";
+import { ExerciseDayView } from "@/components/dashboard/exercise-plans/ExerciseDayView";
 import { ExerciseDetailSheet } from "@/components/dashboard/exercise-plans/ExerciseDetailSheet";
 import { ExercisePlanFormModal } from "@/components/dashboard/exercise-plans/ExercisePlanFormModal";
+import { ExercisePlanSummary } from "@/components/dashboard/exercise-plans/ExercisePlanSummary";
 import { ExercisePlansEmptyState } from "@/components/dashboard/exercise-plans/ExercisePlansEmptyState";
-import { ExercisePlansHeader } from "@/components/dashboard/exercise-plans/ExercisePlansHeader";
-import { ExerciseWeekNav } from "@/components/dashboard/exercise-plans/ExerciseWeekNav";
+import {
+  ExercisePlansHeader,
+  type ExerciseViewMode,
+} from "@/components/dashboard/exercise-plans/ExercisePlansHeader";
+import { ExerciseStatsStrip } from "@/components/dashboard/exercise-plans/ExerciseStatsStrip";
+import { ExerciseWeekBoard } from "@/components/dashboard/exercise-plans/ExerciseWeekBoard";
+import { computeExerciseWeekStats } from "@/components/dashboard/exercise-plans/exerciseWeekStats";
 import { useExercisePlansData } from "@/components/dashboard/exercise-plans/hooks/useExercisePlansData";
 import type { ExercisePlanView } from "@/components/dashboard/exercise-plans/types";
 import { Button } from "@/components/ui/button";
@@ -24,17 +29,37 @@ import {
   STARTER_PLAN_TEMPLATES,
   type ExercisePlanTemplate,
 } from "@/lib/exercisePlanTemplates";
-import { EXERCISE_MEDIA_ATTRIBUTION } from "@/lib/exerciseTypes";
 import type { ExerciseSummary } from "@/lib/exerciseTypes";
 import { logger } from "@/lib/logger";
-import { dayOfWeek, toLocalDateKey } from "@/lib/mealDate";
-import { cn } from "@/lib/utils";
+import { toLocalDateKey } from "@/lib/mealDate";
+
+function startOfToday(): Date {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function localDateFromKey(dateKey: string): Date {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
 
 export default function ExercisePlansPage() {
-  const [today] = useState(() => new Date());
-  const todayKey = useMemo(() => toLocalDateKey(today), [today]);
-  const week = useMemo(() => exerciseWeekKeys(todayKey), [todayKey]);
-  const todayDay = useMemo(() => (dayOfWeek(todayKey) + 6) % 7, [todayKey]);
+  const [todayKey] = useState(() => toLocalDateKey(new Date()));
+  const [currentDate, setCurrentDate] = useState(startOfToday);
+  const [viewMode, setViewMode] = useState<ExerciseViewMode>("day");
+
+  const currentDateKey = useMemo(() => toLocalDateKey(currentDate), [currentDate]);
+  const week = useMemo(() => exerciseWeekKeys(currentDateKey), [currentDateKey]);
+  const weekStart = useMemo(
+    () => localDateFromKey(week.weekStartKey),
+    [week.weekStartKey],
+  );
+  const weekEnd = useMemo(
+    () => localDateFromKey(week.weekEndKey),
+    [week.weekEndKey],
+  );
+  const dayOfWeekIndex = Math.max(0, week.dateKeys.indexOf(currentDateKey));
 
   const {
     plans,
@@ -52,10 +77,9 @@ export default function ExercisePlansPage() {
     busyPlanId,
     busyItemId,
     clearError,
-  } = useExercisePlansData(todayKey);
+  } = useExercisePlansData(currentDateKey);
 
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
-  const [selectedDay, setSelectedDay] = useState(todayDay);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseSummary | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [formInitialMode, setFormInitialMode] = useState<"chooser" | "builder">("chooser");
@@ -68,6 +92,38 @@ export default function ExercisePlansPage() {
     plans.find((item) => item.isActive) ??
     plans[0] ??
     null;
+  const weekStats = useMemo(
+    () => (plan ? computeExerciseWeekStats(plan, week.dateKeys) : null),
+    [plan, week.dateKeys],
+  );
+
+  const goToToday = useCallback(() => {
+    setCurrentDate(startOfToday());
+  }, []);
+
+  const handleNavigate = useCallback(
+    (direction: "prev" | "next" | "today" | "date", date?: Date) => {
+      if (direction === "today") {
+        goToToday();
+        return;
+      }
+      if (direction === "date" && date) {
+        const next = new Date(date);
+        next.setHours(0, 0, 0, 0);
+        setCurrentDate(next);
+        return;
+      }
+      if (direction !== "prev" && direction !== "next") return;
+      const days = viewMode === "week" ? 7 : 1;
+      const sign = direction === "next" ? 1 : -1;
+      setCurrentDate((previous) => {
+        const next = new Date(previous);
+        next.setDate(next.getDate() + sign * days);
+        return next;
+      });
+    },
+    [goToToday, viewMode],
+  );
 
   const openCreate = (mode: "chooser" | "builder" = "chooser") => {
     setEditingPlan(null);
@@ -87,7 +143,6 @@ export default function ExercisePlansPage() {
 
   const handleSelectPlan = (next: ExercisePlanView) => {
     setSelectedPlanId(next.id);
-    setSelectedDay(todayDay);
     if (next.isActive || next.completed) return;
     void setActivePlan(next.id)
       .then((ok) => {
@@ -157,7 +212,7 @@ export default function ExercisePlansPage() {
       const created = await createFromTemplate(template);
       if (created) {
         setSelectedPlanId(created.id);
-        setSelectedDay(todayDay);
+        goToToday();
         toast.success(`${template.name} created`);
       } else {
         toast.error(`Couldn't create ${template.name}. Try again.`);
@@ -172,7 +227,7 @@ export default function ExercisePlansPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-full min-h-0 flex-col overflow-hidden">
+      <div className="flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden bg-background">
         <PageSkeleton
           name="exercise-plans"
           className="flex h-full min-h-0 flex-1 flex-col"
@@ -181,129 +236,153 @@ export default function ExercisePlansPage() {
     );
   }
 
-  const selectedDateKey = week.dateKeys[selectedDay];
-  const isTodaySelected = selectedDay === todayDay;
-
   return (
     <div
       data-skeleton-root="exercise-plans"
-      className="flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden"
+      className="flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden bg-background"
     >
-      <div className="w-full shrink-0 pb-3">
-        <ExercisePlansHeader
-          plan={plan}
-          plans={plans}
-          busy={plan ? busyPlanId === plan.id : false}
-          onSelectPlan={handleSelectPlan}
-          onNewPlan={() => openCreate("chooser")}
-          onEditPlan={() => {
-            if (plan) openEdit(plan);
-          }}
-          onToggleCompleted={() => {
-            if (plan) handleToggleCompleted(plan);
-          }}
-          onDeletePlan={() => {
-            if (plan) setDeleteTargetId(plan.id);
-          }}
-        />
-      </div>
+      <ExercisePlansHeader
+        plan={plan}
+        plans={plans}
+        viewMode={viewMode}
+        currentDate={currentDate}
+        weekStart={weekStart}
+        weekEnd={weekEnd}
+        todayKey={todayKey}
+        busy={plan ? busyPlanId === plan.id : false}
+        onViewModeChange={setViewMode}
+        onNavigate={handleNavigate}
+        onSelectPlan={handleSelectPlan}
+        onNewPlan={() => openCreate("chooser")}
+        onEditPlan={() => {
+          if (plan) openEdit(plan);
+        }}
+        onToggleCompleted={() => {
+          if (plan) handleToggleCompleted(plan);
+        }}
+        onDeletePlan={() => {
+          if (plan) setDeleteTargetId(plan.id);
+        }}
+      />
 
-      <div
-        aria-busy={isRefreshing || undefined}
-        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain"
-      >
+      {error && plans.length > 0 && (
         <div
-          className={cn(
-            "w-full max-w-none pb-16 pt-3 transition-opacity duration-200",
-            isRefreshing && "opacity-70",
-          )}
+          role="alert"
+          className="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/25 bg-destructive/[0.05] px-4 py-2.5 text-xs font-medium text-destructive"
         >
-          {error && plans.length > 0 && (
-            <div
-              role="alert"
-              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/25 bg-destructive/[0.05] px-4 py-2.5 text-xs font-medium text-destructive"
+          <div className="flex min-w-0 items-center gap-2">
+            <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">{error}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => void refresh()}
             >
-              <div className="flex min-w-0 items-center gap-2">
-                <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 break-words">{error}</span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={() => void refresh()}
-                >
-                  Retry
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  onClick={clearError}
-                >
-                  Dismiss
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {error && plans.length === 0 ? (
-            <BlurFade delay={0.04}>
-              <div
-                role="alert"
-                className="flex flex-col items-start rounded-2xl border border-destructive/25 bg-card px-6 py-10 sm:px-8"
-              >
-                <p className="font-heading text-lg font-semibold tracking-tight">
-                  Couldn’t load your plans.
-                </p>
-                <p className="mt-1.5 text-sm text-muted-foreground">{error}</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void refresh()}
-                  className="mt-5 gap-1.5 rounded-full px-4"
-                >
-                  <RefreshCw className="size-3.5" aria-hidden="true" />
-                  Try again
-                </Button>
-              </div>
-            </BlurFade>
-          ) : plans.length === 0 ? (
-            <ExercisePlansEmptyState
-              templates={STARTER_PLAN_TEMPLATES}
-              onUseTemplate={handleCreateFromTemplate}
-              onBuildCustom={() => openCreate("builder")}
-            />
-          ) : plan ? (
-            <div className="grid items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)]">
-              <ExerciseWeekNav
-                plan={plan}
-                todayKey={todayKey}
-                selectedDay={selectedDay}
-                onSelectDay={setSelectedDay}
-              />
-              <ExerciseDaySession
-                plan={plan}
-                selectedDay={selectedDay}
-                dateKey={selectedDateKey}
-                isToday={isTodaySelected}
-                busyItemId={busyItemId}
-                onToggleItem={handleToggleItem}
-                onOpenExercise={setSelectedExercise}
-              />
-            </div>
-          ) : null}
-
-          <footer className="mt-8 border-t border-border/60 pt-3 text-[11px] leading-relaxed text-muted-foreground">
-            Exercise media {EXERCISE_MEDIA_ATTRIBUTION}. Demo GIFs and
-            instructions load when you open an exercise.
-          </footer>
+              Retry
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={clearError}
+            >
+              Dismiss
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
+
+      {error && plans.length === 0 ? (
+        <div
+          role="alert"
+          className="flex shrink-0 flex-col items-start rounded-2xl border border-destructive/30 bg-destructive/[0.06] p-5"
+        >
+          <p className="text-sm font-medium text-destructive">{error}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-3 gap-1.5 rounded-full"
+            onClick={() => void refresh()}
+          >
+            <RefreshCw className="size-3.5" aria-hidden="true" />
+            Try again
+          </Button>
+        </div>
+      ) : plans.length === 0 ? (
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10 pt-2">
+          <ExercisePlansEmptyState
+            templates={STARTER_PLAN_TEMPLATES}
+            onUseTemplate={handleCreateFromTemplate}
+            onBuildCustom={() => openCreate("builder")}
+          />
+        </div>
+      ) : viewMode === "week" && plan && weekStats ? (
+        <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+          <ExerciseStatsStrip stats={weekStats} />
+          <div className="min-h-0 flex-1">
+            <ExerciseWeekBoard
+              plan={plan}
+              stats={weekStats}
+              todayKey={todayKey}
+              selectedDateKey={currentDateKey}
+              busyItemId={busyItemId}
+              onToggleItem={handleToggleItem}
+              onOpenExercise={setSelectedExercise}
+              onOpenDay={(dateKey) => {
+                setCurrentDate(localDateFromKey(dateKey));
+                setViewMode("day");
+              }}
+            />
+          </div>
+          {isRefreshing && (
+            <div className="pointer-events-none absolute inset-0 z-10 bg-background/45" />
+          )}
+        </div>
+      ) : plan && weekStats ? (
+        <div className="relative flex min-h-0 flex-1 gap-6">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-4 pr-1">
+            <div className="mb-3 shrink-0 lg:hidden">
+              <ExercisePlanSummary
+                compact
+                stats={weekStats}
+                selectedDateKey={currentDateKey}
+                todayKey={todayKey}
+                onSelectDay={(dateKey) =>
+                  setCurrentDate(localDateFromKey(dateKey))
+                }
+              />
+            </div>
+            <ExerciseDayView
+              plan={plan}
+              dateKey={currentDateKey}
+              dayOfWeek={dayOfWeekIndex}
+              isToday={currentDateKey === todayKey}
+              busyItemId={busyItemId}
+              onToggleItem={handleToggleItem}
+              onOpenExercise={setSelectedExercise}
+            />
+          </div>
+          <div className="hidden min-h-0 w-[400px] shrink-0 overflow-y-auto overscroll-contain pb-4 lg:block">
+            <ExercisePlanSummary
+              stats={weekStats}
+              selectedDateKey={currentDateKey}
+              todayKey={todayKey}
+              onSelectDay={(dateKey) =>
+                setCurrentDate(localDateFromKey(dateKey))
+              }
+            />
+          </div>
+          {isRefreshing && (
+            <div className="pointer-events-none absolute inset-0 z-10 bg-background/45" />
+          )}
+        </div>
+      ) : null}
 
       <ExerciseDetailSheet
         key={selectedExercise?.id ?? "none"}
@@ -319,13 +398,13 @@ export default function ExercisePlansPage() {
         onOpenChange={handleFormOpenChange}
         initialPlan={editingPlan}
         templates={STARTER_PLAN_TEMPLATES}
-        defaultDayOfWeek={selectedDay}
+        defaultDayOfWeek={dayOfWeekIndex}
         initialMode={formInitialMode}
         onCreate={async (draft: ExercisePlanDraft) => {
           const created = await createPlan(draft);
           if (created) {
             setSelectedPlanId(created.id);
-            setSelectedDay(todayDay);
+            goToToday();
             toast.success("Exercise plan created");
           }
           return created;
