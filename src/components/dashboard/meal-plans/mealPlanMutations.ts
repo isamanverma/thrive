@@ -1,4 +1,9 @@
-import { toLocalSlotTimestamp } from "@/lib/mealDate";
+import {
+  combineLocalDateTime,
+  isLocalSlotAnchor,
+  localTimeOf,
+  toLocalSlotTimestamp,
+} from "@/lib/mealDate";
 import type {
   Assumption,
   Ingredient,
@@ -232,7 +237,6 @@ export function planSlotMove(
   targetDayIndex: number,
   targetSlot: MealType,
   targetDateKey: string,
-  now = Date.now(),
   options?: { entryIds?: string[] },
 ): SlotMovePlan | null {
   const allSourceEntries =
@@ -259,7 +263,14 @@ export function planSlotMove(
   const updates: SlotMoveUpdate[] = [];
 
   for (const source of sourceEntries) {
-    const timestamp = nextEntryTimestamp(targetEntries, now);
+    const localTime = localTimeOf(source.timestamp);
+    const keepTime =
+      localTime !== null &&
+      (source.completed || !isLocalSlotAnchor(source.timestamp, source.slot));
+    const timestamp =
+      keepTime && localTime
+        ? combineLocalDateTime(targetDateKey, localTime)
+        : toLocalSlotTimestamp(targetDateKey, targetSlot);
     const moved: MealEntryView = {
       ...source,
       date: targetDateKey,
@@ -309,14 +320,27 @@ export function planSlotEat(
 
   for (const source of sourceEntries) {
     const wasAlreadyEaten = source.completed === true;
-    const timestamp =
-      isSameCell && wasAlreadyEaten
-        ? source.timestamp
-        : targetDateKey === todayKey
-          ? nowIso
-          : isSameCell
-            ? source.timestamp
-            : toLocalSlotTimestamp(targetDateKey, targetSlot);
+    const localTime = localTimeOf(source.timestamp);
+    const hasCustomTime =
+      localTime !== null && !isLocalSlotAnchor(source.timestamp, source.slot);
+
+    let timestamp: string;
+    if (isSameCell) {
+      if (wasAlreadyEaten) {
+        timestamp = source.timestamp;
+      } else if (hasCustomTime || targetDateKey !== todayKey) {
+        timestamp = source.timestamp;
+      } else {
+        timestamp = nowIso;
+      }
+    } else if (hasCustomTime && localTime) {
+      timestamp = combineLocalDateTime(targetDateKey, localTime);
+    } else if (targetDateKey === todayKey) {
+      timestamp = nowIso;
+    } else {
+      timestamp = toLocalSlotTimestamp(targetDateKey, targetSlot);
+    }
+
     const eaten: MealEntryView = {
       ...source,
       date: targetDateKey,

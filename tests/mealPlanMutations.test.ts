@@ -14,7 +14,10 @@ import {
   upsertEntries,
 } from "../src/components/dashboard/meal-plans/mealPlanMutations";
 import { resolveDropTargetFromPoint } from "../src/components/dashboard/meal-plans/dropTarget";
-import { toLocalSlotTimestamp } from "../src/lib/mealDate";
+import {
+  combineLocalDateTime,
+  toLocalSlotTimestamp,
+} from "../src/lib/mealDate";
 
 function entry(
   id: string,
@@ -104,18 +107,19 @@ describe("meal plan mutations", () => {
     expect(entries[3].timestamp).toBe("2026-12-26T10:00:00.001Z");
   });
 
-  it("moves a whole card to another day/slot and stacks it on the target", () => {
-    const breakfast = entry("a1", { timestamp: "2026-12-21T08:00:00.000Z" });
+  it("moves a whole card to another day/slot while keeping a custom time", () => {
+    const breakfast = entry("a1", {
+      timestamp: combineLocalDateTime("2026-12-21", "09:15"),
+    });
     const existingDinner = entry("d1", {
       date: "2026-12-23",
       slot: "dinner",
-      timestamp: "2026-12-23T19:00:00.000Z",
+      timestamp: combineLocalDateTime("2026-12-23", "08:00"),
     });
     const weekly = {
       0: { breakfast: [breakfast] },
       2: { dinner: [existingDinner] },
     };
-    const now = Date.parse("2026-12-26T10:00:00.000Z");
 
     const plan = planSlotMove(
       weekly,
@@ -124,10 +128,10 @@ describe("meal plan mutations", () => {
       2,
       "dinner",
       "2026-12-23",
-      now,
     );
     expect(plan).not.toBeNull();
 
+    const movedTimestamp = combineLocalDateTime("2026-12-23", "09:15");
     expect(plan!.weeklyMeals[0].breakfast).toEqual([]);
     expect(plan!.weeklyMeals[2].dinner?.map((item) => item.id)).toEqual([
       "d1",
@@ -136,25 +140,52 @@ describe("meal plan mutations", () => {
     expect(plan!.weeklyMeals[2].dinner?.[1]).toMatchObject({
       date: "2026-12-23",
       slot: "dinner",
-      timestamp: "2026-12-26T10:00:00.000Z",
+      timestamp: movedTimestamp,
       macros: breakfast.macros,
     });
-    expect(plan!.updates).toEqual([
-      { id: "a1", timestamp: "2026-12-26T10:00:00.000Z" },
-    ]);
+    expect(plan!.updates).toEqual([{ id: "a1", timestamp: movedTimestamp }]);
     // Original grouped state is not mutated.
     expect(weekly[0].breakfast).toHaveLength(1);
     expect(weekly[2].dinner).toHaveLength(1);
   });
 
+  it("re-anchors an untouched planned card to the target slot time", () => {
+    const breakfast = entry("p1", {
+      completed: false,
+      timestamp: toLocalSlotTimestamp("2026-12-21", "breakfast"),
+    });
+    const weekly = { 0: { breakfast: [breakfast] } };
+
+    const plan = planSlotMove(
+      weekly,
+      0,
+      "breakfast",
+      1,
+      "dinner",
+      "2026-12-22",
+    );
+    const expected = toLocalSlotTimestamp("2026-12-22", "dinner");
+    expect(plan!.updates).toEqual([{ id: "p1", timestamp: expected }]);
+    expect(plan!.weeklyMeals[1].dinner?.[0].timestamp).toBe(expected);
+  });
+
   it("moves all entries of a multi-entry card and keeps the target card grouped", () => {
     const weekly = {
       0: {
-        breakfast: [entry("a1"), entry("a2")],
-        lunch: [entry("l1", { slot: "lunch" })],
+        breakfast: [
+          entry("a1", { timestamp: combineLocalDateTime("2026-12-21", "09:00") }),
+          entry("a2", {
+            timestamp: combineLocalDateTime("2026-12-21", "10:15"),
+          }),
+        ],
+        lunch: [
+          entry("l1", {
+            slot: "lunch",
+            timestamp: combineLocalDateTime("2026-12-21", "08:00"),
+          }),
+        ],
       },
     };
-    const now = Date.parse("2026-12-26T10:00:00.000Z");
 
     const plan = planSlotMove(
       weekly,
@@ -163,7 +194,6 @@ describe("meal plan mutations", () => {
       0,
       "lunch",
       "2026-12-21",
-      now,
     );
 
     expect(plan!.weeklyMeals[0].breakfast).toEqual([]);
@@ -173,16 +203,19 @@ describe("meal plan mutations", () => {
       "a2",
     ]);
     expect(plan!.updates).toEqual([
-      { id: "a1", timestamp: "2026-12-26T10:00:00.000Z" },
-      { id: "a2", timestamp: "2026-12-26T10:00:00.001Z" },
+      { id: "a1", timestamp: combineLocalDateTime("2026-12-21", "09:00") },
+      { id: "a2", timestamp: combineLocalDateTime("2026-12-21", "10:15") },
     ]);
   });
 
   it("moves one entry out of a stacked card when entry ids are provided", () => {
-    const a1 = entry("a1", { timestamp: "2026-12-21T08:00:00.000Z" });
-    const a2 = entry("a2", { timestamp: "2026-12-21T08:00:00.001Z" });
+    const a1 = entry("a1", {
+      timestamp: combineLocalDateTime("2026-12-21", "09:00"),
+    });
+    const a2 = entry("a2", {
+      timestamp: combineLocalDateTime("2026-12-21", "09:05"),
+    });
     const weekly = { 0: { breakfast: [a1, a2] } };
-    const now = Date.parse("2026-12-26T10:00:00.000Z");
 
     const plan = planSlotMove(
       weekly,
@@ -191,17 +224,15 @@ describe("meal plan mutations", () => {
       1,
       "lunch",
       "2026-12-22",
-      now,
       { entryIds: ["a1"] },
     );
+    const movedTime = combineLocalDateTime("2026-12-22", "09:00");
     expect(plan).not.toBeNull();
     expect(plan!.weeklyMeals[0].breakfast?.map((item) => item.id)).toEqual([
       "a2",
     ]);
     expect(plan!.weeklyMeals[1].lunch?.map((item) => item.id)).toEqual(["a1"]);
-    expect(plan!.updates).toEqual([
-      { id: "a1", timestamp: "2026-12-26T10:00:00.000Z" },
-    ]);
+    expect(plan!.updates).toEqual([{ id: "a1", timestamp: movedTime }]);
   });
 
   it("returns null for an empty source card or a move onto itself", () => {
@@ -279,6 +310,20 @@ describe("planned/eaten board mutations", () => {
     });
   });
 
+  it("keeps a custom time when marking a planned card eaten", () => {
+    const customTime = combineLocalDateTime(today, "13:15");
+    const planned = entry("p1", {
+      date: today,
+      slot: "lunch",
+      completed: false,
+      timestamp: customTime,
+    });
+    const weekly = { 0: { lunch: [planned] } };
+    const plan = planSlotEat(weekly, 0, "lunch", 0, "lunch", today, today, now);
+    expect(plan!.updates[0].timestamp).toBe(customTime);
+    expect(plan!.weeklyMeals[0].lunch?.[0].timestamp).toBe(customTime);
+  });
+
   it("keeps the existing anchor for a same-cell drop on a future day", () => {
     const future = "2026-12-30";
     const anchor = toLocalSlotTimestamp(future, "dinner");
@@ -300,6 +345,7 @@ describe("planned/eaten board mutations", () => {
       date: "2026-12-28",
       slot: "breakfast",
       completed: false,
+      timestamp: toLocalSlotTimestamp("2026-12-28", "breakfast"),
     });
     const existing = entry("e1", {
       date: targetDate,

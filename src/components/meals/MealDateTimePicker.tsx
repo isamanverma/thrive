@@ -18,7 +18,12 @@ import {
 } from "@/components/ui/popover";
 import { useTodayShortcut } from "@/hooks/useTodayShortcut";
 import { formatTimeInput } from "@/lib/format";
-import { toLocalDateKey } from "@/lib/mealDate";
+import {
+  bumpMealHour,
+  bumpMealMinute,
+  setMealPeriod,
+  toLocalDateKey,
+} from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 
 interface MealDateTimePickerProps {
@@ -84,15 +89,12 @@ export function MealDateTimePicker({
   const dateLabel = `${isToday ? "Today · " : ""}${weekday} ${shortDate}`;
 
   const parts = timeParts(timestamp);
+  const time24 = `${pad2(parts.hour24)}:${pad2(parts.minute)}`;
   const period: "AM" | "PM" = parts.hour24 >= 12 ? "PM" : "AM";
   const hour12 = parts.hour24 % 12 || 12;
 
-  const setTime = (hour12Value: number, minute: number, nextPeriod: "AM" | "PM") => {
-    const normalizedHour12 = ((hour12Value - 1 + 12) % 12) + 1;
-    const hour24 =
-      (normalizedHour12 % 12) + (nextPeriod === "PM" ? 12 : 0);
-    const normalizedMinute = ((Math.round(minute / 5) * 5) % 60 + 60) % 60;
-    onTimeChange?.(`${pad2(hour24)}:${pad2(normalizedMinute)}`);
+  const changeTime = (nextTime: string) => {
+    onTimeChange?.(nextTime);
   };
 
   return (
@@ -185,7 +187,7 @@ export function MealDateTimePicker({
                 <button
                   type="button"
                   aria-label="Decrease hour"
-                  onClick={() => setTime(hour12 - 1, parts.minute, period)}
+                  onClick={() => changeTime(bumpMealHour(time24, -1))}
                   className="flex size-7 items-center justify-center rounded-full bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <Minus className="size-3" aria-hidden="true" />
@@ -196,7 +198,7 @@ export function MealDateTimePicker({
                 <button
                   type="button"
                   aria-label="Increase hour"
-                  onClick={() => setTime(hour12 + 1, parts.minute, period)}
+                  onClick={() => changeTime(bumpMealHour(time24, 1))}
                   className="flex size-7 items-center justify-center rounded-full bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <Plus className="size-3" aria-hidden="true" />
@@ -209,7 +211,7 @@ export function MealDateTimePicker({
                 <button
                   type="button"
                   aria-label="Decrease minutes"
-                  onClick={() => setTime(hour12, parts.minute - 5, period)}
+                  onClick={() => changeTime(bumpMealMinute(time24, -5))}
                   className="flex size-7 items-center justify-center rounded-full bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <Minus className="size-3" aria-hidden="true" />
@@ -220,7 +222,7 @@ export function MealDateTimePicker({
                 <button
                   type="button"
                   aria-label="Increase minutes"
-                  onClick={() => setTime(hour12, parts.minute + 5, period)}
+                  onClick={() => changeTime(bumpMealMinute(time24, 5))}
                   className="flex size-7 items-center justify-center rounded-full bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <Plus className="size-3" aria-hidden="true" />
@@ -237,7 +239,7 @@ export function MealDateTimePicker({
                     key={option}
                     type="button"
                     aria-pressed={period === option}
-                    onClick={() => setTime(hour12, parts.minute, option)}
+                    onClick={() => changeTime(setMealPeriod(time24, option))}
                     className={cn(
                       "rounded-full px-2 py-1 text-[10px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
                       period === option

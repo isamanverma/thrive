@@ -478,7 +478,9 @@ export default function DashboardPage() {
           ) : exercises.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
               <p className="text-sm text-muted-foreground">
-                Rest day — nothing scheduled in {exercisePlan.planName}.
+                {exercisePlan.planName && exercisePlan.planName !== "All plans"
+                  ? `Rest day — nothing scheduled in ${exercisePlan.planName}.`
+                  : "Rest day — nothing scheduled."}
               </p>
               <Link
                 href="/dashboard/exercise-plans"
@@ -508,13 +510,11 @@ export default function DashboardPage() {
                       }
                       busy={busyExerciseIds.has(item.id)}
                       onToggleComplete={() => {
-                        if (exercisePlan.planId) {
-                          void toggleExercise(
-                            exercisePlan.planId,
-                            item.id,
-                            !item.completed,
-                          );
-                        }
+                        void toggleExercise(
+                          item.planId,
+                          item.id,
+                          !item.completed,
+                        );
                       }}
                     />
                   </div>

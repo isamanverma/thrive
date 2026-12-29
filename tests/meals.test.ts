@@ -916,7 +916,7 @@ describe("planned meals, receipt confirmation, and timestamps", () => {
     expect(invalid.status).toBe(400);
   });
 
-  it("completing a planned meal today stamps now, while future dates keep their anchor", async () => {
+  it("preserves the existing timestamp when toggling completion, and persists a supplied timestamp", async () => {
     const { todayDateKey } = require("../src/lib/mealDate");
     mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(
       entryRow({ date: todayDateKey(), slot: "dinner", completed: false }),
@@ -929,24 +929,25 @@ describe("planned meals, receipt confirmation, and timestamps", () => {
       { params: Promise.resolve({ id: "entry-1" }) },
     );
     expect(todayRes.status).toBe(200);
-    expect(mockPrisma.mealEntry.update.mock.calls.at(-1)[0].data.timestamp).toBeInstanceOf(
-      Date,
+    expect(mockPrisma.mealEntry.update.mock.calls.at(-1)[0].data).not.toHaveProperty(
+      "timestamp",
     );
 
     mockPrisma.mealEntry.findFirst.mockResolvedValueOnce(
-      entryRow({ date: "2099-01-02", slot: "dinner", completed: false }),
+      entryRow({ date: todayDateKey(), slot: "dinner", completed: false }),
     );
-    const futureRes = await patchMeal(
+    const customTime = "2026-12-27T15:45:00.000Z";
+    const customRes = await patchMeal(
       new Request("http://localhost/api/meals/entry-1", {
         method: "PATCH",
-        body: JSON.stringify({ completed: true }),
+        body: JSON.stringify({ completed: true, timestamp: customTime }),
       }) as any,
       { params: Promise.resolve({ id: "entry-1" }) },
     );
-    expect(futureRes.status).toBe(200);
+    expect(customRes.status).toBe(200);
     expect(
-      mockPrisma.mealEntry.update.mock.calls.at(-1)[0].data,
-    ).not.toHaveProperty("timestamp");
+      mockPrisma.mealEntry.update.mock.calls.at(-1)[0].data.timestamp,
+    ).toEqual(new Date(customTime));
   });
 
   it("duplicates a meal as planned when requested, preserving source link", async () => {

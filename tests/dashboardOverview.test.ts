@@ -4,7 +4,7 @@ const mockPrisma: Record<string, any> = {
   user: { findUnique: jest.fn() },
   mealEntry: { findMany: jest.fn() },
   progress: { findMany: jest.fn(), findFirst: jest.fn() },
-  exercisePlan: { findFirst: jest.fn() },
+  exercisePlan: { findMany: jest.fn() },
 };
 
 jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
@@ -72,7 +72,7 @@ describe("GET /api/dashboard/overview", () => {
     mockPrisma.mealEntry.findMany.mockResolvedValue([]);
     mockPrisma.progress.findMany.mockResolvedValue([]);
     mockPrisma.progress.findFirst.mockResolvedValue(null);
-    mockPrisma.exercisePlan.findFirst.mockResolvedValue(null);
+    mockPrisma.exercisePlan.findMany.mockResolvedValue([]);
     mockRedis.get.mockResolvedValue(null);
     mockRedis.set.mockResolvedValue("OK");
     mockGetUserCacheVersion.mockResolvedValue(0);
@@ -224,69 +224,72 @@ describe("GET /api/dashboard/overview", () => {
     expect(mockPrisma.mealEntry.findMany).not.toHaveBeenCalled();
   });
 
-  it("returns today's active-plan exercises and plan progress for the selected day", async () => {
-    mockPrisma.exercisePlan.findFirst.mockResolvedValueOnce({
-      id: "plan-1",
-      name: "Half Marathon",
-      items: [
-        {
-          id: "ex-1",
-          planId: "plan-1",
-          dayOfWeek: 5,
-          order: 0,
-          name: "Long Run",
-          category: "cardio",
-          muscleGroup: null,
-          sets: null,
-          reps: null,
-          durationMinutes: 35,
-          calories: 320,
-          notes: null,
-          completions: [
-            {
-              date: "2026-12-26",
-              completedAt: new Date("2026-12-26T09:00:00.000Z"),
-            },
-          ],
-          createdAt: new Date("2026-12-20T08:00:00.000Z"),
-          updatedAt: new Date("2026-12-20T08:00:00.000Z"),
-        },
-        {
-          id: "ex-2",
-          planId: "plan-1",
-          dayOfWeek: 5,
-          order: 1,
-          name: "Stretch",
-          category: "flexibility",
-          muscleGroup: null,
-          sets: null,
-          reps: null,
-          durationMinutes: 10,
-          calories: null,
-          notes: null,
-          completions: [],
-          createdAt: new Date("2026-12-20T08:00:00.000Z"),
-          updatedAt: new Date("2026-12-20T08:00:00.000Z"),
-        },
-        {
-          id: "ex-3",
-          planId: "plan-1",
-          dayOfWeek: 0,
-          order: 0,
-          name: "Easy Run",
-          category: "cardio",
-          muscleGroup: null,
-          sets: null,
-          reps: null,
-          durationMinutes: 20,
-          calories: 180,
-          notes: null,
-          completions: [],
-          createdAt: new Date("2026-12-20T08:00:00.000Z"),
-          updatedAt: new Date("2026-12-20T08:00:00.000Z"),
-        },
-      ],
-    });
+  it("returns today's exercises and plan progress for the selected day", async () => {
+    mockPrisma.exercisePlan.findMany.mockResolvedValueOnce([
+      {
+        id: "plan-1",
+        name: "Half Marathon",
+        isActive: true,
+        items: [
+          {
+            id: "ex-1",
+            planId: "plan-1",
+            dayOfWeek: 5,
+            order: 0,
+            name: "Long Run",
+            category: "cardio",
+            muscleGroup: null,
+            sets: null,
+            reps: null,
+            durationMinutes: 35,
+            calories: 320,
+            notes: null,
+            completions: [
+              {
+                date: "2026-12-26",
+                completedAt: new Date("2026-12-26T09:00:00.000Z"),
+              },
+            ],
+            createdAt: new Date("2026-12-20T08:00:00.000Z"),
+            updatedAt: new Date("2026-12-20T08:00:00.000Z"),
+          },
+          {
+            id: "ex-2",
+            planId: "plan-1",
+            dayOfWeek: 5,
+            order: 1,
+            name: "Stretch",
+            category: "flexibility",
+            muscleGroup: null,
+            sets: null,
+            reps: null,
+            durationMinutes: 10,
+            calories: null,
+            notes: null,
+            completions: [],
+            createdAt: new Date("2026-12-20T08:00:00.000Z"),
+            updatedAt: new Date("2026-12-20T08:00:00.000Z"),
+          },
+          {
+            id: "ex-3",
+            planId: "plan-1",
+            dayOfWeek: 0,
+            order: 0,
+            name: "Easy Run",
+            category: "cardio",
+            muscleGroup: null,
+            sets: null,
+            reps: null,
+            durationMinutes: 20,
+            calories: 180,
+            notes: null,
+            completions: [],
+            createdAt: new Date("2026-12-20T08:00:00.000Z"),
+            updatedAt: new Date("2026-12-20T08:00:00.000Z"),
+          },
+        ],
+      },
+    ]);
 
     // 2026-12-26 is a Saturday (Monday-based dayOfWeek = 5).
     const res = await getOverview(
@@ -297,8 +300,8 @@ describe("GET /api/dashboard/overview", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
 
-    expect(mockPrisma.exercisePlan.findFirst).toHaveBeenCalledWith({
-      where: { userId: "user-1", isActive: true },
+    expect(mockPrisma.exercisePlan.findMany).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
       include: {
         items: {
           orderBy: [{ dayOfWeek: "asc" }, { order: "asc" }],
@@ -312,7 +315,7 @@ describe("GET /api/dashboard/overview", () => {
           },
         },
       },
-      orderBy: { createdAt: "asc" },
+      orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
     });
     expect(json.exercise).toMatchObject({
       planId: "plan-1",
@@ -329,6 +332,108 @@ describe("GET /api/dashboard/overview", () => {
       durationMinutes: 35,
       completedAt: "2026-12-26T09:00:00.000Z",
       completedDates: ["2026-12-26"],
+    });
+  });
+
+  it("merges items from inactive plans into the selected day and combined progress", async () => {
+    const item = (overrides: Record<string, unknown>) => ({
+      order: 0,
+      category: "strength",
+      muscleGroup: "Abs",
+      sets: 3,
+      reps: 10,
+      durationMinutes: 4,
+      calories: null,
+      notes: null,
+      completions: [],
+      createdAt: new Date("2026-12-29T08:00:00.000Z"),
+      updatedAt: new Date("2026-12-29T08:00:00.000Z"),
+      ...overrides,
+    });
+    mockPrisma.exercisePlan.findMany.mockResolvedValueOnce([
+      {
+        id: "plan-active",
+        name: "Full Body Strength",
+        isActive: true,
+        items: [
+          item({
+            id: "active-mon",
+            planId: "plan-active",
+            dayOfWeek: 0,
+            name: "Barbell Full Squat",
+            completions: [
+              {
+                date: "2026-12-28",
+                completedAt: new Date("2026-12-28T09:00:00.000Z"),
+              },
+            ],
+          }),
+        ],
+      },
+      {
+        id: "plan-core",
+        name: "Core & Abs",
+        isActive: false,
+        items: [
+          item({
+            id: "core-1",
+            planId: "plan-core",
+            dayOfWeek: 1,
+            order: 0,
+            name: "Dead Bug",
+          }),
+          item({
+            id: "core-2",
+            planId: "plan-core",
+            dayOfWeek: 1,
+            order: 1,
+            name: "Crunch (Hands Overhead)",
+            completions: [
+              {
+                date: "2026-12-29",
+                completedAt: new Date("2026-12-29T09:00:00.000Z"),
+              },
+            ],
+          }),
+          item({
+            id: "core-3",
+            planId: "plan-core",
+            dayOfWeek: 1,
+            order: 2,
+            name: "Air Bike",
+          }),
+        ],
+      },
+    ]);
+
+    // 2026-12-29 is a Tuesday (Monday-based dayOfWeek = 1).
+    const res = await getOverview(
+      new Request(
+        "http://localhost/api/dashboard/overview?date=2026-12-29",
+      ) as any,
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+
+    expect(json.exercise).toMatchObject({
+      planId: "plan-active",
+      planName: "All plans",
+      planProgress: 50,
+    });
+    expect(json.exercise.items.map((entry: any) => entry.name)).toEqual([
+      "Dead Bug",
+      "Crunch (Hands Overhead)",
+      "Air Bike",
+    ]);
+    expect(json.exercise.items.map((entry: any) => entry.planId)).toEqual([
+      "plan-core",
+      "plan-core",
+      "plan-core",
+    ]);
+    expect(json.exercise.items[1]).toMatchObject({
+      id: "core-2",
+      completed: true,
+      completedDates: ["2026-12-29"],
     });
   });
 

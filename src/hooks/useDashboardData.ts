@@ -3,7 +3,7 @@
 import { logger } from "@/lib/logger";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { toLocalDateKey } from "@/lib/mealDate";
+import { isLocalSlotAnchor, toLocalDateKey } from "@/lib/mealDate";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
 import type { MealEntryView, MacroTargets } from "@/lib/mealsClient";
 import { updateExercisePlanItem } from "@/lib/exercisePlansClient";
@@ -364,9 +364,17 @@ export function useDashboardData(date: Date) {
         (meal) => meal.id === mealId,
       );
       if (!current) return false;
-      return toggleMealMutation(mealId, !current.completed, {
+      const nextCompleted = !current.completed;
+      const timestamp =
+        nextCompleted &&
+        current.date === toLocalDateKey(new Date()) &&
+        isLocalSlotAnchor(current.timestamp, current.slot)
+          ? new Date().toISOString()
+          : current.timestamp;
+      return toggleMealMutation(mealId, nextCompleted, {
         title: current.name,
         slotLabel: current.type,
+        timestamp,
       });
     },
     [toggleMealMutation],

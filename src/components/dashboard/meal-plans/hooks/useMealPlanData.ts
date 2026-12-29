@@ -4,7 +4,7 @@ import { logger } from "@/lib/logger";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useUserPreferences } from "@/hooks/useUserPreferences";
-import { toLocalDateKey, toLocalSlotTimestamp } from "@/lib/mealDate";
+import { toLocalDateKey } from "@/lib/mealDate";
 import { MEAL_SLOT_OPTIONS } from "@/lib/profileOptions";
 import {
   createMeal,
@@ -749,7 +749,6 @@ export function useMealPlanData() {
       const unplanned = entries.map((entry) => ({
         ...entry,
         completed: false,
-        timestamp: toLocalSlotTimestamp(entry.date, entry.slot),
       }));
       day[slot] = [...remaining, ...unplanned].sort((a, b) => {
         const byTime = a.timestamp.localeCompare(b.timestamp);
@@ -824,7 +823,6 @@ export function useMealPlanData() {
         targetDayIndex,
         targetSlot,
         targetDateKey,
-        undefined,
         entryIds ? { entryIds } : undefined,
       );
       if (!plan) return;

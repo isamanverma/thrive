@@ -68,6 +68,88 @@ export function slotAnchorTime(slot: string): { hours: number; minutes: number }
   return SLOT_ANCHOR_TIMES[slot] ?? SLOT_ANCHOR_TIMES.snack;
 }
 
+/** Local HH:mm clock time for a timestamp (browser/user timezone). */
+export function localTimeOf(
+  value: string | Date | null | undefined,
+): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Combine a local YYYY-MM-DD date key and HH:mm time into an ISO timestamp. */
+export function combineLocalDateTime(dateKey: string, time: string): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match || !isDateKey(dateKey)) return new Date().toISOString();
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return new Date().toISOString();
+  const [year, month, day] = dateKey.split("-").map(Number);
+  return new Date(year, month - 1, day, hour, minute, 0, 0).toISOString();
+}
+
+/** Local HH:mm value of a slot's default anchor time. */
+export function slotAnchorTimeInput(slot: string): string {
+  const { hours, minutes } = slotAnchorTime(slot);
+  return `${pad(hours)}:${pad(minutes)}`;
+}
+
+/** True when a timestamp still sits at its slot's default local anchor time. */
+export function isLocalSlotAnchor(
+  timestamp: string | Date | null | undefined,
+  slot: string,
+): boolean {
+  const time = localTimeOf(timestamp);
+  return time !== null && time === slotAnchorTimeInput(slot);
+}
+
+function formatTime24(totalMinutes: number): string {
+  const normalized = ((totalMinutes % 1440) + 1440) % 1440;
+  const hour = Math.floor(normalized / 60);
+  const minute = normalized % 60;
+  return `${pad(hour)}:${pad(minute)}`;
+}
+
+/** Step a local HH:mm time by whole hours with correct noon/midnight wrapping. */
+export function bumpMealHour(time: string, deltaHours: number): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match) return time;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return time;
+  return formatTime24(hour * 60 + minute + deltaHours * 60);
+}
+
+/**
+ * Step a local HH:mm time in 5-minute increments. Snaps toward the step
+ * direction and carries into the hour/day when minutes roll over.
+ */
+export function bumpMealMinute(time: string, deltaMinutes: number): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match) return time;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return time;
+  const aligned =
+    deltaMinutes >= 0
+      ? Math.floor(minute / 5) * 5
+      : Math.ceil(minute / 5) * 5;
+  return formatTime24(hour * 60 + aligned + deltaMinutes);
+}
+
+/** Switch a local HH:mm time between AM and PM without losing minutes. */
+export function setMealPeriod(time: string, period: "AM" | "PM"): string {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match) return time;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return time;
+  const hour12 = hour % 12;
+  const hour24 = period === "PM" ? hour12 + 12 : hour12;
+  return `${pad(hour24)}:${pad(minute)}`;
+}
+
 /**
  * Deterministic UTC anchor for planned entries when the client did not send a
  * local timestamp (server fallback / tests). Clients should prefer

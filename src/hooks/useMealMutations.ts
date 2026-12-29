@@ -11,6 +11,13 @@ import {
   type MealUpdate,
 } from "@/lib/mealsClient";
 
+interface ToggleMeta {
+  title?: string;
+  slotLabel?: string;
+  /** Explicit timestamp to persist with the status change. */
+  timestamp?: string;
+}
+
 interface UseMealMutationsOptions {
   /** Refresh local/server state after a successful mutation. */
   onChanged?: () => void | Promise<void>;
@@ -59,7 +66,7 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
     async (
       id: string,
       nextCompleted: boolean,
-      meta?: { title?: string; slotLabel?: string },
+      meta?: ToggleMeta,
     ): Promise<boolean> => {
       if (busyRef.current.has(id)) return false;
       markBusy(id, true);
@@ -67,7 +74,10 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
       onToggleStart?.(id, nextCompleted);
 
       try {
-        const updated = await updateMeal(id, { completed: nextCompleted });
+        const updated = await updateMeal(id, {
+          completed: nextCompleted,
+          ...(meta?.timestamp ? { timestamp: meta.timestamp } : {}),
+        });
         if (onUpdated) {
           onUpdated(updated);
         } else {

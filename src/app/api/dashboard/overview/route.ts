@@ -14,6 +14,7 @@ import {
 import {
   computeExerciseWeekProgress,
   exerciseWeekKeys,
+  normalizeExerciseDay,
   toExercisePlanItemView,
 } from "@/lib/exercisePlans";
 import { enrichExercisePlanItem } from "@/lib/exercisePlanCatalog";
@@ -31,6 +32,10 @@ import { cacheGet, cacheSet, getUserCacheVersion } from "@/lib/redis";
 import { computeMealStreak } from "@/lib/streak";
 
 export const dynamic = "force-dynamic";
+
+// Bump when the overview payload shape or exercise aggregation changes so
+// existing Redis cache entries are bypassed immediately after deploy.
+const OVERVIEW_CACHE_SCHEMA = 2;
 
 const SLOT_LABELS: Record<string, "Breakfast" | "Lunch" | "Snack" | "Dinner"> =
   {
@@ -77,7 +82,7 @@ export async function GET(request: NextRequest) {
     }
 
     const version = await getUserCacheVersion(user.id);
-    const cacheKey = `dashboard:overview:${user.id}:${targetDateKey}:v${version}`;
+    const cacheKey = `dashboard:overview:${user.id}:${targetDateKey}:v${version}:s${OVERVIEW_CACHE_SCHEMA}`;
     const cached = await cacheGet<Record<string, unknown>>(cacheKey);
     if (cached) return NextResponse.json(cached);
 
@@ -95,12 +100,16 @@ export async function GET(request: NextRequest) {
       { dayOfWeek: "asc" as const },
       { order: "asc" as const },
     ];
+    const exercisePlansOrderBy = [
+      { isActive: "desc" as const },
+      { createdAt: "asc" as const },
+    ];
 
     const [
       rows,
       progressRows,
       completedRows,
-      exercisePlan,
+      exercisePlans,
       latestWeightLog,
     ] = await Promise.all([
       prisma.mealEntry.findMany({
@@ -135,8 +144,8 @@ export async function GET(request: NextRequest) {
           logger.warn("api/dashboard", "Streak query failed", streakError);
           return [] as Array<{ date: string }>;
         }),
-      prisma.exercisePlan.findFirst({
-        where: { userId: user.id, isActive: true },
+      prisma.exercisePlan.findMany({
+        where: { userId: user.id },
         include: {
           items: {
             orderBy: exerciseItemsOrderBy,
@@ -153,7 +162,7 @@ export async function GET(request: NextRequest) {
             },
           },
         },
-        orderBy: { createdAt: "asc" },
+        orderBy: exercisePlansOrderBy,
       }),
       prisma.progress
         .findFirst({
@@ -245,15 +254,18 @@ export async function GET(request: NextRequest) {
     const totalCaloriesToday = caloriesConsumedToday;
     const completedDates = new Set(completedRows.map((row) => row.date));
 
-    const dayExerciseItems = exercisePlan
-      ? exercisePlan.items
-          .filter((item) => item.dayOfWeek === targetDayOfWeek)
-          .map((item) =>
-            enrichExercisePlanItem(
-              toExercisePlanItemView(item, { dateKey: targetDateKey }),
-            ),
-          )
-      : [];
+    const allExerciseItems = exercisePlans.flatMap((plan) => plan.items);
+    const primaryExercisePlan =
+      exercisePlans.find((plan) => plan.isActive) ?? exercisePlans[0] ?? null;
+    const dayExerciseItems = allExerciseItems
+      .filter(
+        (item) => normalizeExerciseDay(item.dayOfWeek) === targetDayOfWeek,
+      )
+      .map((item) =>
+        enrichExercisePlanItem(
+          toExercisePlanItemView(item, { dateKey: targetDateKey }),
+        ),
+      );
 
     const responseData = {
       user: {
@@ -273,14 +285,15 @@ export async function GET(request: NextRequest) {
       },
       todayMeals,
       exercise: {
-        planId: exercisePlan?.id ?? null,
-        planName: exercisePlan?.name ?? null,
-        planProgress: exercisePlan
-          ? computeExerciseWeekProgress(
-              exercisePlan.items,
-              exerciseWeek.weekStartKey,
-            ).progress
-          : 0,
+        planId: primaryExercisePlan?.id ?? null,
+        planName:
+          exercisePlans.length > 1
+            ? "All plans"
+            : (primaryExercisePlan?.name ?? null),
+        planProgress: computeExerciseWeekProgress(
+          allExerciseItems,
+          exerciseWeek.weekStartKey,
+        ).progress,
         items: dayExerciseItems,
       },
       weeklyData,

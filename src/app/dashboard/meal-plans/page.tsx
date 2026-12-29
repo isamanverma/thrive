@@ -34,7 +34,12 @@ import { usePlanViewShortcuts } from "@/hooks/usePlanViewShortcuts";
 import { formatMediumDate } from "@/lib/format";
 import { logger } from "@/lib/logger";
 import { createMeal, updateMeal } from "@/lib/mealsClient";
-import { addDays, toLocalDateKey, weekRange } from "@/lib/mealDate";
+import {
+  addDays,
+  isLocalSlotAnchor,
+  toLocalDateKey,
+  weekRange,
+} from "@/lib/mealDate";
 import { localDateFromKey } from "@/lib/mealPlanImport";
 import type { Slot } from "@/lib/mealEntry";
 
@@ -382,9 +387,19 @@ export default function MealPlansPage() {
   };
 
   const handleToggle = async (entry: MealEntryView) => {
-    await toggle(entry.id, !entry.completed, {
+    const nextCompleted = !entry.completed;
+    // Preserve a time the user set; only an untouched slot anchor completed
+    // today gets stamped with the current time.
+    const timestamp =
+      nextCompleted &&
+      entry.date === todayKey &&
+      isLocalSlotAnchor(entry.timestamp, entry.slot)
+        ? new Date().toISOString()
+        : entry.timestamp;
+    await toggle(entry.id, nextCompleted, {
       title: entry.title,
       slotLabel: SLOT_LABELS[entry.slot],
+      timestamp,
     });
   };
 

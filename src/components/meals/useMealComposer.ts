@@ -10,12 +10,13 @@ import {
 } from "@/lib/mealsClient";
 import {
   addDays,
+  combineLocalDateTime,
   isDateKey,
-  slotAnchorTime,
+  isLocalSlotAnchor,
+  localTimeOf,
   toLocalDateKey,
   toLocalSlotTimestamp,
 } from "@/lib/mealDate";
-import { formatTimeInput } from "@/lib/format";
 import type {
   ChatTurn,
   MealDraft,
@@ -36,40 +37,6 @@ function makeId(): string {
 
 function emptyMacros() {
   return { calories: 0, protein: 0, carbs: 0, fat: 0 };
-}
-
-function combineLocalDateTime(dateKey: string, time: string): string {
-  const match = /^(\d{2}):(\d{2})$/.exec(time);
-  if (!match || !isDateKey(dateKey)) return new Date().toISOString();
-  const [year, month, day] = dateKey.split("-").map(Number);
-  return new Date(
-    year,
-    month - 1,
-    day,
-    Number(match[1]),
-    Number(match[2]),
-    0,
-    0,
-  ).toISOString();
-}
-
-function localTimeOf(timestamp: string | undefined): string | null {
-  const formatted = formatTimeInput(timestamp);
-  return formatted || null;
-}
-
-function isAtSlotAnchor(
-  timestamp: string | undefined,
-  dateKey: string,
-  slot: Slot,
-): boolean {
-  const time = localTimeOf(timestamp);
-  if (!time) return false;
-  const anchor = slotAnchorTime(slot);
-  const anchorTime = `${String(anchor.hours).padStart(2, "0")}:${String(
-    anchor.minutes,
-  ).padStart(2, "0")}`;
-  return time === anchorTime;
 }
 
 export function buildInitialDraft(
@@ -134,9 +101,8 @@ export function useMealComposer({
   const timeCustomizedRef = useRef<boolean>(
     initialDraft
       ? initialDraft.completed === false
-        ? !isAtSlotAnchor(
+        ? !isLocalSlotAnchor(
             initialDraft.timestamp,
-            initialDraft.date ?? date,
             initialDraft.slot ?? slot ?? "snack",
           )
         : true
