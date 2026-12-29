@@ -48,26 +48,24 @@ export function ExerciseDayView({
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="grid min-h-0 flex-1 grid-cols-[88px_minmax(0,1fr)] sm:grid-cols-[112px_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-1.5 border-r border-border/50 px-2 py-1 sm:px-2.5">
-          <div className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="flex size-7 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/10 text-primary"
-            >
-              <Dumbbell className="size-3.5" />
-            </span>
-            <h2 className="truncate text-[13px] font-semibold leading-tight tracking-tight">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[132px_minmax(0,1fr)] sm:gap-4">
+        <div className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-border/60 bg-card px-4 py-3 sm:flex-col sm:items-start sm:justify-start sm:rounded-none sm:border-0 sm:border-r sm:border-border/50 sm:bg-transparent sm:px-2.5 sm:py-1">
+          <span
+            aria-hidden="true"
+            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/10 text-primary sm:size-7"
+          >
+            <Dumbbell className="size-4 sm:size-3.5" />
+          </span>
+          <div className="min-w-0 flex-1 sm:flex-none">
+            <h2 className="text-[14px] font-semibold leading-tight tracking-tight sm:text-[13px]">
               Workout
             </h2>
-          </div>
-          <div className="min-w-0 pl-0.5">
-            <p className="text-[9px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground sm:text-[9px]">
               {weekdayLabel}
             </p>
             <p
               className={cn(
-                "mt-0.5 flex items-center gap-1 text-[11px] tabular-nums text-muted-foreground",
+                "mt-1 flex items-center gap-1 text-[11px] tabular-nums text-muted-foreground",
                 allDone && "font-medium text-emerald-600 dark:text-emerald-400",
               )}
             >
@@ -81,7 +79,7 @@ export function ExerciseDayView({
           </div>
         </div>
 
-        <div className="min-w-0 py-1 pl-3 sm:pl-4">
+        <div className="min-w-0 sm:pl-1">
           {items.length === 0 ? (
             <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/50 px-6 text-center">
               <Moon className="size-5 text-muted-foreground" aria-hidden="true" />
@@ -92,7 +90,7 @@ export function ExerciseDayView({
               </p>
             </div>
           ) : (
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
               {items.map((item) => {
                 const completed = isDone(item);
                 return (
