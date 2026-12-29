@@ -27,6 +27,10 @@ export interface Ingredient {
   amount: number;
   unit: string;
   calories?: number;
+  /** Optional per-ingredient macro estimates (grams) for contributor breakdowns. */
+  protein?: number;
+  carbs?: number;
+  fat?: number;
   note?: string;
 }
 
@@ -201,6 +205,20 @@ function parseIngredients(value: unknown): Ingredient[] {
         );
       }
       ingredient.calories = raw.calories;
+    }
+    for (const field of ["protein", "carbs", "fat"] as const) {
+      if (!hasOwn(raw, field) || raw[field] === undefined) continue;
+      const value = raw[field];
+      if (
+        !isFiniteNumber(value) ||
+        value < 0 ||
+        value > MAX_INGREDIENT_AMOUNT
+      ) {
+        throw new ValidationError(
+          `ingredients[${index}].${field} must be between 0 and ${MAX_INGREDIENT_AMOUNT}`,
+        );
+      }
+      ingredient[field] = Math.round(value);
     }
     if (hasOwn(raw, "note") && raw.note !== undefined) {
       if (typeof raw.note !== "string") {

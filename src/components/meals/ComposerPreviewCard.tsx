@@ -198,6 +198,7 @@ export function ComposerPreviewCard({
               protein={draft.macros.protein}
               carbs={draft.macros.carbs}
               fat={draft.macros.fat}
+              ingredients={draft.ingredients}
             />
 
             <ComposerReceipt

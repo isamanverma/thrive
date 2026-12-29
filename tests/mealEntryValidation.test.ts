@@ -135,7 +135,73 @@ describe("mealEntry validation hardening", () => {
       );
     });
 
-    it("rejects macros above 1,000,000", () => {
+    it("accepts and rounds optional per-ingredient macros", () => {
+      const parsed = parseMealDraft(
+        draftWith({
+          ingredients: [
+            {
+              name: "paneer",
+              amount: 100,
+              unit: "g",
+              calories: 220,
+              protein: 14.4,
+              carbs: 4.2,
+              fat: 16.6,
+            },
+            { name: "water", amount: 1, unit: "glass" },
+          ],
+        }),
+      );
+
+      expect(parsed.ingredients[0]).toEqual({
+        name: "paneer",
+        amount: 100,
+        unit: "g",
+        calories: 220,
+        protein: 14,
+        carbs: 4,
+        fat: 17,
+      });
+      expect(parsed.ingredients[1]).toEqual({
+        name: "water",
+        amount: 1,
+        unit: "glass",
+      });
+    });
+
+    it("rejects invalid per-ingredient macros", () => {
+      for (const field of ["protein", "carbs", "fat"] as const) {
+        expectValidationError(
+          () =>
+            parseMealDraft(
+              draftWith({
+                ingredients: [
+                  { name: "oats", amount: 40, unit: "g", [field]: -1 },
+                ],
+              }),
+            ),
+          `ingredients[0].${field} must be between 0 and 100000`,
+        );
+        expectValidationError(
+          () =>
+            parseMealDraft(
+              draftWith({
+                ingredients: [
+                  {
+                    name: "oats",
+                    amount: 40,
+                    unit: "g",
+                    [field]: "bad",
+                  },
+                ],
+              }),
+            ),
+          `ingredients[0].${field} must be between 0 and 100000`,
+        );
+      }
+    });
+
+    it("rejects oversized macros above 1,000,000", () => {
       expectValidationError(
         () =>
           parseMealDraft(

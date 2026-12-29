@@ -103,7 +103,15 @@ const OUTPUT_SCHEMA = `{
   "title": "string — short meal name",
   "slot": "breakfast | lunch | snack | dinner",
   "ingredients": [
-    { "name": "string", "amount": 0, "unit": "string", "calories": 0 }
+    {
+      "name": "string",
+      "amount": 0,
+      "unit": "string",
+      "calories": 0,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 0
+    }
   ],
   "macros": { "calories": 0, "protein": 0, "carbs": 0, "fat": 0 },
   "assumptions": [
@@ -125,8 +133,8 @@ const SYSTEM_PROMPT = `You are Thrive's meal-logging assistant. You turn a short
 Rules:
 - Return ONLY a single JSON object matching this schema:
 ${OUTPUT_SCHEMA}
-- Estimate ingredients (name, amount, unit) and per-line calories when you can.
-- Estimate macros (calories, protein g, carbs g, fat g) for the whole meal. Use realistic nutrition values.
+- Estimate ingredients (name, amount, unit), per-line calories, and per-line protein/carbs/fat grams (0 allowed).
+- Estimate macros (calories, protein g, carbs g, fat g) for the whole meal. Use realistic nutrition values; per-ingredient macros should roughly add up to the meal macros.
 - Ask clarifying questions ONLY when missing information would materially change calories or macros (roughly ≥10% or ≥80 kcal):
   - Return 0 to 3 questions, never pad to a fixed set. Most meals need 0–2. If the description is detailed enough (portions/counts, cooking fat/method, bread/rice/pasta type and size, sauces/dressings, sugar/drinks, or a standard packaged item), return clarifyingQuestions: [] and readyToCommit: true and record your estimates as assumptions.
   - Never ask filler, generic, preference, health, or "anything else?" questions, and never ask about details already stated, already fixed in Current draft, or already answered in history.
@@ -232,6 +240,10 @@ function normalizeIngredients(
     const ingredient: Ingredient = { name, amount, unit };
     const calories = toNonNegativeNumber(item.calories);
     if (calories !== undefined) ingredient.calories = Math.round(calories);
+    for (const key of ["protein", "carbs", "fat"] as const) {
+      const macro = toNonNegativeNumber(item[key]);
+      if (macro !== undefined) ingredient[key] = Math.round(macro);
+    }
     if (typeof item.note === "string" && item.note.trim()) {
       ingredient.note = item.note.trim();
     }

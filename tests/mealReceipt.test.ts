@@ -38,6 +38,87 @@ describe("recalcReceipt", () => {
     expect(result.hasUnknownIngredientCalories).toBe(true);
   });
 
+  it("sums per-ingredient macros when every ingredient has them", () => {
+    const ingredients = [
+      {
+        name: "paneer",
+        amount: 100,
+        unit: "g",
+        calories: 220,
+        protein: 14,
+        carbs: 4,
+        fat: 16,
+      },
+      {
+        name: "roti",
+        amount: 2,
+        unit: "roti",
+        calories: 260,
+        protein: 8,
+        carbs: 50,
+        fat: 4,
+      },
+    ];
+    const result = recalcReceipt(ingredients, {
+      calories: 480,
+      protein: 22,
+      carbs: 54,
+      fat: 20,
+    });
+    expect(result.macros).toEqual({
+      calories: 480,
+      protein: 22,
+      carbs: 54,
+      fat: 20,
+    });
+    expect(result.scaled).toBe(false);
+  });
+
+  it("keeps summed per-ingredient macros aligned after amount edits", () => {
+    const ingredients = [
+      withIngredientAmount(
+        {
+          name: "paneer",
+          amount: 100,
+          unit: "g",
+          calories: 220,
+          protein: 14,
+          carbs: 4,
+          fat: 16,
+        },
+        200,
+      ),
+      {
+        name: "roti",
+        amount: 2,
+        unit: "roti",
+        calories: 260,
+        protein: 8,
+        carbs: 50,
+        fat: 4,
+      },
+    ];
+    const result = recalcReceipt(ingredients, {
+      calories: 480,
+      protein: 22,
+      carbs: 54,
+      fat: 20,
+    });
+    expect(ingredients[0]).toMatchObject({
+      calories: 440,
+      protein: 28,
+      carbs: 8,
+      fat: 32,
+    });
+    expect(result.macros).toEqual({
+      calories: 700,
+      protein: 36,
+      carbs: 58,
+      fat: 36,
+    });
+    expect(result.scaled).toBe(true);
+  });
+
   it("sets calories from ingredients when previous macros had zero calories", () => {
     const result = recalcReceipt(
       [{ name: "oats", amount: 40, unit: "g", calories: 150 }],
@@ -73,6 +154,54 @@ describe("ingredient helpers", () => {
         60,
       ),
     ).toEqual({ name: "oats", amount: 60, unit: "g" });
+  });
+
+  it("scales ingredient macro estimates when amount or calories change", () => {
+    expect(
+      withIngredientAmount(
+        {
+          name: "paneer",
+          amount: 100,
+          unit: "g",
+          calories: 220,
+          protein: 14,
+          carbs: 4,
+          fat: 16,
+        },
+        200,
+      ),
+    ).toEqual({
+      name: "paneer",
+      amount: 200,
+      unit: "g",
+      calories: 440,
+      protein: 28,
+      carbs: 8,
+      fat: 32,
+    });
+
+    expect(
+      withIngredientCalories(
+        {
+          name: "ghee",
+          amount: 1,
+          unit: "tsp",
+          calories: 40,
+          protein: 0,
+          carbs: 0,
+          fat: 4.5,
+        },
+        80,
+      ),
+    ).toEqual({
+      name: "ghee",
+      amount: 1,
+      unit: "tsp",
+      calories: 80,
+      protein: 0,
+      carbs: 0,
+      fat: 9,
+    });
   });
 
   it("sets or clears ingredient calories", () => {

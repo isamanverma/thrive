@@ -152,6 +152,55 @@ describe("normalizeParseResponse", () => {
     expect(result.readyToCommit).toBe(false);
   });
 
+  it("keeps valid per-ingredient macros and drops invalid values", () => {
+    const result = normalizeParseResponse(
+      {
+        ingredients: [
+          {
+            name: "paneer",
+            amount: 100,
+            unit: "g",
+            calories: 220,
+            protein: 14.4,
+            carbs: 4.2,
+            fat: 16.6,
+          },
+          {
+            name: "rice",
+            amount: 1,
+            unit: "cup",
+            calories: 170,
+            protein: "bad",
+            carbs: -4,
+            fat: 1.6,
+          },
+        ],
+        macros: { calories: 390, protein: 14, carbs: 4, fat: 18 },
+      },
+      baseInput(),
+    );
+
+    expect(result.draft.ingredients).toEqual([
+      {
+        name: "paneer",
+        amount: 100,
+        unit: "g",
+        calories: 220,
+        protein: 14,
+        carbs: 4,
+        fat: 17,
+      },
+      {
+        name: "rice",
+        amount: 1,
+        unit: "cup",
+        calories: 170,
+        carbs: 0,
+        fat: 2,
+      },
+    ]);
+  });
+
   it("accepts zero clarifying questions when the meal is detailed enough", () => {
     const result = normalizeParseResponse(
       {
@@ -236,6 +285,8 @@ describe("buildMessages", () => {
     );
     expect(messages[0].role).toBe("system");
     expect(messages[0].content).toContain("clarifyingQuestions");
+    expect(messages[0].content).toContain('"protein": 0');
+    expect(messages[0].content).toContain("per-line protein/carbs/fat grams");
     expect(messages[0].content).toContain("0 to 3 questions");
     expect(messages[0].content).toContain("clarifyingQuestions: []");
     expect(messages[1].content).toContain("Oat bowl");

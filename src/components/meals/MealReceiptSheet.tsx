@@ -462,6 +462,7 @@ function ReceiptEditor({
             protein={macros.protein}
             carbs={macros.carbs}
             fat={macros.fat}
+            ingredients={ingredients}
             className="mb-2"
           />
           <div className="grid grid-cols-3 gap-2">

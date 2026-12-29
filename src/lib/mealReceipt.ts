@@ -1,3 +1,4 @@
+import { hasCompleteIngredientMacros } from "./macroContributors";
 import type {
   Assumption,
   Ingredient,
@@ -21,11 +22,28 @@ function roundMacro(value: number): number {
   return Math.max(0, Math.round(value));
 }
 
+const INGREDIENT_MACRO_KEYS = ["protein", "carbs", "fat"] as const;
+
+function scaleIngredientMacros(
+  source: Ingredient,
+  target: Ingredient,
+  ratio: number,
+): void {
+  for (const key of INGREDIENT_MACRO_KEYS) {
+    const value = source[key];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      target[key] = roundMacro(Math.max(0, value) * ratio);
+    }
+  }
+}
+
 /**
  * Recalculate receipt totals from ingredient calories.
  * - When ingredient calories are known, their sum becomes the meal's calories.
- * - Protein/carbs/fat are scaled proportionally from the previous macros (the
- *   entry model has no per-ingredient macro breakdown).
+ * - When every ingredient has protein/carbs/fat estimates, those are summed
+ *   directly so per-ingredient contributors stay accurate.
+ * - Otherwise P/C/F scale proportionally from the previous macros (legacy
+ *   entries have no per-ingredient macro breakdown).
  * - When no ingredient calories are known, the existing macros stay untouched.
  */
 export function recalcReceipt(
@@ -53,9 +71,33 @@ export function recalcReceipt(
     };
   }
 
+  const scaled = roundCalories(macros.calories) !== known;
+
+  if (hasCompleteIngredientMacros(ingredients)) {
+    const totals = ingredients.reduce(
+      (sum, ingredient) => ({
+        protein: sum.protein + (ingredient.protein ?? 0),
+        carbs: sum.carbs + (ingredient.carbs ?? 0),
+        fat: sum.fat + (ingredient.fat ?? 0),
+      }),
+      { protein: 0, carbs: 0, fat: 0 },
+    );
+    return {
+      ingredients,
+      macros: {
+        calories: known,
+        protein: roundMacro(totals.protein),
+        carbs: roundMacro(totals.carbs),
+        fat: roundMacro(totals.fat),
+      },
+      scaled,
+      ingredientCaloriesKnown: known,
+      hasUnknownIngredientCalories: hasUnknown,
+    };
+  }
+
   if (macros.calories > 0) {
     const ratio = known / macros.calories;
-    const scaled = roundCalories(macros.calories) !== known;
     return {
       ingredients,
       macros: {
@@ -87,9 +129,13 @@ export function withIngredientAmount(
   if (!Number.isFinite(nextAmount)) return ingredient;
   const amount = Math.max(0, nextAmount);
   const result: Ingredient = { ...ingredient, amount };
-  if (typeof ingredient.calories === "number" && ingredient.amount > 0) {
-    const scaled = (ingredient.calories * amount) / ingredient.amount;
-    result.calories = amount === 0 ? 0 : roundCalories(scaled);
+  if (ingredient.amount > 0) {
+    const ratio = amount / ingredient.amount;
+    if (typeof ingredient.calories === "number") {
+      result.calories =
+        amount === 0 ? 0 : roundCalories(ingredient.calories * ratio);
+    }
+    scaleIngredientMacros(ingredient, result, ratio);
   }
   return result;
 }
@@ -102,9 +148,19 @@ export function withIngredientCalories(
   const result: Ingredient = { ...ingredient };
   if (calories === null || !Number.isFinite(calories)) {
     delete result.calories;
-  } else {
-    result.calories = roundCalories(calories);
+    return result;
   }
+  const nextCalories = roundCalories(calories);
+  if (
+    typeof ingredient.calories === "number" &&
+    Number.isFinite(ingredient.calories) &&
+    ingredient.calories > 0
+  ) {
+    scaleIngredientMacros(ingredient, result, nextCalories / ingredient.calories);
+  } else if (nextCalories === 0) {
+    scaleIngredientMacros(ingredient, result, 0);
+  }
+  result.calories = nextCalories;
   return result;
 }
 
