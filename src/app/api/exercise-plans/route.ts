@@ -11,6 +11,7 @@ import {
   type ExercisePlanItemDraft,
   type ExercisePlanView,
 } from "@/lib/exercisePlans";
+import { enrichExercisePlanView, validateExerciseLinks } from "@/lib/exercisePlanCatalog";
 import { isDateKey, todayDateKey } from "@/lib/mealDate";
 import { prisma } from "@/lib/prisma";
 import {
@@ -43,6 +44,7 @@ function mapDraftItems(items: ExercisePlanItemDraft[]) {
     dayOfWeek: item.dayOfWeek,
     order: item.order ?? index,
     name: item.name,
+    exerciseId: item.exerciseId ?? null,
     category: item.category ?? "strength",
     muscleGroup: item.muscleGroup ?? null,
     sets: item.sets ?? null,
@@ -93,7 +95,9 @@ export async function GET(request: NextRequest) {
     });
 
     const responseData = {
-      plans: rows.map((plan) => toExercisePlanView(plan, { dateKey })),
+      plans: rows.map((plan) =>
+        enrichExercisePlanView(toExercisePlanView(plan, { dateKey })),
+      ),
     };
     await cacheSet(cacheKey, responseData, { ex: CACHE_TTL_SECONDS });
 
@@ -125,6 +129,7 @@ export async function POST(request: NextRequest) {
       throw new ValidationError("Invalid JSON body");
     });
     const draft = parseExercisePlanDraft(body);
+    validateExerciseLinks(draft.items);
 
     const created = await prisma.$transaction(async (tx) => {
       const existingCount = await tx.exercisePlan.count({
@@ -173,7 +178,9 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json(
-      toExercisePlanView(created, { dateKey: todayDateKey() }),
+      enrichExercisePlanView(
+        toExercisePlanView(created, { dateKey: todayDateKey() }),
+      ),
       { status: 201 },
     );
   } catch (error) {

@@ -65,6 +65,7 @@ const exerciseItem = (
   dayOfWeek: 0,
   order: 0,
   name: "Squat",
+  exerciseId: null,
   category: "strength",
   muscleGroup: null,
   sets: 3,

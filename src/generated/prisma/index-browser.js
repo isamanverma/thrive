@@ -163,6 +163,7 @@ exports.Prisma.ExercisePlanItemScalarFieldEnum = {
   dayOfWeek: 'dayOfWeek',
   order: 'order',
   name: 'name',
+  exerciseId: 'exerciseId',
   category: 'category',
   muscleGroup: 'muscleGroup',
   sets: 'sets',

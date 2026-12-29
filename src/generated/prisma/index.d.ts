@@ -4538,6 +4538,7 @@ export namespace Prisma {
     dayOfWeek: number | null
     order: number | null
     name: string | null
+    exerciseId: string | null
     category: string | null
     muscleGroup: string | null
     sets: number | null
@@ -4557,6 +4558,7 @@ export namespace Prisma {
     dayOfWeek: number | null
     order: number | null
     name: string | null
+    exerciseId: string | null
     category: string | null
     muscleGroup: string | null
     sets: number | null
@@ -4576,6 +4578,7 @@ export namespace Prisma {
     dayOfWeek: number
     order: number
     name: number
+    exerciseId: number
     category: number
     muscleGroup: number
     sets: number
@@ -4615,6 +4618,7 @@ export namespace Prisma {
     dayOfWeek?: true
     order?: true
     name?: true
+    exerciseId?: true
     category?: true
     muscleGroup?: true
     sets?: true
@@ -4634,6 +4638,7 @@ export namespace Prisma {
     dayOfWeek?: true
     order?: true
     name?: true
+    exerciseId?: true
     category?: true
     muscleGroup?: true
     sets?: true
@@ -4653,6 +4658,7 @@ export namespace Prisma {
     dayOfWeek?: true
     order?: true
     name?: true
+    exerciseId?: true
     category?: true
     muscleGroup?: true
     sets?: true
@@ -4759,6 +4765,7 @@ export namespace Prisma {
     dayOfWeek: number
     order: number
     name: string
+    exerciseId: string | null
     category: string
     muscleGroup: string | null
     sets: number | null
@@ -4797,6 +4804,7 @@ export namespace Prisma {
     dayOfWeek?: boolean
     order?: boolean
     name?: boolean
+    exerciseId?: boolean
     category?: boolean
     muscleGroup?: boolean
     sets?: boolean
@@ -4819,6 +4827,7 @@ export namespace Prisma {
     dayOfWeek?: boolean
     order?: boolean
     name?: boolean
+    exerciseId?: boolean
     category?: boolean
     muscleGroup?: boolean
     sets?: boolean
@@ -4839,6 +4848,7 @@ export namespace Prisma {
     dayOfWeek?: boolean
     order?: boolean
     name?: boolean
+    exerciseId?: boolean
     category?: boolean
     muscleGroup?: boolean
     sets?: boolean
@@ -4859,6 +4869,7 @@ export namespace Prisma {
     dayOfWeek?: boolean
     order?: boolean
     name?: boolean
+    exerciseId?: boolean
     category?: boolean
     muscleGroup?: boolean
     sets?: boolean
@@ -4872,7 +4883,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type ExercisePlanItemOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "planId" | "dayOfWeek" | "order" | "name" | "category" | "muscleGroup" | "sets" | "reps" | "durationMinutes" | "calories" | "notes" | "completed" | "completedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["exercisePlanItem"]>
+  export type ExercisePlanItemOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "planId" | "dayOfWeek" | "order" | "name" | "exerciseId" | "category" | "muscleGroup" | "sets" | "reps" | "durationMinutes" | "calories" | "notes" | "completed" | "completedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["exercisePlanItem"]>
   export type ExercisePlanItemInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     plan?: boolean | ExercisePlanDefaultArgs<ExtArgs>
     completions?: boolean | ExercisePlanItem$completionsArgs<ExtArgs>
@@ -4897,6 +4908,7 @@ export namespace Prisma {
       dayOfWeek: number
       order: number
       name: string
+      exerciseId: string | null
       category: string
       muscleGroup: string | null
       sets: number | null
@@ -5338,6 +5350,7 @@ export namespace Prisma {
     readonly dayOfWeek: FieldRef<"ExercisePlanItem", 'Int'>
     readonly order: FieldRef<"ExercisePlanItem", 'Int'>
     readonly name: FieldRef<"ExercisePlanItem", 'String'>
+    readonly exerciseId: FieldRef<"ExercisePlanItem", 'String'>
     readonly category: FieldRef<"ExercisePlanItem", 'String'>
     readonly muscleGroup: FieldRef<"ExercisePlanItem", 'String'>
     readonly sets: FieldRef<"ExercisePlanItem", 'Int'>
@@ -13724,6 +13737,7 @@ export namespace Prisma {
     dayOfWeek: 'dayOfWeek',
     order: 'order',
     name: 'name',
+    exerciseId: 'exerciseId',
     category: 'category',
     muscleGroup: 'muscleGroup',
     sets: 'sets',
@@ -14232,6 +14246,7 @@ export namespace Prisma {
     dayOfWeek?: IntFilter<"ExercisePlanItem"> | number
     order?: IntFilter<"ExercisePlanItem"> | number
     name?: StringFilter<"ExercisePlanItem"> | string
+    exerciseId?: StringNullableFilter<"ExercisePlanItem"> | string | null
     category?: StringFilter<"ExercisePlanItem"> | string
     muscleGroup?: StringNullableFilter<"ExercisePlanItem"> | string | null
     sets?: IntNullableFilter<"ExercisePlanItem"> | number | null
@@ -14253,6 +14268,7 @@ export namespace Prisma {
     dayOfWeek?: SortOrder
     order?: SortOrder
     name?: SortOrder
+    exerciseId?: SortOrderInput | SortOrder
     category?: SortOrder
     muscleGroup?: SortOrderInput | SortOrder
     sets?: SortOrderInput | SortOrder
@@ -14277,6 +14293,7 @@ export namespace Prisma {
     dayOfWeek?: IntFilter<"ExercisePlanItem"> | number
     order?: IntFilter<"ExercisePlanItem"> | number
     name?: StringFilter<"ExercisePlanItem"> | string
+    exerciseId?: StringNullableFilter<"ExercisePlanItem"> | string | null
     category?: StringFilter<"ExercisePlanItem"> | string
     muscleGroup?: StringNullableFilter<"ExercisePlanItem"> | string | null
     sets?: IntNullableFilter<"ExercisePlanItem"> | number | null
@@ -14298,6 +14315,7 @@ export namespace Prisma {
     dayOfWeek?: SortOrder
     order?: SortOrder
     name?: SortOrder
+    exerciseId?: SortOrderInput | SortOrder
     category?: SortOrder
     muscleGroup?: SortOrderInput | SortOrder
     sets?: SortOrderInput | SortOrder
@@ -14325,6 +14343,7 @@ export namespace Prisma {
     dayOfWeek?: IntWithAggregatesFilter<"ExercisePlanItem"> | number
     order?: IntWithAggregatesFilter<"ExercisePlanItem"> | number
     name?: StringWithAggregatesFilter<"ExercisePlanItem"> | string
+    exerciseId?: StringNullableWithAggregatesFilter<"ExercisePlanItem"> | string | null
     category?: StringWithAggregatesFilter<"ExercisePlanItem"> | string
     muscleGroup?: StringNullableWithAggregatesFilter<"ExercisePlanItem"> | string | null
     sets?: IntNullableWithAggregatesFilter<"ExercisePlanItem"> | number | null
@@ -15192,6 +15211,7 @@ export namespace Prisma {
     dayOfWeek: number
     order?: number
     name: string
+    exerciseId?: string | null
     category?: string
     muscleGroup?: string | null
     sets?: number | null
@@ -15213,6 +15233,7 @@ export namespace Prisma {
     dayOfWeek: number
     order?: number
     name: string
+    exerciseId?: string | null
     category?: string
     muscleGroup?: string | null
     sets?: number | null
@@ -15232,6 +15253,7 @@ export namespace Prisma {
     dayOfWeek?: IntFieldUpdateOperationsInput | number
     order?: IntFieldUpdateOperationsInput | number
     name?: StringFieldUpdateOperationsInput | string
+    exerciseId?: NullableStringFieldUpdateOperationsInput | string | null
     category?: StringFieldUpdateOperationsInput | string
     muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
     sets?: NullableIntFieldUpdateOperationsInput | number | null
@@ -15253,6 +15275,7 @@ export namespace Prisma {
     dayOfWeek?: IntFieldUpdateOperationsInput | number
     order?: IntFieldUpdateOperationsInput | number
     name?: StringFieldUpdateOperationsInput | string
+    exerciseId?: NullableStringFieldUpdateOperationsInput | string | null
     category?: StringFieldUpdateOperationsInput | string
     muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
     sets?: NullableIntFieldUpdateOperationsInput | number | null
@@ -15273,6 +15296,7 @@ export namespace Prisma {
     dayOfWeek: number
     order?: number
     name: string
+    exerciseId?: string | null
     category?: string
     muscleGroup?: string | null
     sets?: number | null
@@ -15291,6 +15315,7 @@ export namespace Prisma {
     dayOfWeek?: IntFieldUpdateOperationsInput | number
     order?: IntFieldUpdateOperationsInput | number
     name?: StringFieldUpdateOperationsInput | string
+    exerciseId?: NullableStringFieldUpdateOperationsInput | string | null
     category?: StringFieldUpdateOperationsInput | string
     muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
     sets?: NullableIntFieldUpdateOperationsInput | number | null
@@ -15310,6 +15335,7 @@ export namespace Prisma {
     dayOfWeek?: IntFieldUpdateOperationsInput | number
     order?: IntFieldUpdateOperationsInput | number
     name?: StringFieldUpdateOperationsInput | string
+    exerciseId?: NullableStringFieldUpdateOperationsInput | string | null
     category?: StringFieldUpdateOperationsInput | string
     muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
     sets?: NullableIntFieldUpdateOperationsInput | number | null
@@ -16386,6 +16412,7 @@ export namespace Prisma {
     dayOfWeek?: SortOrder
     order?: SortOrder
     name?: SortOrder
+    exerciseId?: SortOrder
     category?: SortOrder
     muscleGroup?: SortOrder
     sets?: SortOrder
@@ -16414,6 +16441,7 @@ export namespace Prisma {
     dayOfWeek?: SortOrder
     order?: SortOrder
     name?: SortOrder
+    exerciseId?: SortOrder
     category?: SortOrder
     muscleGroup?: SortOrder
     sets?: SortOrder
@@ -16433,6 +16461,7 @@ export namespace Prisma {
     dayOfWeek?: SortOrder
     order?: SortOrder
     name?: SortOrder
+    exerciseId?: SortOrder
     category?: SortOrder
     muscleGroup?: SortOrder
     sets?: SortOrder
@@ -18186,6 +18215,7 @@ export namespace Prisma {
     dayOfWeek: number
     order?: number
     name: string
+    exerciseId?: string | null
     category?: string
     muscleGroup?: string | null
     sets?: number | null
@@ -18205,6 +18235,7 @@ export namespace Prisma {
     dayOfWeek: number
     order?: number
     name: string
+    exerciseId?: string | null
     category?: string
     muscleGroup?: string | null
     sets?: number | null
@@ -18319,6 +18350,7 @@ export namespace Prisma {
     dayOfWeek?: IntFilter<"ExercisePlanItem"> | number
     order?: IntFilter<"ExercisePlanItem"> | number
     name?: StringFilter<"ExercisePlanItem"> | string
+    exerciseId?: StringNullableFilter<"ExercisePlanItem"> | string | null
     category?: StringFilter<"ExercisePlanItem"> | string
     muscleGroup?: StringNullableFilter<"ExercisePlanItem"> | string | null
     sets?: IntNullableFilter<"ExercisePlanItem"> | number | null
@@ -18516,6 +18548,7 @@ export namespace Prisma {
     dayOfWeek: number
     order?: number
     name: string
+    exerciseId?: string | null
     category?: string
     muscleGroup?: string | null
     sets?: number | null
@@ -18536,6 +18569,7 @@ export namespace Prisma {
     dayOfWeek: number
     order?: number
     name: string
+    exerciseId?: string | null
     category?: string
     muscleGroup?: string | null
     sets?: number | null
@@ -18635,6 +18669,7 @@ export namespace Prisma {
     dayOfWeek?: IntFieldUpdateOperationsInput | number
     order?: IntFieldUpdateOperationsInput | number
     name?: StringFieldUpdateOperationsInput | string
+    exerciseId?: NullableStringFieldUpdateOperationsInput | string | null
     category?: StringFieldUpdateOperationsInput | string
     muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
     sets?: NullableIntFieldUpdateOperationsInput | number | null
@@ -18655,6 +18690,7 @@ export namespace Prisma {
     dayOfWeek?: IntFieldUpdateOperationsInput | number
     order?: IntFieldUpdateOperationsInput | number
     name?: StringFieldUpdateOperationsInput | string
+    exerciseId?: NullableStringFieldUpdateOperationsInput | string | null
     category?: StringFieldUpdateOperationsInput | string
     muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
     sets?: NullableIntFieldUpdateOperationsInput | number | null
@@ -19575,6 +19611,7 @@ export namespace Prisma {
     dayOfWeek: number
     order?: number
     name: string
+    exerciseId?: string | null
     category?: string
     muscleGroup?: string | null
     sets?: number | null
@@ -19593,6 +19630,7 @@ export namespace Prisma {
     dayOfWeek?: IntFieldUpdateOperationsInput | number
     order?: IntFieldUpdateOperationsInput | number
     name?: StringFieldUpdateOperationsInput | string
+    exerciseId?: NullableStringFieldUpdateOperationsInput | string | null
     category?: StringFieldUpdateOperationsInput | string
     muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
     sets?: NullableIntFieldUpdateOperationsInput | number | null
@@ -19612,6 +19650,7 @@ export namespace Prisma {
     dayOfWeek?: IntFieldUpdateOperationsInput | number
     order?: IntFieldUpdateOperationsInput | number
     name?: StringFieldUpdateOperationsInput | string
+    exerciseId?: NullableStringFieldUpdateOperationsInput | string | null
     category?: StringFieldUpdateOperationsInput | string
     muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
     sets?: NullableIntFieldUpdateOperationsInput | number | null
@@ -19631,6 +19670,7 @@ export namespace Prisma {
     dayOfWeek?: IntFieldUpdateOperationsInput | number
     order?: IntFieldUpdateOperationsInput | number
     name?: StringFieldUpdateOperationsInput | string
+    exerciseId?: NullableStringFieldUpdateOperationsInput | string | null
     category?: StringFieldUpdateOperationsInput | string
     muscleGroup?: NullableStringFieldUpdateOperationsInput | string | null
     sets?: NullableIntFieldUpdateOperationsInput | number | null

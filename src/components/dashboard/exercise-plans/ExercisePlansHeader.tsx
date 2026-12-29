@@ -12,7 +12,9 @@ export interface ExercisePlansHeaderProps {
 export function ExercisePlansHeader({ onCreate }: ExercisePlansHeaderProps) {
   return (
     <PageHeader
-      title="Exercise Plans"
+      eyebrow="Movement"
+      title="Exercise"
+      subtitle="Today’s session, your weekly plan, and the full exercise library."
       actions={
         <Button
           type="button"

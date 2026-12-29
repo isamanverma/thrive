@@ -8,6 +8,7 @@ import {
   toExercisePlanView,
 } from "@/lib/exercisePlans";
 import { STARTER_PLAN_TEMPLATES } from "@/lib/exercisePlanTemplates";
+import { enrichExercisePlanView } from "@/lib/exercisePlanCatalog";
 import { todayDateKey } from "@/lib/mealDate";
 import { prisma } from "@/lib/prisma";
 import { invalidateUserCache } from "@/lib/redis";
@@ -83,6 +84,7 @@ export async function POST(_request: NextRequest) {
                 dayOfWeek: item.dayOfWeek,
                 order: item.order ?? index,
                 name: item.name,
+                exerciseId: item.exerciseId ?? null,
                 category: item.category ?? "strength",
                 muscleGroup: item.muscleGroup ?? null,
                 sets: item.sets ?? null,
@@ -122,7 +124,7 @@ export async function POST(_request: NextRequest) {
 
     return NextResponse.json({
       plans: result.plans.map((plan) =>
-        toExercisePlanView(plan, { dateKey }),
+        enrichExercisePlanView(toExercisePlanView(plan, { dateKey })),
       ),
       created: result.created,
     });

@@ -1,10 +1,13 @@
 "use client";
 
-import { Check, Dumbbell, HeartPulse, Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { formatExerciseLabel } from "@/lib/exerciseLabels";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
 import { cn } from "@/lib/utils";
+
+import { ExerciseThumbnail } from "./exercise-plans/ExerciseThumbnail";
 
 interface ExerciseCardProps {
   item: ExercisePlanItemView;
@@ -14,7 +17,11 @@ interface ExerciseCardProps {
 
 function itemMeta(item: ExercisePlanItemView): string {
   const parts: string[] = [];
-  if (item.muscleGroup) parts.push(item.muscleGroup);
+  if (item.exercise) {
+    parts.push(formatExerciseLabel(item.exercise.target));
+  } else if (item.muscleGroup) {
+    parts.push(item.muscleGroup);
+  }
   if (item.sets !== null && item.reps !== null) {
     parts.push(`${item.sets} × ${item.reps}`);
   } else if (item.sets !== null) {
@@ -25,7 +32,6 @@ function itemMeta(item: ExercisePlanItemView): string {
   if (item.durationMinutes !== null) {
     parts.push(`${item.durationMinutes} min`);
   }
-  parts.push(item.category);
   return parts.join(" · ");
 }
 
@@ -34,30 +40,19 @@ export function ExerciseCard({
   busy = false,
   onToggleComplete,
 }: ExerciseCardProps) {
-  const isStrength = item.category === "strength" || item.category === "hiit";
-
   return (
     <div
       className={cn(
-        "group/session rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-border",
+        "group/session rounded-2xl border border-border/70 bg-card p-3 transition-colors hover:border-border",
         item.completed && "bg-muted/25",
       )}
     >
       <div className="flex items-start gap-3">
-        <div
-          className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-xl",
-            item.completed
-              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-              : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-          )}
-        >
-          {isStrength ? (
-            <Dumbbell className="size-4" />
-          ) : (
-            <HeartPulse className="size-4" />
-          )}
-        </div>
+        <ExerciseThumbnail
+          image={item.exercise?.image ?? null}
+          alt={item.name}
+          className="size-12"
+        />
         <div className="min-w-0 flex-1">
           <h4
             className={cn(
@@ -68,7 +63,7 @@ export function ExerciseCard({
           >
             {item.name}
           </h4>
-          <p className="mt-0.5 truncate text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          <p className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
             {itemMeta(item)}
           </p>
         </div>
@@ -94,7 +89,7 @@ export function ExerciseCard({
         </Button>
       </div>
 
-      <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-2.5">
+      <div className="mt-2.5 flex items-center justify-between border-t border-border/50 pt-2">
         <span className="text-[11px] text-muted-foreground">
           {item.completed ? "Completed" : "Planned session"}
         </span>

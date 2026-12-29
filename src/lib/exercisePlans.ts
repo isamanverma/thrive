@@ -1,4 +1,5 @@
 import type { ExercisePlan, ExercisePlanItem } from "../generated/prisma";
+import type { ExerciseSummary } from "./exerciseTypes";
 import { addDays, dayOfWeek, isDateKey, todayDateKey } from "./mealDate";
 
 export interface ExerciseCompletionLike {
@@ -113,6 +114,9 @@ export interface ExercisePlanItemView {
   durationMinutes: number | null;
   calories: number | null;
   notes: string | null;
+  exerciseId: string | null;
+  /** Enriched from the local exercise catalog when `exerciseId` is set. */
+  exercise: ExerciseSummary | null;
   completed: boolean;
   completedAt: string | null;
   /** Completion dates inside the Monday-based week of the reference date. */
@@ -142,6 +146,7 @@ export interface ExercisePlanItemDraft {
   dayOfWeek: number;
   order?: number;
   name: string;
+  exerciseId?: string | null;
   category?: ExerciseCategory;
   muscleGroup?: string | null;
   sets?: number | null;
@@ -190,6 +195,7 @@ export interface ExercisePlanItemPatchData {
   completed?: boolean;
   date?: string;
   name?: string;
+  exerciseId?: string | null;
   sets?: number | null;
   reps?: number | null;
   durationMinutes?: number | null;
@@ -200,6 +206,7 @@ export type ExercisePlanItemPatch = Partial<{
   completed: boolean;
   date: string;
   name: string;
+  exerciseId: string | null;
   sets: number | null;
   reps: number | null;
   durationMinutes: number | null;
@@ -340,6 +347,14 @@ function parseCategory(value: unknown): ExerciseCategory {
   return normalized;
 }
 
+function parseExerciseId(value: unknown, field: string): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string" || !/^\d{4}$/.test(value.trim())) {
+    throw new ValidationError(`${field} must be a 4-digit exercise id or null`);
+  }
+  return value.trim();
+}
+
 function parseItem(raw: unknown, index: number, fallbackOrder: number): ExercisePlanItemDraft {
   if (!isRecord(raw)) {
     throw new ValidationError(`items[${index}] must be an object`);
@@ -356,6 +371,12 @@ function parseItem(raw: unknown, index: number, fallbackOrder: number): Exercise
       : "strength",
   };
 
+  if (hasOwn(raw, "exerciseId") && raw.exerciseId !== undefined) {
+    item.exerciseId = parseExerciseId(
+      raw.exerciseId,
+      `items[${index}].exerciseId`,
+    );
+  }
   if (hasOwn(raw, "muscleGroup") && raw.muscleGroup !== undefined) {
     item.muscleGroup = parseOptionalString(
       raw.muscleGroup,
@@ -505,6 +526,9 @@ export function parseExercisePlanItemPatch(
     data.date = body.date;
   }
   if (hasOwn(body, "name")) data.name = parseName(body.name);
+  if (hasOwn(body, "exerciseId")) {
+    data.exerciseId = parseExerciseId(body.exerciseId, "exerciseId");
+  }
   if (hasOwn(body, "sets")) {
     data.sets = parseOptionalInt(body.sets, "sets", 1, 100);
   }
@@ -577,6 +601,8 @@ export function toExercisePlanItemView(
     durationMinutes: numberOrNull(item.durationMinutes),
     calories: numberOrNull(item.calories),
     notes: item.notes ?? null,
+    exerciseId: item.exerciseId ?? null,
+    exercise: null,
     completed: Boolean(completionOnDate),
     completedAt,
     completedDates,

@@ -9,6 +9,7 @@ import {
   toExercisePlanView,
   ValidationError,
 } from "@/lib/exercisePlans";
+import { enrichExercisePlanView, validateExerciseLinks } from "@/lib/exercisePlanCatalog";
 import { todayDateKey } from "@/lib/mealDate";
 import { prisma } from "@/lib/prisma";
 import { invalidateUserCache } from "@/lib/redis";
@@ -82,6 +83,7 @@ export async function PATCH(
       throw new ValidationError("Invalid JSON body");
     });
     const patch = parseExercisePlanItemPatch(body);
+    validateExerciseLinks([{ exerciseId: patch.exerciseId }]);
 
     const dateKey = patch.date ?? todayDateKey();
     const week = exerciseWeekKeys(dateKey);
@@ -89,6 +91,7 @@ export async function PATCH(
     // Metadata updates only; completion is stored per date in ExerciseCompletion.
     const itemData: Prisma.ExercisePlanItemUpdateManyMutationInput = {};
     if (patch.name !== undefined) itemData.name = patch.name;
+    if (patch.exerciseId !== undefined) itemData.exerciseId = patch.exerciseId;
     if (patch.sets !== undefined) itemData.sets = patch.sets;
     if (patch.reps !== undefined) itemData.reps = patch.reps;
     if (patch.durationMinutes !== undefined) {
@@ -179,7 +182,7 @@ export async function PATCH(
 
     await invalidateUserCache(user.id);
     return NextResponse.json(
-      toExercisePlanView(result.plan, { dateKey }),
+      enrichExercisePlanView(toExercisePlanView(result.plan, { dateKey })),
     );
   } catch (error) {
     if (error instanceof ValidationError) {

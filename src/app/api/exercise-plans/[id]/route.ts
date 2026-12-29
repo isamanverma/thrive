@@ -10,6 +10,7 @@ import {
   ValidationError,
   type ExercisePlanItemDraft,
 } from "@/lib/exercisePlans";
+import { enrichExercisePlanView, validateExerciseLinks } from "@/lib/exercisePlanCatalog";
 import { isDateKey, todayDateKey } from "@/lib/mealDate";
 import { notifyPlanCompleted } from "@/lib/notificationTriggers";
 import { prisma } from "@/lib/prisma";
@@ -34,6 +35,7 @@ interface ComparablePlanItem {
   dayOfWeek: number;
   order: number;
   name: string;
+  exerciseId: string | null;
   category: string;
   muscleGroup: string | null;
   sets: number | null;
@@ -64,6 +66,7 @@ function itemsMatch(
     return (
       item.dayOfWeek === next.dayOfWeek &&
       item.name === next.name &&
+      (item.exerciseId ?? null) === (next.exerciseId ?? null) &&
       item.category === next.category &&
       (item.muscleGroup ?? null) === (next.muscleGroup ?? null) &&
       (item.sets ?? null) === (next.sets ?? null) &&
@@ -80,6 +83,7 @@ function mapDraftItems(items: ExercisePlanItemDraft[]) {
     dayOfWeek: item.dayOfWeek,
     order: item.order ?? index,
     name: item.name,
+    exerciseId: item.exerciseId ?? null,
     category: item.category ?? "strength",
     muscleGroup: item.muscleGroup ?? null,
     sets: item.sets ?? null,
@@ -146,7 +150,9 @@ export async function GET(
     });
     if (!plan) return jsonError("Exercise plan not found", 404);
 
-    return NextResponse.json(toExercisePlanView(plan, { dateKey }));
+    return NextResponse.json(
+      enrichExercisePlanView(toExercisePlanView(plan, { dateKey })),
+    );
   } catch (error) {
     logAppEvent({
       level: "error",
@@ -180,6 +186,7 @@ export async function PATCH(
       throw new ValidationError("Invalid JSON body");
     });
     const patch = parseExercisePlanPatch(body);
+    if (patch.items) validateExerciseLinks(patch.items);
 
     const updated = await prisma.$transaction(async (tx) => {
       const existing = await tx.exercisePlan.findFirst({
@@ -285,7 +292,9 @@ export async function PATCH(
         },
       });
     }
-    return NextResponse.json(toExercisePlanView(updated, { dateKey }));
+    return NextResponse.json(
+      enrichExercisePlanView(toExercisePlanView(updated, { dateKey })),
+    );
   } catch (error) {
     if (error instanceof ValidationError) {
       return jsonError(error.message, 400);

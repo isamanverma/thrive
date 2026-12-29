@@ -16,6 +16,7 @@ import {
   exerciseWeekKeys,
   toExercisePlanItemView,
 } from "@/lib/exercisePlans";
+import { enrichExercisePlanItem } from "@/lib/exercisePlanCatalog";
 import {
   toMealEntryView,
   type MealEntryView,
@@ -248,7 +249,9 @@ export async function GET(request: NextRequest) {
       ? exercisePlan.items
           .filter((item) => item.dayOfWeek === targetDayOfWeek)
           .map((item) =>
-            toExercisePlanItemView(item, { dateKey: targetDateKey }),
+            enrichExercisePlanItem(
+              toExercisePlanItemView(item, { dateKey: targetDateKey }),
+            ),
           )
       : [];
 

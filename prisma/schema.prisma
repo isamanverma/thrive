@@ -67,6 +67,7 @@ model ExercisePlanItem {
   dayOfWeek       Int
   order           Int                  @default(0)
   name            String
+  exerciseId      String?
   category        String               @default("strength")
   muscleGroup     String?
   sets            Int?

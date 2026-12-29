@@ -225,6 +225,7 @@ function templateToDraft(template: ExercisePlanTemplate): ExercisePlanDraft {
       dayOfWeek: item.dayOfWeek,
       order: item.order,
       name: item.name,
+      exerciseId: item.exerciseId ?? null,
       category: item.category,
       muscleGroup: item.muscleGroup ?? null,
       sets: item.sets ?? null,

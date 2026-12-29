@@ -1,8 +1,12 @@
 export { ExercisePlansHeader } from "./ExercisePlansHeader";
-export { TodayWorkoutPanel } from "./TodayWorkoutPanel";
-export { ExercisePlansList } from "./ExercisePlansList";
-export { ExercisePlansEmptyState } from "./ExercisePlansEmptyState";
-export { ExercisePlanDetailSheet } from "./ExercisePlanDetailSheet";
+export { ExerciseTabs } from "./ExerciseTabs";
+export { ExerciseTodayTab } from "./ExerciseTodayTab";
+export { ExercisePlanTab } from "./ExercisePlanTab";
+export { ExerciseLibraryTab } from "./ExerciseLibraryTab";
+export { ExerciseDetailSheet } from "./ExerciseDetailSheet";
+export { AddExerciseDialog } from "./AddExerciseDialog";
 export { ExercisePlanFormModal } from "./ExercisePlanFormModal";
+export { ExerciseThumbnail } from "./ExerciseThumbnail";
+export { ExercisePlansEmptyState } from "./ExercisePlansEmptyState";
 export { useExercisePlansData } from "./hooks/useExercisePlansData";
 export * from "./types";

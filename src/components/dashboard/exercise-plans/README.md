@@ -1,91 +1,71 @@
-# Exercise Plans Components
+# Exercise Components
 
-Components for the Exercise Plans page backed by `ExercisePlan` and
-`ExercisePlanItem` (`/api/exercise-plans`).
+Components for `/dashboard/exercise-plans`, backed by `ExercisePlan`,
+`ExercisePlanItem` (nullable `exerciseId` link), `ExerciseCompletion` and the
+bundled 1,324-exercise catalog (`src/lib/exerciseCatalog.ts`).
 
-## Components
+## Layout
 
-- **`ExercisePlansHeader`** — quiet page header: title and a single primary
-  **New plan** action.
-- **`TodayWorkoutPanel`** — the page's focal panel. Shows the focused plan's
-  identity, a Monday–Sunday week strip, and the selected day's session with
-  inline completion toggles (defaulting to today). Rest days show a quiet rest
-  state; footer carries plan progress and a **Full plan** link.
-- **`ExercisePlansList`** — single clean list of all plans with focus icon,
-  name, meta (`focus · difficulty · duration · frequency`), progress, a quiet
-  open action, and an actions menu (set active, edit, mark complete/reopen,
-  delete).
-- **`ExercisePlansEmptyState`** — one calm onboarding card with **Choose a
-  routine** and **Add starter plans**.
-- **`ExercisePlanDetailSheet`** — right-side sheet with plan meta, compact
-  progress, weekly schedule grouped by day (Mon–Sun), per-exercise completion
-  toggles, and actions (set active, edit, mark complete/reopen, delete).
-- **`ExercisePlanFormModal`** — create/edit dialog with a starter template
-  gallery and custom builder (dynamic exercise rows: day, name, category, sets,
-  reps, duration, calories).
-- **`index.ts`** — barrel exports for the components, hook, and types.
+The page has three tabs (`ExerciseTabs`):
 
-## State / Data
+- **Today (`ExerciseTodayTab`)** — focused plan identity, Monday–Sunday week
+  strip with per-day completion indicators, selected-day session cards with
+  dataset thumbnails + metadata, per-date check-off toggles, week progress, and
+  a shortcut to the full plan. Rest days show a calm rest state.
+- **Plan (`ExercisePlanTab`)** — plan list sidebar (select, set active, edit,
+  complete/reopen, delete) plus a readable weekly board grouped Mon–Sun. Day
+  rows show exercise cards with thumbnail, target/sets×reps, per-date check-off
+  for the scheduled date, and click-through to exercise instructions.
+- **Library (`ExerciseLibraryTab`)** — searchable/filterable catalog grid
+  (body part, equipment, target muscle) with pagination, attribution footer, and
+  quick **+** add-to-plan. Cards open `ExerciseDetailSheet` (animated GIF loaded
+  on demand from the dataset CDN, step-by-step instructions, muscles worked).
 
-- **`hooks/useExercisePlansData.ts`** — loads plans with
-  `fetchExercisePlans`, derives `filteredPlans`, `activeFilter`, `counts`
-  (`active`, `strength`, `cardio`, `flexibility`, `completed`), and `summary`
-  (`total`, `activeCount`, `completedCount`, `totalWeeklyMinutes`). Exposes
-  `refresh`, `createPlan`, `createFromTemplate`, `seedStarterPlans`,
-  `updatePlan`, `deletePlan`, `toggleItem`, `setActivePlan`, `markCompleted`,
-  plus `busyPlanId`, `busyItemId`, and error state.
-- **`types.ts`** — `ExercisePlanFilter`, `EXERCISE_PLAN_TABS`,
-  `ExercisePlanView`, `ExercisePlanSummary`, and re-exports of the domain
-  types from `src/lib/exercisePlans.ts`.
+## Other components
 
-## Supporting Modules
+- **`ExerciseDetailSheet`** — exercise detail sheet; fetches English
+  instructions/steps from `/api/exercises/[id]`, lazy-loads the GIF with local
+  thumbnail fallback, keeps `© Gym visual` attribution, optional Add to plan.
+- **`ExerciseThumbnail`** — local 180×180 dataset thumbnail with icon fallback.
+- **`AddExerciseDialog`** — choose plan/day + sets/reps/min/kcal/notes, then
+  append the catalog exercise to the plan.
+- **`ExercisePlanFormModal`** — new-plan flow: starter template gallery
+  (dataset-backed) or custom builder.
+- **`ExercisePlanBuilder`** — plan fields + weekly exercise rows (library
+  exercises or custom entries), editable day/sets/reps/min/kcal/notes, inline
+  validation, and an in-modal library picker (`ExercisePickerView`).
+- **`ExercisePlansEmptyState`** — choose a routine or add starter plans.
+- **`ExercisePlansHeader`** — page header with **New plan**.
 
-- **`src/lib/exercisePlans.ts`** — shared domain module: focus/difficulty/
-  category constants, validation (`parseExercisePlanDraft`,
-  `parseExercisePlanPatch`, `parseExercisePlanItemPatch`), view mappers
-  (`toExercisePlanView`, `toExercisePlanItemView`), and progress helpers
-  (`computePlanProgress`).
-- **`src/lib/exercisePlanTemplates.ts`** — `STARTER_PLAN_TEMPLATES` (six
-  starter routines: Full Body Strength, Morning Cardio Blast, Yoga Flow,
-  HIIT Circuit, Core Strength, Evening Stretch) used by the seed action and
-  the template gallery.
-- **`src/lib/exercisePlansClient.ts`** — client data layer with memory/session
-  cache, inflight deduplication, and invalidation:
-  `fetchExercisePlans`, `createExercisePlan`, `updateExercisePlan`,
-  `deleteExercisePlan`, `updateExercisePlanItem`, `seedStarterExercisePlans`.
+## State / data
 
-## API Routes
+- `hooks/useExercisePlansData.ts` — plans fetch/mutations (unchanged contract,
+  now with enriched item views containing `exercise` summary).
+- `hooks/useExerciseLibrary.ts` — debounced search + facet filters + pagination
+  for the library/picker.
+- `src/lib/exerciseCatalog.ts` — server catalog helpers (`searchExerciseLibrary`,
+  `getExerciseById`, facets, totals).
+- `src/lib/exercisePlanCatalog.ts` — enrich plan item views with catalog
+  summaries and validate `exerciseId` links.
+- `src/lib/exerciseCatalogClient.ts` — client fetch helpers.
+- `src/lib/exercisePlanTemplates.ts` — six dataset-backed starter routines.
+- `src/lib/exercisePlansClient.ts` — plan CRUD/toggle/seed client layer.
 
-- `GET /api/exercise-plans` — list the user's plans (active first, then
-  oldest), cached per user with Redis version invalidation.
-- `POST /api/exercise-plans` — create a plan; activates it when requested or
-  when the user has no plans.
-- `GET /api/exercise-plans/[id]` — fetch a single owned plan.
-- `PATCH /api/exercise-plans/[id]` — update fields, switch active plan,
-  toggle completion, or replace items.
-- `DELETE /api/exercise-plans/[id]` — delete an owned plan and promote the
-  oldest remaining plan to active if needed.
-- `PATCH /api/exercise-plans/[id]/items/[itemId]` — toggle/update an item and
-  recompute the parent plan's completion and progress.
-- `POST /api/exercise-plans/seed` — create any missing starter plans for the
-  user and activate the first created one if no plan is active.
+## API routes
 
-## Schema Models
+- `GET /api/exercises?q&bodyPart&equipment&target&limit&offset` — public catalog
+  search (max 60 per page).
+- `GET /api/exercises/[id]` — public exercise detail (4-digit id) + attribution.
+- `GET/POST /api/exercise-plans`, `GET/PATCH/DELETE /api/exercise-plans/[id]`,
+  `PATCH /api/exercise-plans/[id]/items/[itemId]`, `POST /api/exercise-plans/seed`
+  — owner-scoped plan CRUD, per-date completions, and starter seeding; items
+  accept optional `exerciseId` validated against the catalog.
 
-- **`ExercisePlan`** — `id`, `userId`, `name`, `focus`, `difficulty`,
-  `durationMinutes`, `frequencyPerWeek`, `description`, `isActive`,
-  `completed`, `completedAt`, timestamps.
-- **`ExercisePlanItem`** — `id`, `planId`, `dayOfWeek` (0 = Monday … 6 =
-  Sunday), `order`, `name`, `category`, `muscleGroup`, `sets`, `reps`,
-  `durationMinutes`, `calories`, `notes`, `completed`, `completedAt`,
-  timestamps.
+## Assets
 
-## Notes
-
-- Filter helpers remain available on the hook (`active`, `completed`,
-  `strength`, `cardio`, `flexibility`), though the page now presents a single
-  focused flow instead of filter tabs.
-- Delete confirmation is handled by the page (`window.confirm`) before calling
-  `deletePlan`.
-- Mutations are per-plan/per-item API calls; every mutation invalidates the
-  user's cache version and the client cache.
+- Thumbnails: `public/exercises/images/<id>-<media>.jpg` (1,324 files, ~11 MB,
+  immutable cache in `next.config.ts`).
+- Catalog data: `src/data/exercises.json` (trimmed English-only dataset ~1.6 MB).
+- GIFs: loaded lazily from the dataset's jsDelivr CDN; attribution required
+  (`© Gym visual — https://gymvisual.com/`). See
+  `docs/exercise-dataset-attribution.md`.
