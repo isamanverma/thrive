@@ -58,28 +58,37 @@ export function ExerciseItemCard({
   const exercise = item.exercise;
   const isWeek = variant === "week";
 
-  const badges = (
-    <>
-      {step !== undefined && (
-        <span
-          className={cn(
-            "absolute left-2 top-2 flex size-6 items-center justify-center rounded-full border border-border/60 bg-background/95 text-[11px] font-bold tabular-nums shadow-sm",
-            completed
-              ? "border-emerald-500/40 bg-emerald-500 text-white"
-              : "text-foreground",
-          )}
-          aria-label={`Step ${step}`}
-        >
-          {step}
-        </span>
-      )}
-      {completed && (
-        <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
-          <Check className="size-3" strokeWidth={3} aria-hidden="true" />
-        </span>
-      )}
-    </>
-  );
+  const badges = completed ? (
+    <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
+      <Check className="size-3" strokeWidth={3} aria-hidden="true" />
+    </span>
+  ) : null;
+
+  const stepNumber =
+    step !== undefined ? String(step).padStart(2, "0") : null;
+
+  const stepHeader = stepNumber ? (
+    <span className="flex min-w-0 items-center gap-2">
+      <span
+        className={cn(
+          "font-heading text-2xl font-semibold leading-none tracking-tight tabular-nums",
+          completed
+            ? "text-emerald-600 dark:text-emerald-400"
+            : "text-primary",
+        )}
+        aria-label={`Step ${step}`}
+      >
+        {stepNumber}
+      </span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          "h-px w-4 shrink-0",
+          completed ? "bg-emerald-500/40" : "bg-primary/30",
+        )}
+      />
+    </span>
+  ) : null;
 
   const image = (
     <ExerciseThumbnail
@@ -141,10 +150,15 @@ export function ExerciseItemCard({
       >
         {media}
         <div className="flex min-w-0 flex-1 flex-col p-3">
-          {planName && (
-            <p className="mb-0.5 truncate text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/80">
-              {planName}
-            </p>
+          {(stepHeader || planName) && (
+            <div className="mb-1.5 flex min-w-0 items-center gap-1.5">
+              {stepHeader}
+              {planName && (
+                <p className="min-w-0 truncate text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/80">
+                  {planName}
+                </p>
+              )}
+            </div>
           )}
           <button
             type="button"
@@ -214,10 +228,15 @@ export function ExerciseItemCard({
           }
           className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-default"
         >
-          {planName && (
-            <p className="mb-1 truncate text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground/80">
-              {planName}
-            </p>
+          {(stepHeader || planName) && (
+            <div className="mb-1.5 flex min-w-0 items-center gap-2">
+              {stepHeader}
+              {planName && (
+                <p className="min-w-0 truncate text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground/80">
+                  {planName}
+                </p>
+              )}
+            </div>
           )}
           <p
             className={cn(
