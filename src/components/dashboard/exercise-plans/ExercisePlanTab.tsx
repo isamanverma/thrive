@@ -124,9 +124,12 @@ export function ExercisePlanTab({
   const week = exerciseWeekKeys(todayKey);
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[280px_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]">
       <BlurFade delay={0.04}>
-        <aside aria-label="Your plans" className="space-y-3">
+        <aside
+          aria-label="Your plans"
+          className="space-y-2.5 lg:sticky lg:top-2"
+        >
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-heading text-sm font-semibold tracking-tight">
               Plans <span className="text-muted-foreground">({plans.length})</span>
@@ -276,7 +279,7 @@ export function ExercisePlanTab({
                   <div
                     key={dayOfWeek}
                     className={cn(
-                      "grid gap-3 px-4 py-4 sm:grid-cols-[92px_minmax(0,1fr)] sm:px-5",
+                      "grid gap-3 px-4 py-3.5 sm:grid-cols-[84px_minmax(0,1fr)] sm:px-5",
                       isToday && "bg-primary/[0.03]",
                     )}
                   >
@@ -303,7 +306,7 @@ export function ExercisePlanTab({
                         Rest day
                       </p>
                     ) : (
-                      <ul className="grid gap-2 sm:grid-cols-2">
+                      <ul className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3">
                         {dayItems.map((item) => {
                           const done =
                             item.completedDates?.includes(dateKey) ??
@@ -427,19 +430,27 @@ function PlanBoardHeader({
     <div className="space-y-4 border-b border-border/60 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-muted-foreground">
-            <span>
-              {plan.focus} · {plan.difficulty} · {plan.durationMinutes} min ·{" "}
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-muted-foreground">
+            <span className="rounded-full bg-muted/60 px-2 py-0.5">
+              {plan.focus}
+            </span>
+            <span className="rounded-full bg-muted/60 px-2 py-0.5">
+              {plan.difficulty}
+            </span>
+            <span className="rounded-full bg-muted/60 px-2 py-0.5">
+              {plan.durationMinutes} min
+            </span>
+            <span className="rounded-full bg-muted/60 px-2 py-0.5">
               {plan.frequencyPerWeek}×/week
             </span>
             {plan.isActive && !plan.completed && (
-              <span className="inline-flex items-center gap-1 font-semibold text-primary">
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-semibold text-primary">
                 <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
                 Active
               </span>
             )}
             {plan.completed && (
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
                 Completed
               </span>
             )}

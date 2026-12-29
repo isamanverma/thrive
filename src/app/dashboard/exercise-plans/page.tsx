@@ -241,7 +241,7 @@ export default function ExercisePlansPage() {
       data-skeleton-root="exercise-plans"
       className="flex h-full min-h-0 flex-col overflow-hidden"
     >
-      <div className="mx-auto w-full max-w-6xl shrink-0 space-y-3 pb-3">
+      <div className="w-full max-w-none shrink-0 space-y-2 pb-2">
         <ExercisePlansHeader onCreate={openCreate} />
         <ExerciseTabs
           activeTab={activeTab}
@@ -256,7 +256,7 @@ export default function ExercisePlansPage() {
       >
         <div
           className={cn(
-            "mx-auto w-full max-w-6xl pb-16 pt-2 transition-opacity duration-200",
+            "w-full max-w-none pb-16 pt-1 transition-opacity duration-200",
             isRefreshing && "opacity-70",
           )}
         >
@@ -341,6 +341,7 @@ export default function ExercisePlansPage() {
                 onSetActive={handleSetActive}
                 onOpenExercise={setSelectedExercise}
                 onOpenPlanTab={() => setActiveTab("plan")}
+                onOpenLibrary={() => setActiveTab("library")}
               />
             ) : (
               <ExercisePlanTab

@@ -14,7 +14,6 @@ export function ExercisePlansHeader({ onCreate }: ExercisePlansHeaderProps) {
     <PageHeader
       eyebrow="Movement"
       title="Exercise"
-      subtitle="Today’s session, your weekly plan, and the full exercise library."
       actions={
         <Button
           type="button"

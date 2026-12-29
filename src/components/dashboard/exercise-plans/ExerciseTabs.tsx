@@ -46,7 +46,7 @@ export function ExerciseTabs({
     <div
       role="tablist"
       aria-label="Exercise sections"
-      className="grid w-full grid-cols-3 gap-1 rounded-xl border border-border/70 bg-muted/40 p-1 sm:w-fit"
+      className="grid w-full grid-cols-3 gap-1 rounded-xl border border-border/70 bg-muted/40 p-1"
     >
       {TABS.map((tab, index) => {
         const Icon = tab.icon;
@@ -66,7 +66,7 @@ export function ExerciseTabs({
             onClick={() => onChange(tab.id)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
-              "flex h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:min-w-[108px]",
+              "flex h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-medium transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9",
               isActive
                 ? "bg-primary text-primary-foreground shadow-sm"
                 : "text-muted-foreground hover:bg-background/70 hover:text-foreground",
