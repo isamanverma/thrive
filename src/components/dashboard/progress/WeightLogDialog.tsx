@@ -24,7 +24,10 @@ import {
 interface WeightLogDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSaved?: () => void | Promise<void>;
+  onSaved?: (
+    entry: ProgressEntryView,
+    mode: "created" | "updated",
+  ) => void | Promise<void>;
   /** When set, edits this entry instead of creating a new weigh-in. */
   initialEntry?: ProgressEntryView | null;
 }
@@ -88,12 +91,12 @@ export function WeightLogDialog({
         weight: parsedWeight,
         notes: notes.trim() || null,
       };
-      if (initialEntry) {
-        await updateWeightEntry(initialEntry.id, payload);
-      } else {
-        await logWeightEntry(payload);
-      }
-      await onSaved?.();
+      const saved = initialEntry
+        ? await updateWeightEntry(initialEntry.id, payload)
+        : await logWeightEntry(payload);
+      // Close immediately and let the page reconcile derived stats in the
+      // background — never make the user wait on a full overview refresh.
+      onSaved?.(saved, initialEntry ? "updated" : "created");
       toast.success(initialEntry ? "Weigh-in updated" : "Weight logged");
       onOpenChange(false);
     } catch (err) {

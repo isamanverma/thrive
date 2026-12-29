@@ -72,6 +72,83 @@ function readLatestWeight(value: unknown): number | null {
     : null;
 }
 
+interface SettingsBootstrap {
+  user: SettingsUser;
+  latestWeight: number | null;
+}
+
+interface SettingsStateSnapshot {
+  user: SettingsUser;
+  latestWeight: number | null;
+  form: ProfileForm;
+  targetsForm: TargetsForm;
+  savedSnapshot: string;
+  savedTargetsSnapshot: string;
+}
+
+const SETTINGS_CACHE_TTL_MS = 2 * 60 * 1000;
+let settingsCache: { ts: number; data: SettingsBootstrap } | null = null;
+let settingsInflight: Promise<SettingsBootstrap> | null = null;
+
+function getCachedSettingsBootstrap(): SettingsBootstrap | null {
+  if (!settingsCache) return null;
+  if (Date.now() - settingsCache.ts > SETTINGS_CACHE_TTL_MS) return null;
+  return settingsCache.data;
+}
+
+function setCachedSettingsBootstrap(data: SettingsBootstrap): void {
+  settingsCache = { ts: Date.now(), data };
+}
+
+async function fetchSettingsBootstrap(options?: {
+  force?: boolean;
+}): Promise<SettingsBootstrap> {
+  if (!options?.force) {
+    const cached = getCachedSettingsBootstrap();
+    if (cached) return cached;
+  }
+  if (settingsInflight) return settingsInflight;
+
+  let request: Promise<SettingsBootstrap> | null = null;
+  request = (async () => {
+    const res = await fetch("/api/user");
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || "Failed to load your profile");
+    }
+    const bootstrap: SettingsBootstrap = {
+      user: data.user as SettingsUser,
+      latestWeight: readLatestWeight(data.latestWeight),
+    };
+    setCachedSettingsBootstrap(bootstrap);
+    return bootstrap;
+  })().finally(() => {
+    if (settingsInflight === request) settingsInflight = null;
+  });
+  settingsInflight = request;
+  return request;
+}
+
+function buildSettingsState(
+  bootstrap: SettingsBootstrap,
+): SettingsStateSnapshot {
+  const loadedForm = formFromUser(bootstrap.user);
+  const recommended = buildTargetPreview(loadedForm, {
+    latestWeight: bootstrap.latestWeight,
+  }).previewTargets;
+  const loadedTargets = targetsFormFromUser(bootstrap.user, recommended);
+  return {
+    user: bootstrap.user,
+    latestWeight: bootstrap.latestWeight,
+    form: loadedForm,
+    targetsForm: loadedTargets,
+    savedSnapshot: JSON.stringify(payloadFromForm(loadedForm)),
+    savedTargetsSnapshot: targetsSignature(
+      targetsPayloadFromUser(bootstrap.user),
+    ),
+  };
+}
+
 export function SettingsView({ section }: { section: SettingsSection }) {
   const meta = getSettingsSectionMeta(section);
   const { openUserProfile } = useClerk();
@@ -82,15 +159,32 @@ export function SettingsView({ section }: { section: SettingsSection }) {
     updatePreferences,
   } = useUserPreferences();
 
-  const [user, setUser] = useState<SettingsUser | null>(null);
-  const [latestWeight, setLatestWeight] = useState<number | null>(null);
-  const [form, setForm] = useState<ProfileForm>(EMPTY_FORM);
-  const [savedSnapshot, setSavedSnapshot] = useState("");
+  const [initialState] = useState<SettingsStateSnapshot | null>(() => {
+    const cached = getCachedSettingsBootstrap();
+    return cached ? buildSettingsState(cached) : null;
+  });
 
-  const [targetsForm, setTargetsForm] = useState<TargetsForm>(EMPTY_TARGETS);
-  const [savedTargetsSnapshot, setSavedTargetsSnapshot] = useState("");
+  const [user, setUser] = useState<SettingsUser | null>(
+    initialState?.user ?? null,
+  );
+  const [latestWeight, setLatestWeight] = useState<number | null>(
+    initialState?.latestWeight ?? null,
+  );
+  const [form, setForm] = useState<ProfileForm>(
+    initialState?.form ?? EMPTY_FORM,
+  );
+  const [savedSnapshot, setSavedSnapshot] = useState(
+    initialState?.savedSnapshot ?? "",
+  );
 
-  const [userLoading, setUserLoading] = useState(true);
+  const [targetsForm, setTargetsForm] = useState<TargetsForm>(
+    initialState?.targetsForm ?? EMPTY_TARGETS,
+  );
+  const [savedTargetsSnapshot, setSavedTargetsSnapshot] = useState(
+    initialState?.savedTargetsSnapshot ?? "",
+  );
+
+  const [userLoading, setUserLoading] = useState(initialState === null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [profileStatus, setProfileStatus] = useState<SaveStatus>("idle");
@@ -114,45 +208,42 @@ export function SettingsView({ section }: { section: SettingsSection }) {
     setWeekStartDay(preferences.weekStartDay);
   }, [preferences.weekStartDay]);
 
-  const loadUser = async () => {
-    setUserLoading(true);
+  const loadUser = async (options?: { silent?: boolean; force?: boolean }) => {
+    const silent = Boolean(options?.silent);
+    if (!silent) setUserLoading(true);
     setLoadError(null);
     try {
-      const res = await fetch("/api/user");
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to load your profile");
-      }
-      const loadedUser = data.user as SettingsUser;
-      const loadedForm = formFromUser(loadedUser);
-      const loadedLatestWeight = readLatestWeight(data.latestWeight);
-      const recommended = buildTargetPreview(loadedForm, {
-        latestWeight: loadedLatestWeight,
-      }).previewTargets;
-      const loadedTargets = targetsFormFromUser(loadedUser, recommended);
-      setUser(loadedUser);
-      setLatestWeight(loadedLatestWeight);
-      setForm(loadedForm);
-      setTargetsForm(loadedTargets);
-      setSavedSnapshot(JSON.stringify(payloadFromForm(loadedForm)));
-      setSavedTargetsSnapshot(
-        targetsSignature(targetsPayloadFromUser(loadedUser)),
-      );
+      const bootstrap = await fetchSettingsBootstrap({
+        force: options?.force ?? true,
+      });
+      const next = buildSettingsState(bootstrap);
+      setUser(next.user);
+      setLatestWeight(next.latestWeight);
+      setForm(next.form);
+      setTargetsForm(next.targetsForm);
+      setSavedSnapshot(next.savedSnapshot);
+      setSavedTargetsSnapshot(next.savedTargetsSnapshot);
       setProfileStatus("idle");
       setProfileError(null);
       setTargetsStatus("idle");
       setTargetsError(null);
     } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "Failed to load your profile",
-      );
+      if (!silent || !user) {
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : "Failed to load your profile",
+        );
+      }
     } finally {
       setUserLoading(false);
     }
   };
 
   useEffect(() => {
-    void loadUser();
+    if (initialState) return;
+    void loadUser({ force: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const profilePayload = useMemo(() => payloadFromForm(form), [form]);
@@ -275,10 +366,14 @@ export function SettingsView({ section }: { section: SettingsSection }) {
       }
       const updatedUser = data.user as SettingsUser;
       const updatedForm = formFromUser(updatedUser);
+      const updatedLatestWeight =
+        readLatestWeight(data.latestWeight) ?? latestWeight;
+      setCachedSettingsBootstrap({
+        user: updatedUser,
+        latestWeight: updatedLatestWeight,
+      });
       setUser(updatedUser);
-      setLatestWeight(
-        readLatestWeight(data.latestWeight) ?? latestWeight,
-      );
+      setLatestWeight(updatedLatestWeight);
       setForm(updatedForm);
       setSavedSnapshot(JSON.stringify(payloadFromForm(updatedForm)));
       setProfileStatus("saved");
@@ -321,6 +416,10 @@ export function SettingsView({ section }: { section: SettingsSection }) {
         latestWeight: updatedLatestWeight,
       }).previewTargets;
       const updatedTargets = targetsFormFromUser(updatedUser, recommended);
+      setCachedSettingsBootstrap({
+        user: updatedUser,
+        latestWeight: updatedLatestWeight,
+      });
       setUser(updatedUser);
       setLatestWeight(updatedLatestWeight);
       setTargetsForm(updatedTargets);

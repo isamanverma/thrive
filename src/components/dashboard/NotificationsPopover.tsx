@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -27,8 +27,14 @@ import {
   formatNotificationTime,
   type NotificationType,
   type NotificationView,
-  type NotificationsResponse,
 } from "@/lib/notificationTypes";
+import {
+  loadNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  refreshNotificationsIfStale,
+  useNotificationsStoreState,
+} from "@/lib/notificationsStore";
 import { cn } from "@/lib/utils";
 
 const typeConfig: Record<
@@ -86,53 +92,20 @@ function SkeletonRow() {
 
 export function NotificationsPopover() {
   const router = useRouter();
-  const [notifications, setNotifications] = useState<NotificationView[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { notifications, unreadCount, loading, error } =
+    useNotificationsStoreState();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<"all" | "unread">("all");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [busyAll, setBusyAll] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(async (options?: { silent?: boolean }) => {
-    if (!options?.silent) setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/notifications", { cache: "no-store" });
-      const payload: unknown = await res.json().catch(() => null);
-      if (!res.ok) {
-        const message =
-          typeof payload === "object" &&
-          payload !== null &&
-          "error" in payload &&
-          typeof (payload as { error?: unknown }).error === "string"
-            ? (payload as { error: string }).error
-            : "Failed to load notifications";
-        throw new Error(message);
-      }
-      const data = payload as NotificationsResponse;
-      const rows = Array.isArray(data.notifications) ? data.notifications : [];
-      setNotifications(rows);
-      setUnreadCount(
-        typeof data.unreadCount === "number"
-          ? data.unreadCount
-          : rows.filter((item) => !item.readAt).length,
-      );
-    } catch {
-      setError("Couldn't load notifications. Please try again.");
-    } finally {
-      if (!options?.silent) setLoading(false);
-    }
+  useEffect(() => {
+    void loadNotifications();
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  useEffect(() => {
-    if (open) void load({ silent: true });
-  }, [open, load]);
+    if (open) refreshNotificationsIfStale();
+  }, [open]);
 
   const visibleNotifications = useMemo(
     () =>
@@ -142,56 +115,25 @@ export function NotificationsPopover() {
     [filter, notifications],
   );
 
-  const markRead = async (notification: NotificationView) => {
+  const markRead = (notification: NotificationView) => {
     setOpen(false);
-    if (!notification.readAt && busyId !== notification.id) {
-      const readAt = new Date().toISOString();
-      setBusyId(notification.id);
-      setNotifications((items) =>
-        items.map((item) =>
-          item.id === notification.id ? { ...item, readAt } : item,
-        ),
-      );
-      setUnreadCount((count) => Math.max(0, count - 1));
-      try {
-        const res = await fetch(
-          `/api/notifications/${encodeURIComponent(notification.id)}`,
-          { method: "PATCH" },
-        );
-        if (!res.ok) throw new Error("Failed to mark notification as read");
-      } catch {
-        setError("Couldn't update notification.");
-        void load({ silent: true });
-      } finally {
-        setBusyId(null);
-      }
-    }
+    // Navigate immediately; marking read is optimistic and syncs in the
+    // background so taps from the bell never wait on the network.
     if (notification.href) router.push(notification.href);
+    if (!notification.readAt && busyId !== notification.id) {
+      setBusyId(notification.id);
+      void markNotificationRead(notification.id).finally(() => {
+        setBusyId(null);
+      });
+    }
   };
 
-  const markAllRead = async () => {
+  const markAllRead = () => {
     if (busyAll || unreadCount === 0) return;
-    const previous = notifications;
-    const previousUnread = unreadCount;
-    const readAt = new Date().toISOString();
     setBusyAll(true);
-    setError(null);
-    setNotifications((items) =>
-      items.map((item) => (item.readAt ? item : { ...item, readAt })),
-    );
-    setUnreadCount(0);
-    try {
-      const res = await fetch("/api/notifications/read-all", {
-        method: "POST",
-      });
-      if (!res.ok) throw new Error("Failed to mark all as read");
-    } catch {
-      setNotifications(previous);
-      setUnreadCount(previousUnread);
-      setError("Couldn't mark all as read.");
-    } finally {
+    void markAllNotificationsRead().finally(() => {
       setBusyAll(false);
-    }
+    });
   };
 
   return (
@@ -305,7 +247,7 @@ export function NotificationsPopover() {
               </span>
               <button
                 type="button"
-                onClick={() => void load()}
+                onClick={() => void loadNotifications({ force: true })}
                 className="shrink-0 rounded-full px-2 py-1 text-[11px] font-semibold hover:bg-destructive/10"
               >
                 Retry
@@ -349,7 +291,7 @@ export function NotificationsPopover() {
                   <li key={notification.id}>
                     <button
                       type="button"
-                      onClick={() => void markRead(notification)}
+                      onClick={() => markRead(notification)}
                       disabled={busyId === notification.id}
                       className={cn(
                         "flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:bg-muted/50 focus-visible:outline-none disabled:opacity-60",

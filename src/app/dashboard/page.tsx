@@ -59,6 +59,7 @@ export default function DashboardPage() {
     removeMeal,
     refetch,
     toggleExercise,
+    applySavedMeal,
     busyExerciseIds,
   } = useDashboardData(selectedDate);
   const { preferences, isLoading: preferencesLoading } = useUserPreferences();
@@ -166,7 +167,7 @@ export default function DashboardPage() {
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
       <div
         data-skeleton-root="dashboard"
-        className="mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col gap-3 overflow-y-auto px-0 pb-28 sm:gap-4 lg:overflow-hidden lg:pb-0"
+        className="mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col gap-3 overflow-y-auto px-0 pb-28 sm:gap-4 lg:pb-0 xl:overflow-hidden"
       >
         <div className="grid shrink-0 grid-cols-1 items-center gap-2.5 border-b border-border/60 pb-3 lg:grid-cols-[1fr_auto_1fr]">
           <h1 className="sr-only">Dashboard</h1>
@@ -264,10 +265,27 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:gap-6">
+      {data && (
+        <div className="shrink-0">
+          <DailyProgressPanel
+            caloriesConsumed={caloriesConsumed}
+            caloriesTarget={data.stats.targets.calories}
+            plannedCalories={data.stats.plannedCaloriesToday}
+            meals={mealStatuses}
+            exerciseDuration={exerciseDuration}
+            exerciseCompleted={exerciseCompleted}
+            exerciseTotal={exerciseTotal}
+            weeklyDays={data.weeklyData}
+            weeklyTargetCalories={data.stats.targets.calories}
+            selectedDateKey={selectedDateKey}
+          />
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-12 xl:gap-6 xl:overflow-y-auto xl:pr-1">
         {/* Meals timeline */}
-        <section className="order-2 flex min-w-0 flex-col lg:order-1 lg:col-span-7 lg:min-h-0">
-          <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4">
+        <section className="flex min-w-0 flex-col xl:col-span-6">
+          <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4 xl:sticky xl:top-0 xl:z-10 xl:bg-background">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Today&apos;s log
@@ -288,7 +306,7 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 lg:overflow-y-auto lg:pr-1">
+          <div>
             <div>
               {enabledMealSlots.map(({ label, slot, icon: SlotIcon }, index) => {
                 const slotMeals = mealGroups[label];
@@ -366,6 +384,7 @@ export default function DashboardPage() {
                                   image: meal.image,
                                   completed: meal.completed,
                                   calories: meal.calories,
+                                  macros: meal.macros,
                                   timestamp: meal.timestamp,
                                   reviewedAt: meal.reviewedAt,
                                 }}
@@ -383,22 +402,30 @@ export default function DashboardPage() {
                           </div>
                         </>
                       ) : (
-                        <div className="flex h-8 items-center lg:h-9">
-                          <button
-                            type="button"
-                            onClick={() => openCreate(slot)}
-                            className="group/add flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-border/70 px-3 py-1.5 text-left text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/[0.03] hover:text-foreground sm:py-2"
-                          >
-                            <span className="flex items-center gap-2">
-                              <Plus className="size-3.5" />
-                              {isFutureDate ? "Plan" : "Log"}{" "}
-                              {label.toLowerCase()}
+                        <button
+                          type="button"
+                          onClick={() => openCreate(slot)}
+                          className="group/add flex min-h-[111px] w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-border/70 bg-muted/10 p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.03] sm:min-h-[86px] sm:p-3.5"
+                        >
+                          <span className="flex min-w-0 items-center gap-3">
+                            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-dashed border-border/70 bg-background/60 text-muted-foreground transition-colors group-hover/add:border-primary/40 group-hover/add:text-primary sm:size-14">
+                              <Plus className="size-4 sm:size-5" />
                             </span>
-                            <span className="text-[11px] text-muted-foreground">
-                              empty
+                            <span className="min-w-0">
+                              <span className="block truncate text-sm font-semibold text-foreground/80 transition-colors group-hover/add:text-foreground">
+                                {isFutureDate ? "Plan" : "Log"}{" "}
+                                {label.toLowerCase()}
+                              </span>
+                              <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                                Nothing{" "}
+                                {isFutureDate ? "planned" : "logged"} yet
+                              </span>
                             </span>
-                          </button>
-                        </div>
+                          </span>
+                          <span className="hidden shrink-0 rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline">
+                            empty
+                          </span>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -408,88 +435,77 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Side rail: mobile order is progress first, meals second, exercise third */}
-        <aside className="contents lg:order-2 lg:flex lg:min-w-0 lg:min-h-0 lg:col-span-5 lg:flex-col lg:gap-5 lg:overflow-y-auto lg:pr-1">
-          <div className="order-1 min-w-0">
-            {data && (
-              <DailyProgressPanel
-                caloriesConsumed={caloriesConsumed}
-                caloriesTarget={data.stats.targets.calories}
-                plannedCalories={data.stats.plannedCaloriesToday}
-                meals={mealStatuses}
-                exerciseDuration={exerciseDuration}
-                exerciseCompleted={exerciseCompleted}
-                exerciseTotal={exerciseTotal}
-                weeklyDays={data.weeklyData}
-                weeklyTargetCalories={data.stats.targets.calories}
-                selectedDateKey={selectedDateKey}
-              />
-            )}
-          </div>
-
-          <section className="order-3 min-w-0">
-            <div className="mb-3 flex items-end justify-between gap-3 border-b border-border/60 pb-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                  Movement
-                </p>
-                <h2 className="mt-1 flex items-center gap-2 font-heading text-lg font-semibold tracking-tight sm:text-xl">
-                  <Dumbbell className="size-4 text-amber-500" />
-                  Exercise
-                </h2>
-              </div>
-              <div className="text-right">
-                <p className="text-xs text-muted-foreground">
-                  {exerciseDuration} min planned
-                </p>
-                {exercisePlan?.planName && (
-                  <p className="mt-0.5 max-w-[180px] truncate text-[11px] text-muted-foreground/80">
-                    {exercisePlan.planName}
-                  </p>
-                )}
-              </div>
+        {/* Exercise column, beside Meals on desktop */}
+        <section className="flex min-w-0 flex-col xl:col-span-6">
+          <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4 xl:sticky xl:top-0 xl:z-10 xl:bg-background">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Movement
+              </p>
+              <h2 className="mt-1 flex items-center gap-2 font-heading text-xl font-semibold tracking-tight sm:text-2xl">
+                <Dumbbell className="size-4 text-amber-500" />
+                Exercise
+              </h2>
             </div>
-            {!exercisePlan?.planId ? (
-              <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
-                <p className="text-sm text-muted-foreground">
-                  No active exercise plan yet.
+            <div className="text-right">
+              <p className="text-sm font-medium tabular-nums">
+                {exerciseDuration} min planned
+              </p>
+              {exercisePlan?.planName && (
+                <p className="mt-0.5 max-w-[180px] truncate text-[11px] text-muted-foreground">
+                  {exercisePlan.planName}
                 </p>
-                <Button
-                  asChild
-                  variant="outline"
-                  size="sm"
-                  className="mt-3 rounded-full"
-                >
-                  <Link href="/dashboard/exercise-plans">
-                    Set up a plan
-                    <ArrowRight className="size-3.5" />
-                  </Link>
-                </Button>
-              </div>
-            ) : exercises.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
-                <p className="text-sm text-muted-foreground">
-                  Rest day — nothing scheduled in {exercisePlan.planName}.
-                </p>
-                <Link
-                  href="/dashboard/exercise-plans"
-                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
-                >
-                  View plan
+              )}
+            </div>
+          </div>
+          {!exercisePlan?.planId ? (
+            <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                No active exercise plan yet.
+              </p>
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="mt-3 rounded-full"
+              >
+                <Link href="/dashboard/exercise-plans">
+                  Set up a plan
                   <ArrowRight className="size-3.5" />
                 </Link>
-              </div>
-            ) : (
+              </Button>
+            </div>
+          ) : exercises.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
+              <p className="text-sm text-muted-foreground">
+                Rest day — nothing scheduled in {exercisePlan.planName}.
+              </p>
+              <Link
+                href="/dashboard/exercise-plans"
+                className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                View plan
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </div>
+          ) : (
+            <div>
               <div
                 className={cn(
-                  "grid grid-cols-1 gap-3 lg:flex lg:flex-col",
-                  exercises.length > 1 && "min-[480px]:grid-cols-2",
+                  "grid grid-cols-1 gap-2",
+                  exercises.length > 1 &&
+                    "min-[480px]:grid-cols-2 lg:flex lg:flex-col",
                 )}
               >
                 {exercises.map((item) => (
                   <div key={item.id} className="min-w-0 [&>*]:h-full">
                     <ExerciseCard
                       item={item}
+                      href={
+                        item.exercise
+                          ? `/dashboard/exercise-plans?exercise=${encodeURIComponent(item.exercise.id)}&from=dashboard&date=${encodeURIComponent(selectedDateKey)}`
+                          : undefined
+                      }
                       busy={busyExerciseIds.has(item.id)}
                       onToggleComplete={() => {
                         if (exercisePlan.planId) {
@@ -504,9 +520,9 @@ export default function DashboardPage() {
                   </div>
                 ))}
               </div>
-            )}
-          </section>
-        </aside>
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Mobile floating + */}
@@ -532,8 +548,8 @@ export default function DashboardPage() {
         allowedSlots={preferencesLoading ? undefined : preferences.mealSlots}
         initialDraft={editingEntry}
         editingId={editingEntry?.id ?? null}
-        onCommitted={() => {
-          void refetch();
+        onCommitted={(saved) => {
+          applySavedMeal(saved);
         }}
       />
 
@@ -543,8 +559,8 @@ export default function DashboardPage() {
           if (!open) setReceiptEntry(null);
         }}
         entry={receiptEntry}
-        onSaved={() => {
-          void refetch();
+        onSaved={(updated) => {
+          applySavedMeal(updated);
         }}
       />
 

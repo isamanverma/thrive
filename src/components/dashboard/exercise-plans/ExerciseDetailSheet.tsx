@@ -1,7 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, ExternalLink, RefreshCw } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  ExternalLink,
+  RefreshCw,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +16,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { fetchExerciseDetail } from "@/lib/exerciseCatalogClient";
+import {
+  fetchExerciseDetail,
+  peekExerciseDetail,
+} from "@/lib/exerciseCatalogClient";
 import { formatExerciseLabel } from "@/lib/exerciseLabels";
 import {
   EXERCISE_MEDIA_ATTRIBUTION,
@@ -23,15 +31,22 @@ export interface ExerciseDetailSheetProps {
   exercise: ExerciseSummary | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onBack?: () => void;
+  backLabel?: string;
 }
 
 export function ExerciseDetailSheet({
   exercise,
   open,
   onOpenChange,
+  onBack,
+  backLabel = "Back",
 }: ExerciseDetailSheetProps) {
-  const [detail, setDetail] = useState<ExerciseDetail | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const initialDetail = exercise?.id
+    ? peekExerciseDetail(exercise.id)
+    : null;
+  const [detail, setDetail] = useState<ExerciseDetail | null>(initialDetail);
+  const [isLoading, setIsLoading] = useState(initialDetail === null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [gifFailed, setGifFailed] = useState(false);
@@ -47,6 +62,7 @@ export function ExerciseDetailSheet({
         if (!active) return;
         setDetail(result);
         setError(null);
+        setGifFailed(false);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -83,6 +99,16 @@ export function ExerciseDetailSheet({
         className="flex w-full flex-col gap-0 overflow-hidden p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
       >
         <SheetHeader className="shrink-0 gap-1.5 border-b border-border/60 p-6 pr-14 text-left">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="-ml-1 mb-0.5 inline-flex w-fit items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            >
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              {backLabel}
+            </button>
+          )}
           <p className="text-xs text-muted-foreground">
             {formatExerciseLabel(exercise.bodyPart)} · Target:{" "}
             {formatExerciseLabel(exercise.target)} ·{" "}

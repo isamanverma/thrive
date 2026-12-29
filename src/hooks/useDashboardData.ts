@@ -57,6 +57,16 @@ export interface DashboardData {
   stats: DashboardStats;
 }
 
+const SLOT_TYPE: Record<
+  MealEntryView["slot"],
+  DashboardMeal["type"]
+> = {
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  snack: "Snack",
+  dinner: "Dinner",
+};
+
 const EMPTY_EXERCISE: DashboardExercise = {
   planId: null,
   planName: null,
@@ -82,6 +92,81 @@ function getOverviewCache(): Map<string, OverviewCacheEntry> | null {
     win.__thriveOverviewCache = new Map();
   }
   return win.__thriveOverviewCache;
+}
+
+function deriveStats(
+  meals: DashboardMeal[],
+  base: DashboardStats,
+): DashboardStats {
+  const completed = meals.filter((meal) => meal.completed);
+  const caloriesConsumed = completed.reduce(
+    (sum, meal) => sum + meal.calories,
+    0,
+  );
+  const plannedCalories = meals
+    .filter((meal) => !meal.completed)
+    .reduce((sum, meal) => sum + meal.calories, 0);
+  const target = base.targets.calories;
+  return {
+    ...base,
+    mealCompletionRate:
+      meals.length > 0
+        ? Math.round((completed.length / meals.length) * 100)
+        : 0,
+    totalCaloriesToday: caloriesConsumed,
+    caloriesConsumedToday: caloriesConsumed,
+    plannedCaloriesToday: plannedCalories,
+    caloriesRemaining: Math.max(0, target - caloriesConsumed),
+  };
+}
+
+function withMeals(
+  data: DashboardData,
+  dateKey: string,
+  updateMeals: (meals: DashboardMeal[]) => DashboardMeal[],
+): DashboardData {
+  const todayMeals = updateMeals(data.todayMeals);
+  const stats = deriveStats(todayMeals, data.stats);
+  const weeklyData = data.weeklyData.map((day) =>
+    day.date === dateKey
+      ? { ...day, caloriesConsumed: stats.caloriesConsumedToday }
+      : day,
+  );
+  return { ...data, todayMeals, stats, weeklyData };
+}
+
+function toDashboardMeal(entry: MealEntryView): DashboardMeal {
+  return {
+    ...entry,
+    name: entry.title,
+    type: SLOT_TYPE[entry.slot] ?? "Snack",
+    image: entry.visualUrl ?? "",
+    calories: entry.macros.calories,
+  };
+}
+
+/** Keep the cached dashboard in sync after a toggle on another page. */
+export function patchCachedExerciseCompletion(
+  dateKey: string,
+  itemId: string,
+  completed: boolean,
+): void {
+  const cache = getOverviewCache();
+  const cached = cache?.get(dateKey);
+  if (!cache || !cached) return;
+  if (!cached.data.exercise.items.some((item) => item.id === itemId)) return;
+  cache.set(dateKey, {
+    ...cached,
+    data: {
+      ...cached.data,
+      exercise: {
+        ...cached.data.exercise,
+        items: cached.data.exercise.items.map((item) =>
+          item.id === itemId ? { ...item, completed } : item,
+        ),
+      },
+    },
+  });
 }
 
 async function fetchOverviewData(
@@ -114,12 +199,18 @@ async function fetchOverviewData(
 export function useDashboardData(date: Date) {
   const dateKey = toLocalDateKey(date);
   const cachedAtMount = getOverviewCache()?.get(dateKey)?.data ?? null;
-  const [data, setData] = useState<DashboardData | null>(cachedAtMount);
+  const [data, setDataState] = useState<DashboardData | null>(cachedAtMount);
   const [loading, setLoading] = useState(!cachedAtMount);
   const [error, setError] = useState<string | null>(null);
   const [busyExerciseIds, setBusyExerciseIds] = useState<Set<string>>(
     () => new Set(),
   );
+  const dataRef = useRef<DashboardData | null>(cachedAtMount);
+  const dataDateKeyRef = useRef<string | null>(
+    cachedAtMount ? dateKey : null,
+  );
+  const dateKeyRef = useRef(dateKey);
+  dateKeyRef.current = dateKey;
   const busyExerciseRef = useRef<Set<string>>(new Set());
   const requestSeqRef = useRef(0);
 
@@ -131,29 +222,73 @@ export function useDashboardData(date: Date) {
     setBusyExerciseIds(next);
   }, []);
 
+  const commitData = useCallback((next: DashboardData | null, forDateKey: string) => {
+    dataRef.current = next;
+    dataDateKeyRef.current = next ? forDateKey : null;
+    setDataState(next);
+  }, []);
+
+  /** Update the rendered dashboard and its SPA cache atomically. */
+  const updateOptimistically = useCallback(
+    (
+      updater: (current: DashboardData) => DashboardData,
+      forDateKey: string = dateKeyRef.current,
+    ) => {
+      const current = dataRef.current;
+      if (!current || dataDateKeyRef.current !== forDateKey) return;
+      // Invalidate any in-flight overview response that predates this local
+      // change so a slow revalidation can't overwrite the optimistic state.
+      requestSeqRef.current += 1;
+      const next = updater(current);
+      dataRef.current = next;
+      setDataState(next);
+      const cache = getOverviewCache();
+      const cached = cache?.get(forDateKey);
+      cache?.set(forDateKey, {
+        data: next,
+        ts: cached?.ts ?? Date.now(),
+      });
+    },
+    [],
+  );
+
   const fetchDashboard = useCallback(
     async (showLoader = true, options?: { force?: boolean }) => {
+      const targetDateKey = dateKey;
       const requestId = ++requestSeqRef.current;
       const cache = getOverviewCache();
-      const cached = cache?.get(dateKey);
+      const cached = cache?.get(targetDateKey);
       if (showLoader) {
         if (cached) {
           // Show cached dashboard immediately; revalidate silently below.
-          setData(cached.data);
+          commitData(cached.data, targetDateKey);
           setLoading(false);
         } else {
+          if (dataDateKeyRef.current !== targetDateKey) {
+            commitData(null, targetDateKey);
+          }
           setLoading(true);
         }
       }
       setError(null);
 
       try {
-        const json = await fetchOverviewData(dateKey, options);
-        if (requestId !== requestSeqRef.current) return;
-        setData(json);
-        cache?.set(dateKey, { data: json, ts: Date.now() });
+        const json = await fetchOverviewData(targetDateKey, options);
+        if (
+          requestId !== requestSeqRef.current ||
+          targetDateKey !== dateKeyRef.current
+        ) {
+          return;
+        }
+        commitData(json, targetDateKey);
+        cache?.set(targetDateKey, { data: json, ts: Date.now() });
       } catch (err) {
-        if (requestId !== requestSeqRef.current) return;
+        if (
+          requestId !== requestSeqRef.current ||
+          targetDateKey !== dateKeyRef.current
+        ) {
+          return;
+        }
         const message = err instanceof Error ? err.message : "Unknown error";
         setError(message);
       } finally {
@@ -162,7 +297,7 @@ export function useDashboardData(date: Date) {
         }
       }
     },
-    [dateKey],
+    [commitData, dateKey],
   );
 
   useEffect(() => {
@@ -173,40 +308,68 @@ export function useDashboardData(date: Date) {
     await fetchDashboard(false, { force: true });
   }, [fetchDashboard]);
 
+  const applySavedMeal = useCallback(
+    (entry: MealEntryView) => {
+      updateOptimistically((current) =>
+        withMeals(current, dateKeyRef.current, (meals) => {
+          const without = meals.filter((meal) => meal.id !== entry.id);
+          if (entry.date !== dateKeyRef.current) return without;
+          return [...without, toDashboardMeal(entry)];
+        }),
+      );
+    },
+    [updateOptimistically],
+  );
+
   const applyOptimisticToggle = useCallback(
     (mealId: string, completed: boolean) => {
-      setData((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          todayMeals: prev.todayMeals.map((meal) =>
+      updateOptimistically((current) =>
+        withMeals(current, dateKeyRef.current, (meals) =>
+          meals.map((meal) =>
             meal.id === mealId ? { ...meal, completed } : meal,
           ),
-        };
-      });
+        ),
+      );
     },
-    [],
+    [updateOptimistically],
+  );
+
+  const removeMealsOptimistically = useCallback(
+    (ids: string[]) => {
+      const idSet = new Set(ids);
+      updateOptimistically((current) =>
+        withMeals(current, dateKeyRef.current, (meals) =>
+          meals.filter((meal) => !idSet.has(meal.id)),
+        ),
+      );
+    },
+    [updateOptimistically],
   );
 
   const { toggle: toggleMealMutation, remove: removeMealMutation } =
     useMealMutations({
-      onChanged: async () => {
-        await fetchDashboard(false, { force: true });
-      },
+      onUpdated: applySavedMeal,
       onToggleStart: applyOptimisticToggle,
       onToggleError: applyOptimisticToggle,
+      onRemoveStart: removeMealsOptimistically,
+      onRemoveError: () => {
+        // Revalidate in the background to restore any removed rows.
+        void fetchDashboard(false, { force: true });
+      },
     });
 
   const toggleMeal = useCallback(
     async (mealId: string): Promise<boolean> => {
-      const current = data?.todayMeals.find((meal) => meal.id === mealId);
+      const current = dataRef.current?.todayMeals.find(
+        (meal) => meal.id === mealId,
+      );
       if (!current) return false;
       return toggleMealMutation(mealId, !current.completed, {
         title: current.name,
         slotLabel: current.type,
       });
     },
-    [data, toggleMealMutation],
+    [toggleMealMutation],
   );
 
   const removeMeal = useCallback(
@@ -218,60 +381,64 @@ export function useDashboardData(date: Date) {
     async (planId: string, itemId: string, completed: boolean) => {
       if (busyExerciseRef.current.has(itemId)) return;
       setExerciseBusy(itemId, true);
-      setData((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          exercise: {
-            ...prev.exercise,
-            items: prev.exercise.items.map((item) =>
-              item.id === itemId ? { ...item, completed } : item,
-            ),
-          },
-        };
-      });
+      setError(null);
+      // Optimistic: flip the row immediately (state + SPA cache), keep the
+      // server sync silent.
+      updateOptimistically((current) => ({
+        ...current,
+        exercise: {
+          ...current.exercise,
+          items: current.exercise.items.map((item) =>
+            item.id === itemId ? { ...item, completed } : item,
+          ),
+        },
+      }));
 
       try {
         await updateExercisePlanItem(planId, itemId, {
           completed,
           date: dateKey,
         });
-        await fetchDashboard(false, { force: true });
       } catch (err) {
         logger.warn("dashboard", "Failed to toggle exercise item", err);
         const message =
           err instanceof Error ? err.message : "Failed to update exercise";
-        setData((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            exercise: {
-              ...prev.exercise,
-              items: prev.exercise.items.map((item) =>
-                item.id === itemId
-                  ? { ...item, completed: !completed }
-                  : item,
-              ),
-            },
-          };
-        });
-        await fetchDashboard(false, { force: true });
+        updateOptimistically((current) => ({
+          ...current,
+          exercise: {
+            ...current.exercise,
+            items: current.exercise.items.map((item) =>
+              item.id === itemId
+                ? { ...item, completed: !completed }
+                : item,
+            ),
+          },
+        }));
         setError(message);
       } finally {
         setExerciseBusy(itemId, false);
       }
     },
-    [fetchDashboard, setExerciseBusy, dateKey],
+    [setExerciseBusy, dateKey, updateOptimistically],
   );
 
+  // Avoid one frame of the previous date's data when navigating dates before
+  // the fetch effect commits the new state.
+  const dateMatches = dataDateKeyRef.current === dateKey;
+  const viewData = dateMatches
+    ? data
+    : (getOverviewCache()?.get(dateKey)?.data ?? null);
+  const viewLoading = dateMatches ? loading : viewData === null;
+
   return {
-    data,
-    loading,
-    error,
+    data: viewData,
+    loading: viewLoading,
+    error: dateMatches ? error : null,
     refetch,
     toggleMeal,
     removeMeal,
     toggleExercise,
+    applySavedMeal,
     busyExerciseIds,
   };
 }

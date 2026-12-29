@@ -2,29 +2,85 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { fetchExerciseLibrary } from "@/lib/exerciseCatalogClient";
+import {
+  fetchExerciseLibrary,
+  type ExerciseLibraryResponse,
+} from "@/lib/exerciseCatalogClient";
 import type {
   ExerciseFacets,
   ExerciseSummary,
 } from "@/lib/exerciseTypes";
 
 const SEARCH_DEBOUNCE_MS = 250;
+const LIBRARY_CACHE_TTL_MS = 5 * 60 * 1000;
+const LIBRARY_CACHE_MAX_ENTRIES = 60;
 const EMPTY_FACETS: ExerciseFacets = {
   bodyParts: [],
   equipments: [],
   targets: [],
 };
 
+interface LibraryCacheEntry {
+  ts: number;
+  data: ExerciseLibraryResponse;
+}
+
+const libraryCache = new Map<string, LibraryCacheEntry>();
+
+function libraryKey(
+  query: string,
+  bodyPart: string,
+  equipment: string,
+  target: string,
+  limit: number,
+  offset: number,
+): string {
+  return [
+    query.trim().toLowerCase(),
+    bodyPart,
+    equipment,
+    target,
+    limit,
+    offset,
+  ].join("|");
+}
+
+function getCachedLibrary(key: string): ExerciseLibraryResponse | null {
+  const entry = libraryCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > LIBRARY_CACHE_TTL_MS) {
+    libraryCache.delete(key);
+    return null;
+  }
+  return entry.data;
+}
+
+function setCachedLibrary(key: string, data: ExerciseLibraryResponse) {
+  libraryCache.delete(key);
+  libraryCache.set(key, { ts: Date.now(), data });
+  if (libraryCache.size > LIBRARY_CACHE_MAX_ENTRIES) {
+    const oldest = libraryCache.keys().next().value;
+    if (oldest !== undefined) libraryCache.delete(oldest);
+  }
+}
+
 export function useExerciseLibrary(limit = 24) {
+  const [initialCache] = useState(() =>
+    getCachedLibrary(libraryKey("", "", "", "", limit, 0)),
+  );
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [bodyPart, setBodyPart] = useState("");
   const [equipment, setEquipment] = useState("");
   const [target, setTarget] = useState("");
-  const [items, setItems] = useState<ExerciseSummary[]>([]);
-  const [total, setTotal] = useState(0);
-  const [facets, setFacets] = useState<ExerciseFacets>(EMPTY_FACETS);
-  const [isLoading, setIsLoading] = useState(true);
+  const [items, setItems] = useState<ExerciseSummary[]>(
+    () => initialCache?.exercises ?? [],
+  );
+  const [total, setTotal] = useState(() => initialCache?.total ?? 0);
+  const [facets, setFacets] = useState<ExerciseFacets>(
+    () => initialCache?.facets ?? EMPTY_FACETS,
+  );
+  const [isLoading, setIsLoading] = useState(initialCache === null);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -36,6 +92,17 @@ export function useExerciseLibrary(limit = 24) {
   }, [query]);
 
   useEffect(() => {
+    const key = libraryKey(debouncedQuery, bodyPart, equipment, target, limit, 0);
+    const cached = getCachedLibrary(key);
+    if (cached) {
+      setItems(cached.exercises);
+      setTotal(cached.total);
+      setFacets(cached.facets);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
+
     const controller = new AbortController();
     let active = true;
     setIsLoading(true);
@@ -52,6 +119,7 @@ export function useExerciseLibrary(limit = 24) {
     })
       .then((response) => {
         if (!active) return;
+        setCachedLibrary(key, response);
         setItems(response.exercises);
         setTotal(response.total);
         setFacets(response.facets);
@@ -86,7 +154,18 @@ export function useExerciseLibrary(limit = 24) {
         limit,
         offset: items.length,
       });
-      setItems((previous) => [...previous, ...response.exercises]);
+      const combined = [...items, ...response.exercises];
+      setCachedLibrary(
+        libraryKey(debouncedQuery, bodyPart, equipment, target, limit, 0),
+        {
+          exercises: combined,
+          total: response.total,
+          limit,
+          offset: 0,
+          facets: response.facets,
+        },
+      );
+      setItems(combined);
       setTotal(response.total);
       setFacets(response.facets);
     } catch (err: unknown) {
@@ -97,7 +176,7 @@ export function useExerciseLibrary(limit = 24) {
       loadingMoreRef.current = false;
       setIsLoadingMore(false);
     }
-  }, [bodyPart, debouncedQuery, equipment, items.length, limit, target, total]);
+  }, [bodyPart, debouncedQuery, equipment, items, limit, target, total]);
 
   const resetFilters = useCallback(() => {
     setQuery("");

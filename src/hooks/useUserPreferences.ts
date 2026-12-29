@@ -1,5 +1,7 @@
+"use client";
+
 import { logger } from "@/lib/logger";
-import { useState, useEffect, useCallback } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import {
   MEAL_SLOT_OPTIONS,
   isThemeOption,
@@ -27,6 +29,29 @@ const DEFAULT_PREFERENCES: UserPreferences = {
 
 const PREFS_CACHE_KEY = "user_prefs_cache";
 const PREFS_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+interface PreferencesSnapshot {
+  preferences: UserPreferences;
+  isLoading: boolean;
+}
+
+// Module-level store shared by every useUserPreferences consumer in the app.
+// One fetch per page load, synchronous cache hydration, and optimistic PATCH
+// updates broadcast to AppSidebar, PreferencesSync, Settings, Dashboard, etc.
+let snapshot: PreferencesSnapshot = {
+  preferences: DEFAULT_PREFERENCES,
+  isLoading: true,
+};
+const SERVER_SNAPSHOT: PreferencesSnapshot = {
+  preferences: DEFAULT_PREFERENCES,
+  isLoading: true,
+};
+const listeners = new Set<() => void>();
+let initialized = false;
+let loadStarted = false;
+let inflightLoad: Promise<UserPreferences | null> | null = null;
+let updateSeq = 0;
+let updateQueue: Promise<boolean> = Promise.resolve(true);
 
 function normalizePreferences(data: Partial<UserPreferences>): UserPreferences {
   return {
@@ -77,13 +102,38 @@ function setCachedPreferences(prefs: UserPreferences) {
       JSON.stringify({ ts: Date.now(), data: prefs }),
     );
   } catch {
-    // ignore
+    // Ignore storage failures (private mode / quota).
   }
 }
 
-let inflightLoad: Promise<UserPreferences | null> | null = null;
+function emit() {
+  listeners.forEach((listener) => listener());
+}
 
-async function fetchPreferences(): Promise<UserPreferences | null> {
+function setSnapshot(next: PreferencesSnapshot) {
+  snapshot = next;
+  emit();
+}
+
+function ensureInitialized() {
+  if (initialized) return;
+  initialized = true;
+  const cached = getCachedPreferences();
+  if (cached) {
+    snapshot = { preferences: cached, isLoading: false };
+  }
+}
+
+function getClientSnapshot(): PreferencesSnapshot {
+  ensureInitialized();
+  return snapshot;
+}
+
+function getServerSnapshot(): PreferencesSnapshot {
+  return SERVER_SNAPSHOT;
+}
+
+async function fetchPreferencesFromServer(): Promise<UserPreferences | null> {
   if (typeof window === "undefined") return null;
   if (inflightLoad) return inflightLoad;
 
@@ -109,65 +159,135 @@ async function fetchPreferences(): Promise<UserPreferences | null> {
   return request;
 }
 
-export function useUserPreferences() {
-  const [preferences, setPreferences] = useState<UserPreferences>(() => {
-    // Hydrate from sessionStorage immediately to avoid loading state flash
-    return getCachedPreferences() ?? DEFAULT_PREFERENCES;
+function ensureLoaded() {
+  if (loadStarted || typeof window === "undefined") return;
+  loadStarted = true;
+  const seqAtStart = updateSeq;
+  void fetchPreferencesFromServer().then((prefs) => {
+    if (prefs && updateSeq === seqAtStart) {
+      setSnapshot({ preferences: prefs, isLoading: false });
+    } else if (prefs) {
+      // A newer optimistic update is already applied; keep it.
+      setSnapshot({ ...snapshot, isLoading: false });
+    } else {
+      setSnapshot({ ...snapshot, isLoading: false });
+      loadStarted = false;
+    }
   });
-  const [isLoading, setIsLoading] = useState(() => !getCachedPreferences());
+}
 
-  useEffect(() => {
-    let active = true;
-    // Always revalidate with the server so changes made on another page
-    // (e.g. Settings) are picked up immediately.
-    fetchPreferences()
-      .then((prefs) => {
-        if (active && prefs) setPreferences(prefs);
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+function subscribe(listener: () => void): () => void {
+  ensureInitialized();
+  listeners.add(listener);
+  ensureLoaded();
+  return () => {
+    listeners.delete(listener);
+  };
+}
 
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    const prefs = await fetchPreferences();
-    if (prefs) setPreferences(prefs);
-    setIsLoading(false);
-    return prefs;
-  }, []);
+function valuesEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return (
+      a.length === b.length && a.every((item, index) => Object.is(item, b[index]))
+    );
+  }
+  return false;
+}
 
-  const updatePreferences = useCallback(
-    async (updates: Partial<UserPreferences>): Promise<boolean> => {
-      try {
-        const res = await fetch("/api/user/preferences", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(updates),
-        });
-        if (!res.ok) {
-          const errorData = await res.json().catch(() => ({}));
-          logger.warn(
-            "preferences",
-            `Failed to update preferences: ${errorData.error ?? res.statusText}`,
-          );
-          return false;
-        }
-        const data = await res.json();
-        const prefs = normalizePreferences(data);
-        setPreferences(prefs);
-        setCachedPreferences(prefs);
-        return true;
-      } catch (error) {
-        logger.warn("preferences", "Failed to update preferences", error);
-        return false;
+async function sendPatch(
+  updates: Partial<UserPreferences>,
+): Promise<UserPreferences | null> {
+  try {
+    const res = await fetch("/api/user/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    });
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      logger.warn(
+        "preferences",
+        `Failed to update preferences: ${errorData.error ?? res.statusText}`,
+      );
+      return null;
+    }
+    const data = await res.json();
+    return normalizePreferences(data);
+  } catch (error) {
+    logger.warn("preferences", "Failed to update preferences", error);
+    return null;
+  }
+}
+
+async function updatePreferences(
+  updates: Partial<UserPreferences>,
+): Promise<boolean> {
+  ensureInitialized();
+  const previous = snapshot.preferences;
+  const optimistic = normalizePreferences({ ...previous, ...updates });
+  const seq = ++updateSeq;
+  snapshot = { ...snapshot, preferences: optimistic };
+  setCachedPreferences(optimistic);
+  emit();
+
+  const run = updateQueue.then(async () => {
+    const serverPrefs = await sendPatch(updates);
+    if (serverPrefs) {
+      if (seq === updateSeq) {
+        snapshot = { ...snapshot, preferences: serverPrefs };
+        setCachedPreferences(serverPrefs);
+        emit();
       }
-    },
-    [],
-  );
+      return true;
+    }
 
-  return { preferences, isLoading, updatePreferences, refresh };
+    // Failed: roll back the fields this call touched (unless a newer update
+    // already changed that field to something else).
+    const current = snapshot.preferences;
+    const reverted: UserPreferences = { ...current };
+    for (const key of Object.keys(updates) as Array<keyof UserPreferences>) {
+      if (valuesEqual(current[key], optimistic[key])) {
+        Object.assign(reverted, { [key]: previous[key] });
+      }
+    }
+    snapshot = {
+      ...snapshot,
+      preferences: normalizePreferences(reverted),
+    };
+    setCachedPreferences(snapshot.preferences);
+    emit();
+    return false;
+  });
+
+  updateQueue = run.catch(() => false);
+  return run;
+}
+
+async function refreshPreferences(): Promise<UserPreferences | null> {
+  ensureInitialized();
+  const seqAtStart = updateSeq;
+  setSnapshot({ ...snapshot, isLoading: true });
+  const prefs = await fetchPreferencesFromServer();
+  if (prefs && updateSeq === seqAtStart) {
+    setSnapshot({ preferences: prefs, isLoading: false });
+  } else {
+    setSnapshot({ ...snapshot, isLoading: false });
+  }
+  return prefs;
+}
+
+export function useUserPreferences() {
+  const state = useSyncExternalStore(
+    subscribe,
+    getClientSnapshot,
+    getServerSnapshot,
+  );
+  const refresh = useCallback(() => refreshPreferences(), []);
+  return {
+    preferences: state.preferences,
+    isLoading: state.isLoading,
+    updatePreferences,
+    refresh,
+  };
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { patchCachedExerciseCompletion } from "@/hooks/useDashboardData";
 import { logger } from "@/lib/logger";
 import { exerciseWeekKeys, normalizeExerciseDay } from "@/lib/exercisePlans";
 import { addDays } from "@/lib/mealDate";
@@ -10,6 +11,7 @@ import {
   createExercisePlanFromTemplate,
   deleteExercisePlan,
   fetchExercisePlans,
+  peekCachedExercisePlans,
   setCachedExercisePlans,
   toggleExercisePlanItem,
   updateExercisePlan,
@@ -105,22 +107,36 @@ function prefetchNeighborWeeks(dateKey: string): void {
 }
 
 export function useExercisePlansData(referenceDateKey?: string) {
-  const [plans, setPlans] = useState<ExercisePlanView[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [initialCachedPlans] = useState<ExercisePlanView[] | null>(() => {
+    const cached = peekCachedExercisePlans(referenceDateKey, {
+      memoryOnly: true,
+    });
+    return cached ? sortPlans(cached) : null;
+  });
+  const [plans, setPlans] = useState<ExercisePlanView[]>(
+    initialCachedPlans ?? [],
+  );
+  const [isLoading, setIsLoading] = useState(initialCachedPlans === null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
-  const hasLoadedRef = useRef(false);
+  const hasLoadedRef = useRef(initialCachedPlans !== null);
   const plansRef = useRef<ExercisePlanView[]>(plans);
   const toggleSeqRef = useRef<Map<string, number>>(new Map());
   plansRef.current = plans;
 
   const commitPlans = useCallback(
     (next: ExercisePlanView[], cacheDateKey?: string) => {
+      // Guard against an older in-flight load overwriting a newer mutation.
+      requestIdRef.current += 1;
       plansRef.current = next;
       setPlans(next);
+      if (mountedRef.current) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
       if (cacheDateKey) setCachedExercisePlans(next, cacheDateKey);
     },
     [],
@@ -137,6 +153,24 @@ export function useExercisePlansData(referenceDateKey?: string) {
     async (options?: { preserveUI?: boolean }) => {
       const requestId = ++requestIdRef.current;
       const force = Boolean(options?.preserveUI);
+
+      // Paint an already-cached week immediately without toggling an overlay.
+      if (!force) {
+        const cached = peekCachedExercisePlans(referenceDateKey);
+        if (cached) {
+          const nextPlans = sortPlans(cached);
+          plansRef.current = nextPlans;
+          setPlans(nextPlans);
+          setError(null);
+          hasLoadedRef.current = true;
+          if (mountedRef.current) {
+            setIsLoading(false);
+            setIsRefreshing(false);
+          }
+          return;
+        }
+      }
+
       const firstLoad = !hasLoadedRef.current;
 
       if (mountedRef.current) {
@@ -152,7 +186,12 @@ export function useExercisePlansData(referenceDateKey?: string) {
         if (requestId !== requestIdRef.current || !mountedRef.current) return;
 
         if (!data) {
+          if (force && plansRef.current.length > 0) {
+            setError(LOAD_ERROR_MESSAGE);
+            return;
+          }
           hasLoadedRef.current = false;
+          plansRef.current = [];
           setPlans([]);
           setError(LOAD_ERROR_MESSAGE);
           return;
@@ -167,7 +206,12 @@ export function useExercisePlansData(referenceDateKey?: string) {
       } catch (err) {
         if (requestId !== requestIdRef.current || !mountedRef.current) return;
         logger.warn("exercise-plans", "Failed to load exercise plans", err);
+        if (force && plansRef.current.length > 0) {
+          setError(toErrorMessage(err, LOAD_ERROR_MESSAGE));
+          return;
+        }
         hasLoadedRef.current = false;
+        plansRef.current = [];
         setPlans([]);
         setError(toErrorMessage(err, LOAD_ERROR_MESSAGE));
       } finally {
@@ -338,6 +382,7 @@ export function useExercisePlansData(referenceDateKey?: string) {
         ),
         referenceDateKey,
       );
+      patchCachedExerciseCompletion(targetDate, itemId, completed);
 
       try {
         const updated = await toggleExercisePlanItem(
@@ -371,6 +416,7 @@ export function useExercisePlansData(referenceDateKey?: string) {
           ),
           referenceDateKey,
         );
+        patchCachedExerciseCompletion(targetDate, itemId, previousCompleted);
         setError(toErrorMessage(err, "Failed to update exercise item."));
         return false;
       }

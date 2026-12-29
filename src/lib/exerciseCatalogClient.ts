@@ -51,6 +51,11 @@ export async function fetchExerciseLibrary(
   return payload as ExerciseLibraryResponse;
 }
 
+/** Synchronous detail lookup for instant sheet re-opens. */
+export function peekExerciseDetail(id: string): ExerciseDetail | null {
+  return detailCache.get(id) ?? null;
+}
+
 export async function fetchExerciseDetail(
   id: string,
   options?: { signal?: AbortSignal },

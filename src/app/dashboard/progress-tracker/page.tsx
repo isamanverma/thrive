@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Plus, TrendingDown, TrendingUp } from "lucide-react";
 
 import { ConsistencyAndNutrition } from "@/components/dashboard/progress/ConsistencyAndNutrition";
@@ -18,45 +18,108 @@ import {
 } from "@/lib/format";
 import { toLocalDateKey } from "@/lib/mealDate";
 import type { ProgressEntryView, ProgressOverview } from "@/lib/progress";
-import { fetchProgressOverview } from "@/lib/progressClient";
+import {
+  fetchProgressOverview,
+  peekCachedProgressOverview,
+  setCachedProgressOverview,
+} from "@/lib/progressClient";
 import { cn } from "@/lib/utils";
 
 const RANGE_DAYS = 56;
 
+function upsertEntry(
+  overview: ProgressOverview,
+  entry: ProgressEntryView,
+): ProgressOverview {
+  return {
+    ...overview,
+    entries: [
+      ...overview.entries.filter(
+        (item) => item.id !== entry.id && item.date !== entry.date,
+      ),
+      entry,
+    ],
+  };
+}
+
 export default function ProgressTrackerPage() {
   const [todayKey] = useState(() => toLocalDateKey(new Date()));
-  const [overview, setOverview] = useState<ProgressOverview | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [initialCached] = useState(() =>
+    peekCachedProgressOverview(todayKey, RANGE_DAYS),
+  );
+  const [overview, setOverview] = useState<ProgressOverview | null>(
+    initialCached,
+  );
+  const [loading, setLoading] = useState(initialCached === null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [logOpen, setLogOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ProgressEntryView | null>(
     null,
   );
+  const requestSeqRef = useRef(0);
+  const mutationSeqRef = useRef(0);
 
   const load = useCallback(
-    async (options?: { silent?: boolean }) => {
+    async (options?: { silent?: boolean; force?: boolean }) => {
+      const requestId = ++requestSeqRef.current;
+      const mutationSeqAtStart = mutationSeqRef.current;
       if (options?.silent) setRefreshing(true);
       else setLoading(true);
       setError(null);
       try {
-        const data = await fetchProgressOverview(todayKey, RANGE_DAYS);
+        const data = await fetchProgressOverview(todayKey, RANGE_DAYS, {
+          force: options?.force,
+        });
+        if (
+          requestId !== requestSeqRef.current ||
+          mutationSeqAtStart !== mutationSeqRef.current
+        ) {
+          return;
+        }
         setOverview(data);
+        setCachedProgressOverview(todayKey, RANGE_DAYS, data);
       } catch (err) {
+        if (
+          requestId !== requestSeqRef.current ||
+          mutationSeqAtStart !== mutationSeqRef.current
+        ) {
+          return;
+        }
         setError(
           err instanceof Error ? err.message : "Failed to load progress",
         );
       } finally {
-        if (options?.silent) setRefreshing(false);
-        else setLoading(false);
+        if (requestId === requestSeqRef.current) {
+          if (options?.silent) setRefreshing(false);
+          else setLoading(false);
+        }
       }
     },
     [todayKey],
   );
 
+  const patchOverview = useCallback(
+    (updater: (current: ProgressOverview) => ProgressOverview) => {
+      mutationSeqRef.current += 1;
+      setOverview((current) => {
+        if (!current) return current;
+        const next = updater(current);
+        setCachedProgressOverview(todayKey, RANGE_DAYS, next);
+        return next;
+      });
+    },
+    [todayKey],
+  );
+
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (initialCached) {
+      // Paint cached progress instantly; revalidate quietly in the background.
+      void load({ silent: true, force: true });
+    } else {
+      void load({ force: true });
+    }
+  }, [initialCached, load]);
 
   const openCreateDialog = useCallback(() => {
     setEditingEntry(null);
@@ -72,7 +135,36 @@ export default function ProgressTrackerPage() {
     setLogOpen(nextOpen);
   }, []);
 
-  const refresh = useCallback(() => load({ silent: true }), [load]);
+  const refresh = useCallback(
+    () => load({ silent: true, force: true }),
+    [load],
+  );
+
+  const handleEntrySaved = useCallback(
+    (entry: ProgressEntryView) => {
+      patchOverview((current) => upsertEntry(current, entry));
+      void load({ silent: true, force: true });
+    },
+    [load, patchOverview],
+  );
+
+  const handleEntryDeleteStart = useCallback(
+    (entry: ProgressEntryView) => {
+      patchOverview((current) => ({
+        ...current,
+        entries: current.entries.filter((item) => item.id !== entry.id),
+      }));
+    },
+    [patchOverview],
+  );
+
+  const handleEntryDeleteError = useCallback(
+    (entry: ProgressEntryView) => {
+      patchOverview((current) => upsertEntry(current, entry));
+      void load({ silent: true, force: true });
+    },
+    [load, patchOverview],
+  );
 
   const header = (
     <PageHeader
@@ -112,7 +204,7 @@ export default function ProgressTrackerPage() {
         open={logOpen}
         onOpenChange={handleLogOpenChange}
         initialEntry={editingEntry}
-        onSaved={refresh}
+        onSaved={handleEntrySaved}
       />
     </div>
   );
@@ -246,6 +338,8 @@ export default function ProgressTrackerPage() {
               entries={entries}
               onEdit={openEditDialog}
               onChanged={refresh}
+              onDeleteStart={handleEntryDeleteStart}
+              onDeleteError={handleEntryDeleteError}
             />
           </div>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,6 +15,10 @@ interface RecentWeighInsProps {
   onEdit: (entry: ProgressEntryView) => void;
   /** Silent refresh after a successful delete. */
   onChanged: () => void | Promise<void>;
+  /** Optimistically remove the row before the request resolves. */
+  onDeleteStart?: (entry: ProgressEntryView) => void;
+  /** Restore the row if the delete request fails. */
+  onDeleteError?: (entry: ProgressEntryView) => void;
 }
 
 function hasWeight(
@@ -32,12 +36,14 @@ export function RecentWeighIns({
   entries,
   onEdit,
   onChanged,
+  onDeleteStart,
+  onDeleteError,
 }: RecentWeighInsProps) {
   const [pendingDelete, setPendingDelete] = useState<ProgressEntryView | null>(
     null,
   );
-  const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deletingRef = useRef(false);
 
   if (entries.length === 0) return null;
 
@@ -48,24 +54,26 @@ export function RecentWeighIns({
   );
 
   const handleConfirmDelete = async () => {
-    if (!pendingDelete || deleting) return;
-    setDeleting(true);
+    const target = pendingDelete;
+    if (!target || deletingRef.current) return;
+    deletingRef.current = true;
+    setPendingDelete(null);
     setDeleteError(null);
+    onDeleteStart?.(target);
     try {
-      await deleteWeightEntry(pendingDelete.id);
-      await onChanged();
+      await deleteWeightEntry(target.id);
+      void onChanged();
       toast.success("Weigh-in deleted");
-      setPendingDelete(null);
     } catch (err) {
       const message =
         err instanceof Error && err.message
           ? err.message
           : "Failed to delete weight entry";
       setDeleteError(message);
+      onDeleteError?.(target);
       toast.error(message);
-      setPendingDelete(null);
     } finally {
-      setDeleting(false);
+      deletingRef.current = false;
     }
   };
 
@@ -124,7 +132,6 @@ export function RecentWeighIns({
                     className="size-10 sm:size-8"
                     aria-label={`Edit weigh-in from ${dateLabel}`}
                     onClick={() => onEdit(entry)}
-                    disabled={deleting}
                   >
                     <Pencil className="size-3.5" aria-hidden="true" />
                   </Button>
@@ -138,7 +145,6 @@ export function RecentWeighIns({
                       setDeleteError(null);
                       setPendingDelete(entry);
                     }}
-                    disabled={deleting}
                   >
                     <Trash2 className="size-3.5" aria-hidden="true" />
                   </Button>
@@ -152,7 +158,7 @@ export function RecentWeighIns({
       <ConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(nextOpen) => {
-          if (!nextOpen && !deleting) setPendingDelete(null);
+          if (!nextOpen) setPendingDelete(null);
         }}
         title="Delete this weigh-in?"
         description={
@@ -166,7 +172,6 @@ export function RecentWeighIns({
         }
         confirmLabel="Delete"
         destructive
-        loading={deleting}
         onConfirm={handleConfirmDelete}
       />
     </div>

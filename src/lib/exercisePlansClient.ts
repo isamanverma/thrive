@@ -112,6 +112,28 @@ export function invalidateExercisePlansClientCache(): void {
   clearSessionCache();
 }
 
+/** Synchronous cache read for instant first paint when navigating back. */
+export function peekCachedExercisePlans(
+  dateKey?: string,
+  options?: { memoryOnly?: boolean },
+): ExercisePlanView[] | null {
+  const key = dateKey ? `${CACHE_KEY}:${dateKey}` : CACHE_KEY;
+  const cached = memoryCache.get(key);
+  if (cached && Date.now() - cached.ts < EXERCISE_PLANS_CACHE_TTL_MS) {
+    return cached.data.plans;
+  }
+  if (options?.memoryOnly) return null;
+  const sessionCached = getSessionCache(key);
+  if (
+    sessionCached &&
+    Date.now() - sessionCached.ts < EXERCISE_PLANS_CACHE_TTL_MS
+  ) {
+    memoryCache.set(key, sessionCached);
+    return sessionCached.data.plans;
+  }
+  return null;
+}
+
 /** Write the full current plans list into the cache for a week/date key. */
 export function setCachedExercisePlans(
   plans: ExercisePlanView[],

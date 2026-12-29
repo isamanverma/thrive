@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
@@ -22,6 +23,7 @@ import type { ExercisePlanView } from "@/components/dashboard/exercise-plans/typ
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { usePlanViewShortcuts } from "@/hooks/usePlanViewShortcuts";
 import {
   exerciseWeekKeys,
   type ExercisePlanDraft,
@@ -31,9 +33,10 @@ import {
   STARTER_PLAN_TEMPLATES,
   type ExercisePlanTemplate,
 } from "@/lib/exercisePlanTemplates";
+import { fetchExerciseDetail } from "@/lib/exerciseCatalogClient";
 import type { ExerciseSummary } from "@/lib/exerciseTypes";
 import { logger } from "@/lib/logger";
-import { toLocalDateKey } from "@/lib/mealDate";
+import { isDateKey, toLocalDateKey } from "@/lib/mealDate";
 
 function startOfToday(): Date {
   const date = new Date();
@@ -46,9 +49,33 @@ function localDateFromKey(dateKey: string): Date {
   return new Date(year, month - 1, day);
 }
 
+interface ExerciseDeepLink {
+  date: Date;
+  exerciseId: string | null;
+  fromDashboard: boolean;
+}
+
+function readExerciseDeepLink(): ExerciseDeepLink {
+  if (typeof window === "undefined") {
+    return { date: startOfToday(), exerciseId: null, fromDashboard: false };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const dateParam = params.get("date");
+  return {
+    date:
+      dateParam && isDateKey(dateParam)
+        ? localDateFromKey(dateParam)
+        : startOfToday(),
+    exerciseId: params.get("exercise"),
+    fromDashboard: params.get("from") === "dashboard",
+  };
+}
+
 export default function ExercisePlansPage() {
+  const router = useRouter();
   const [todayKey] = useState(() => toLocalDateKey(new Date()));
-  const [currentDate, setCurrentDate] = useState(startOfToday);
+  const [deepLink] = useState(readExerciseDeepLink);
+  const [currentDate, setCurrentDate] = useState(() => deepLink.date);
   const [viewMode, setViewMode] = useState<ExerciseViewMode>("day");
 
   const currentDateKey = useMemo(() => toLocalDateKey(currentDate), [currentDate]);
@@ -82,11 +109,71 @@ export default function ExercisePlansPage() {
   } = useExercisePlansData(week.weekStartKey);
 
   const [selectedExercise, setSelectedExercise] = useState<ExerciseSummary | null>(null);
+  const [deepLinkFromDashboard, setDeepLinkFromDashboard] = useState(
+    () => deepLink.fromDashboard,
+  );
+  const [pendingDeepLinkId, setPendingDeepLinkId] = useState<string | null>(
+    () => deepLink.exerciseId,
+  );
   const [formOpen, setFormOpen] = useState(false);
   const [formInitialMode, setFormInitialMode] = useState<"chooser" | "builder">("chooser");
   const [editingPlan, setEditingPlan] = useState<ExercisePlanView | null>(null);
   const [managerOpen, setManagerOpen] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+
+  // Deep link from dashboard exercise cards:
+  // /dashboard/exercise-plans?exercise=<catalogId>&from=dashboard&date=YYYY-MM-DD
+  useEffect(() => {
+    if (!pendingDeepLinkId) return;
+    let active = true;
+    fetchExerciseDetail(pendingDeepLinkId)
+      .then((detail) => {
+        if (!active) return;
+        setSelectedExercise(detail);
+        setPendingDeepLinkId(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        logger.warn("exercise-plans", "Failed to load deep-linked exercise", err);
+        setPendingDeepLinkId(null);
+        setDeepLinkFromDashboard(false);
+        toast.error("Couldn't open that exercise.");
+        const url = new URL(window.location.href);
+        url.searchParams.delete("exercise");
+        url.searchParams.delete("from");
+        window.history.replaceState(
+          null,
+          "",
+          `${url.pathname}${url.search}${url.hash}`,
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, [pendingDeepLinkId]);
+
+  const closeExerciseDetail = useCallback(() => {
+    setSelectedExercise(null);
+    if (deepLinkFromDashboard) {
+      setDeepLinkFromDashboard(false);
+      router.back();
+      return;
+    }
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("exercise")) {
+      url.searchParams.delete("exercise");
+      url.searchParams.delete("from");
+      window.history.replaceState(
+        null,
+        "",
+        `${url.pathname}${url.search}${url.hash}`,
+      );
+    }
+  }, [deepLinkFromDashboard, router]);
+
+  const handleExerciseSheetOpenChange = (open: boolean) => {
+    if (!open) closeExerciseDetail();
+  };
 
   const allItems = useMemo(
     () => plans.flatMap((plan) => plan.items),
@@ -143,6 +230,11 @@ export default function ExercisePlansPage() {
     },
     [goToToday, viewMode],
   );
+
+  usePlanViewShortcuts({
+    enabled: !isLoading,
+    onViewChange: setViewMode,
+  });
 
   const openCreate = (mode: "chooser" | "builder" = "chooser") => {
     setEditingPlan(null);
@@ -375,9 +467,9 @@ export default function ExercisePlansPage() {
         key={selectedExercise?.id ?? "none"}
         exercise={selectedExercise}
         open={selectedExercise !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedExercise(null);
-        }}
+        onOpenChange={handleExerciseSheetOpenChange}
+        onBack={deepLinkFromDashboard ? closeExerciseDetail : undefined}
+        backLabel="Back to dashboard"
       />
 
       <ExercisePlanFormModal
@@ -430,6 +522,7 @@ export default function ExercisePlansPage() {
         destructive
         onConfirm={confirmDelete}
       />
+
     </div>
   );
 }
