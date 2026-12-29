@@ -75,7 +75,7 @@ export function ExercisePickerView({ onSelect }: ExercisePickerViewProps) {
           ))}
         </div>
       ) : library.items.length === 0 ? (
-        <div className="flex flex-col items-center rounded-2xl border border-dashed border-border/70 px-5 py-10 text-center">
+        <div className="flex flex-col items-center rounded-xl border border-dashed border-border/70 px-5 py-10 text-center">
           <SearchX className="size-5 text-muted-foreground" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium">No exercises match those filters.</p>
           <Button
@@ -90,13 +90,13 @@ export function ExercisePickerView({ onSelect }: ExercisePickerViewProps) {
         </div>
       ) : (
         <>
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-card">
             {library.items.map((exercise) => (
               <li key={exercise.id}>
                 <button
                   type="button"
                   onClick={() => onSelect(exercise)}
-                  className="flex w-full items-center gap-3 rounded-xl border border-border/60 bg-card p-2.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="group flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
                 >
                   <ExerciseThumbnail
                     image={exercise.image}
@@ -113,9 +113,10 @@ export function ExercisePickerView({ onSelect }: ExercisePickerViewProps) {
                       {formatExerciseLabel(exercise.bodyPart)}
                     </span>
                   </span>
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                    <Plus className="size-4" aria-hidden="true" />
-                  </span>
+                  <Plus
+                    className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
+                    aria-hidden="true"
+                  />
                 </button>
               </li>
             ))}

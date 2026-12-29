@@ -1,60 +1,86 @@
 "use client";
 
-import { ArrowRight, Layers, Loader2, LibraryBig } from "lucide-react";
+import { useState } from "react";
+import { AlertCircle, Plus } from "lucide-react";
 
-import { BlurFade } from "@/components/magicui/blur-fade";
 import { Button } from "@/components/ui/button";
+import type { ExercisePlanView } from "@/lib/exercisePlans";
+import type { ExercisePlanTemplate } from "@/lib/exercisePlanTemplates";
+
+import { ExerciseTemplateGallery } from "./ExerciseTemplateGallery";
 
 export interface ExercisePlansEmptyStateProps {
-  busy?: boolean;
-  onChoosePlan: () => void;
-  onSeedStarterPlans: () => void;
+  templates: ExercisePlanTemplate[];
+  onUseTemplate: (template: ExercisePlanTemplate) => Promise<ExercisePlanView | null>;
+  onBuildCustom: () => void;
 }
 
 export function ExercisePlansEmptyState({
-  busy = false,
-  onChoosePlan,
-  onSeedStarterPlans,
+  templates,
+  onUseTemplate,
+  onBuildCustom,
 }: ExercisePlansEmptyStateProps) {
+  const [busyTemplateId, setBusyTemplateId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const busy = busyTemplateId !== null;
+
+  const handleUse = async (template: ExercisePlanTemplate) => {
+    if (busy) return;
+    setError(null);
+    setBusyTemplateId(template.id);
+    try {
+      const created = await onUseTemplate(template);
+      if (!created) {
+        setError(`Couldn't create "${template.name}". Try again.`);
+      }
+    } catch {
+      setError(`Couldn't create "${template.name}". Try again.`);
+    } finally {
+      setBusyTemplateId(null);
+    }
+  };
+
   return (
-    <BlurFade delay={0.06}>
-      <div className="rounded-2xl border border-border/70 bg-card px-6 py-10 sm:px-8 sm:py-12">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          <LibraryBig className="mr-1 inline size-3.5" aria-hidden="true" />
-          1,324 exercise demos ready
-        </p>
-        <h2 className="mt-1 font-heading text-xl font-semibold tracking-tight sm:text-2xl">
-          Start with a plan.
-        </h2>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-          Pick a ready-made routine, build your own from the library, and check
-          off exercises as you go. You can change it whenever you like.
-        </p>
-        <div className="mt-6 flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            onClick={onChoosePlan}
-            className="gap-1.5 rounded-full px-4"
-          >
-            Choose a routine
-            <ArrowRight className="size-3.5" aria-hidden="true" />
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onSeedStarterPlans}
-            disabled={busy}
-            className="gap-1.5 rounded-full px-4"
-          >
-            {busy ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Layers className="size-3.5" aria-hidden="true" />
-            )}
-            Add starter plans
-          </Button>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="font-heading text-xl font-semibold tracking-tight">
+            Choose a plan
+          </h2>
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">
+            Start from a ready-made routine or build your own. Every exercise
+            includes a demo, target muscles, and instructions.
+          </p>
         </div>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onBuildCustom}
+          disabled={busy}
+          className="gap-1.5 rounded-full"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          Build custom plan
+        </Button>
       </div>
-    </BlurFade>
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-destructive/25 bg-destructive/[0.05] px-3 py-2.5 text-xs font-medium text-destructive"
+        >
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      <ExerciseTemplateGallery
+        templates={templates}
+        busyTemplateId={busyTemplateId}
+        disabled={busy}
+        onUse={(template) => void handleUse(template)}
+        className="lg:grid-cols-3"
+      />
+    </div>
   );
 }

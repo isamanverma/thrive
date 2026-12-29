@@ -4,8 +4,6 @@ import { useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
-  Dumbbell,
-  LibraryBig,
   Loader2,
   Plus,
   Trash2,
@@ -20,15 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   DAY_NAMES,
-  EXERCISE_CATEGORIES,
   EXERCISE_DIFFICULTIES,
   EXERCISE_FOCUS_TYPES,
   type ExerciseCategory,
@@ -49,10 +39,14 @@ import { ExerciseThumbnail } from "./ExerciseThumbnail";
 
 export interface ExercisePlanBuilderProps {
   initialPlan: ExercisePlanView | null;
+  defaultDayOfWeek: number;
   onClose: () => void;
   onBusyChange: (busy: boolean) => void;
-  onCreate: (draft: ExercisePlanDraft) => Promise<boolean>;
-  onUpdate: (id: string, draft: ExercisePlanDraft) => Promise<boolean>;
+  onCreate: (draft: ExercisePlanDraft) => Promise<ExercisePlanView | null>;
+  onUpdate: (
+    id: string,
+    draft: ExercisePlanDraft,
+  ) => Promise<ExercisePlanView | null>;
   onBackToTemplates?: () => void;
 }
 
@@ -89,8 +83,9 @@ function nextRowKey(): string {
   return `plan-item-${rowKeySeed}`;
 }
 
-function todayMondayIndex(): number {
-  return (new Date().getDay() + 6) % 7;
+function normalizeDay(dayOfWeek: number): number {
+  if (!Number.isInteger(dayOfWeek)) return 0;
+  return ((dayOfWeek % 7) + 7) % 7;
 }
 
 function toFocus(value: string): ExerciseFocus {
@@ -112,15 +107,14 @@ function toDifficulty(value: string): ExerciseDifficulty {
 function toCategory(value: string): ExerciseCategory {
   const normalized = value.trim().toLowerCase();
   return (
-    EXERCISE_CATEGORIES.find((category) => category === normalized) ??
-    "strength"
-  );
+    ["strength", "cardio", "flexibility", "hiit", "mobility"] as const
+  ).find((category) => category === normalized) ?? "strength";
 }
 
 function emptyRow(overrides: Partial<Omit<ItemRowForm, "key">> = {}): ItemRowForm {
   return {
     key: nextRowKey(),
-    dayOfWeek: todayMondayIndex(),
+    dayOfWeek: 0,
     exerciseId: null,
     name: "",
     image: null,
@@ -136,8 +130,12 @@ function emptyRow(overrides: Partial<Omit<ItemRowForm, "key">> = {}): ItemRowFor
   };
 }
 
-function rowFromExercise(exercise: ExerciseSummary): ItemRowForm {
+function rowFromExercise(
+  exercise: ExerciseSummary,
+  dayOfWeek: number,
+): ItemRowForm {
   return emptyRow({
+    dayOfWeek,
     exerciseId: exercise.id,
     name: exercise.name,
     image: exercise.image,
@@ -157,7 +155,7 @@ function emptyForm(): PlanFormState {
     durationMinutes: "45",
     frequencyPerWeek: "3",
     description: "",
-    isActive: false,
+    isActive: true,
     items: [],
   };
 }
@@ -216,14 +214,14 @@ function validate(
   if (duration === null || duration === "invalid" || duration < 1 || duration > 300) {
     return {
       draft: null,
-      error: "Duration must be a whole number between 1 and 300 minutes.",
+      error: "Session length must be a whole number between 1 and 300 minutes.",
     };
   }
   const frequency = parseOptionalInt(form.frequencyPerWeek);
   if (frequency === null || frequency === "invalid" || frequency < 1 || frequency > 7) {
     return {
       draft: null,
-      error: "Frequency must be a whole number between 1 and 7 days per week.",
+      error: "Days per week must be a whole number between 1 and 7.",
     };
   }
   if (form.description.trim().length > 500) {
@@ -243,7 +241,7 @@ function validate(
     if (!rowName) {
       return {
         draft: null,
-        error: `Exercise ${index + 1} needs a name (remove it or add a name).`,
+        error: `Exercise ${index + 1} needs a name.`,
       };
     }
     if (rowName.length > 120) {
@@ -273,7 +271,7 @@ function validate(
     ) {
       return {
         draft: null,
-        error: `${rowName}: duration must be a whole number between 1 and 300 minutes.`,
+        error: `${rowName}: minutes must be a whole number between 1 and 300.`,
       };
     }
     const calories = parseOptionalInt(row.calories);
@@ -324,8 +322,12 @@ function validate(
   };
 }
 
+const fieldSelectClass =
+  "h-9 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition-colors hover:border-primary/40 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15";
+
 export function ExercisePlanBuilder({
   initialPlan,
+  defaultDayOfWeek,
   onClose,
   onBusyChange,
   onCreate,
@@ -365,7 +367,7 @@ export function ExercisePlanBuilder({
     }
     setForm((previous) => ({
       ...previous,
-      items: [...previous.items, rowFromExercise(exercise)],
+      items: [...previous.items, rowFromExercise(exercise, defaultDayOfWeek)],
     }));
     setError(null);
     setShowPicker(false);
@@ -378,7 +380,14 @@ export function ExercisePlanBuilder({
     }
     setForm((previous) => ({
       ...previous,
-      items: [...previous.items, emptyRow({ sets: "3", reps: "10" })],
+      items: [
+        ...previous.items,
+        emptyRow({
+          dayOfWeek: defaultDayOfWeek,
+          sets: "3",
+          reps: "10",
+        }),
+      ],
     }));
     setError(null);
   };
@@ -402,10 +411,10 @@ export function ExercisePlanBuilder({
     setIsSaving(true);
     onBusyChange(true);
     try {
-      const ok = initialPlan
+      const saved = initialPlan
         ? await onUpdate(initialPlan.id, result.draft)
         : await onCreate(result.draft);
-      if (ok) {
+      if (saved) {
         onClose();
       } else {
         setError("Could not save plan. Please try again.");
@@ -422,22 +431,26 @@ export function ExercisePlanBuilder({
     return (
       <>
         <DialogHeader className="shrink-0 gap-1.5 border-b border-border/60 px-6 py-5 pr-14 text-left">
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => setShowPicker(false)}
-            className="mb-1 w-fit gap-1 rounded-full px-1.5 text-xs text-muted-foreground"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            Back to plan
-          </Button>
-          <DialogTitle className="font-heading text-lg font-semibold tracking-tight">
-            Add from library
-          </DialogTitle>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => setShowPicker(false)}
+              aria-label="Back to plan"
+              className="-ml-2 size-8 rounded-full text-muted-foreground"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+            </Button>
+            <DialogTitle className="font-heading text-lg font-semibold tracking-tight">
+              Add exercise
+            </DialogTitle>
+          </div>
           <DialogDescription>
-            Pick an exercise to add to your plan. You can adjust the day, sets,
-            and reps afterwards.
+            Pick an exercise to add to{" "}
+            {form.name.trim() || "your plan"}. It will be added to{" "}
+            {DAY_NAMES[normalizeDay(defaultDayOfWeek)]}; you can change the day
+            afterwards.
           </DialogDescription>
         </DialogHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
@@ -447,57 +460,60 @@ export function ExercisePlanBuilder({
     );
   }
 
-  const selectClass =
-    "h-9 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none transition-colors hover:border-primary/40 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-50";
-
   return (
     <>
       <DialogHeader className="shrink-0 gap-1.5 border-b border-border/60 px-6 py-5 pr-14 text-left">
-        {onBackToTemplates && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={onBackToTemplates}
-            disabled={isSaving}
-            className="mb-1 w-fit gap-1 rounded-full px-1.5 text-xs text-muted-foreground"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            Back to templates
-          </Button>
-        )}
-        <DialogTitle className="font-heading text-lg font-semibold tracking-tight">
-          {initialPlan ? "Edit exercise plan" : "Build a custom plan"}
-        </DialogTitle>
-        <DialogDescription>
-          Choose exercises from the library or add your own, then set the
-          weekly schedule.
+        <div className="flex items-center gap-2">
+          {onBackToTemplates && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onBackToTemplates}
+              disabled={isSaving}
+              aria-label="Back to templates"
+              className="-ml-2 size-8 rounded-full text-muted-foreground"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+            </Button>
+          )}
+          <DialogTitle className="font-heading text-lg font-semibold tracking-tight">
+            {initialPlan ? "Edit plan" : "New plan"}
+          </DialogTitle>
+        </div>
+        <DialogDescription className="sr-only">
+          Set the plan details and weekly exercises.
         </DialogDescription>
       </DialogHeader>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
-        <div className="space-y-4">
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Plan name</span>
-            <Input
-              value={form.name}
-              onChange={(event) => setField("name", event.target.value)}
-              placeholder="e.g. Morning Strength"
-              maxLength={120}
-              aria-invalid={error?.startsWith("Plan name") || undefined}
-              className="h-9 rounded-xl text-sm"
-            />
-          </label>
-
+      <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
+        <section aria-label="Plan details" className="space-y-3">
+          <h3 className="font-heading text-sm font-semibold tracking-tight">
+            Details
+          </h3>
           <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1.5 sm:col-span-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Plan name
+              </span>
+              <Input
+                value={form.name}
+                onChange={(event) => setField("name", event.target.value)}
+                placeholder="e.g. Morning Strength"
+                maxLength={120}
+                className="h-9 rounded-xl text-sm"
+              />
+            </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Focus</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                Focus
+              </span>
               <select
                 value={form.focus}
                 onChange={(event) =>
                   setField("focus", event.target.value as ExerciseFocus)
                 }
-                className={selectClass}
+                className={fieldSelectClass}
               >
                 {EXERCISE_FOCUS_TYPES.map((focus) => (
                   <option key={focus} value={focus}>
@@ -507,13 +523,15 @@ export function ExercisePlanBuilder({
               </select>
             </label>
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-muted-foreground">Difficulty</span>
+              <span className="text-xs font-medium text-muted-foreground">
+                Difficulty
+              </span>
               <select
                 value={form.difficulty}
                 onChange={(event) =>
                   setField("difficulty", event.target.value as ExerciseDifficulty)
                 }
-                className={selectClass}
+                className={fieldSelectClass}
               >
                 {EXERCISE_DIFFICULTIES.map((difficulty) => (
                   <option key={difficulty} value={difficulty}>
@@ -522,9 +540,6 @@ export function ExercisePlanBuilder({
                 ))}
               </select>
             </label>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1.5">
               <span className="text-xs font-medium text-muted-foreground">
                 Session length (min)
@@ -532,7 +547,9 @@ export function ExercisePlanBuilder({
               <Input
                 inputMode="numeric"
                 value={form.durationMinutes}
-                onChange={(event) => setField("durationMinutes", event.target.value)}
+                onChange={(event) =>
+                  setField("durationMinutes", event.target.value)
+                }
                 className="h-9 rounded-xl text-sm"
               />
             </label>
@@ -543,46 +560,48 @@ export function ExercisePlanBuilder({
               <Input
                 inputMode="numeric"
                 value={form.frequencyPerWeek}
-                onChange={(event) => setField("frequencyPerWeek", event.target.value)}
+                onChange={(event) =>
+                  setField("frequencyPerWeek", event.target.value)
+                }
                 className="h-9 rounded-xl text-sm"
               />
             </label>
+            <label className="block space-y-1.5 sm:col-span-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Description (optional)
+              </span>
+              <textarea
+                value={form.description}
+                onChange={(event) =>
+                  setField("description", event.target.value)
+                }
+                rows={2}
+                maxLength={500}
+                placeholder="What this plan is for…"
+                className="w-full resize-y rounded-xl border border-input bg-background px-3.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground hover:border-primary/40 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
+              />
+            </label>
           </div>
+        </section>
 
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-muted-foreground">
-              Description (optional)
-            </span>
-            <textarea
-              value={form.description}
-              onChange={(event) => setField("description", event.target.value)}
-              rows={2}
-              maxLength={500}
-              placeholder="What this plan is for…"
-              className="w-full resize-y rounded-xl border border-input bg-background px-3.5 py-2 text-sm outline-none transition-colors placeholder:text-muted-foreground hover:border-primary/40 focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
-            />
-          </label>
-        </div>
-
-        <section aria-label="Plan exercises" className="space-y-3">
+        <section aria-label="Weekly schedule" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-heading text-sm font-semibold tracking-tight">
                 Exercises
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                {form.items.length} of 50 · grouped by weekday
+                {form.items.length} of 50
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setShowPicker(true)}
-                className="h-8 gap-1.5 rounded-full px-3 text-xs"
+                className="h-8 rounded-full px-3 text-xs"
               >
-                <LibraryBig className="size-3.5" aria-hidden="true" />
                 Add from library
               </Button>
               <Button
@@ -590,41 +609,34 @@ export function ExercisePlanBuilder({
                 variant="ghost"
                 size="sm"
                 onClick={addCustomRow}
-                className="h-8 gap-1.5 rounded-full px-3 text-xs"
+                className="h-8 gap-1 rounded-full px-3 text-xs"
               >
                 <Plus className="size-3.5" aria-hidden="true" />
-                Custom
+                Custom exercise
               </Button>
             </div>
           </div>
 
           {form.items.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border/70 px-5 py-8 text-center">
-              <Dumbbell
-                className="mx-auto size-5 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <p className="mt-2 text-sm font-medium">No exercises yet</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Add from the 1,324-exercise library or create a custom entry.
+            <div className="flex flex-col items-center rounded-xl border border-dashed border-border/70 px-5 py-8 text-center">
+              <p className="text-sm font-medium">No exercises yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Add from the library or create a custom entry.
               </p>
             </div>
           ) : (
-            <ul className="space-y-3">
+            <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-card">
               {form.items.map((row) => {
                 const isCustom = !row.exerciseId;
                 return (
-                  <li
-                    key={row.key}
-                    className="rounded-2xl border border-border/60 bg-card p-3"
-                  >
+                  <li key={row.key} className="p-3">
                     <div className="flex items-start gap-3">
                       <ExerciseThumbnail
                         image={row.image}
                         alt=""
-                        className="size-12 rounded-xl"
+                        className="size-11"
                       />
-                      <div className="min-w-0 flex-1 space-y-2.5">
+                      <div className="min-w-0 flex-1 space-y-2">
                         {isCustom ? (
                           <Input
                             value={row.name}
@@ -632,115 +644,74 @@ export function ExercisePlanBuilder({
                               updateRow(row.key, { name: event.target.value })
                             }
                             placeholder="Exercise name"
-                            aria-label="Custom exercise name"
+                            aria-label="Exercise name"
                             maxLength={120}
-                            className="h-9 rounded-xl text-sm"
+                            className="h-8 rounded-lg text-sm"
                           />
                         ) : (
                           <div>
-                            <p className="text-sm font-semibold leading-snug">
+                            <p className="text-sm font-medium leading-snug">
                               {row.name}
                             </p>
                             {row.meta && (
-                              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                              <p className="text-[11px] text-muted-foreground">
                                 {row.meta}
                               </p>
                             )}
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Select
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                          <select
                             value={String(row.dayOfWeek)}
-                            onValueChange={(value) =>
-                              updateRow(row.key, { dayOfWeek: Number(value) })
+                            onChange={(event) =>
+                              updateRow(row.key, {
+                                dayOfWeek: Number(event.target.value),
+                              })
                             }
+                            aria-label={`Day for ${row.name || "exercise"}`}
+                            className="h-8 rounded-lg border border-input bg-background px-2 text-xs outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
                           >
-                            <SelectTrigger
-                              aria-label={`Day for ${row.name || "exercise"}`}
-                              className="h-8 w-28 rounded-lg text-xs"
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {DAY_NAMES.map((day, index) => (
-                                <SelectItem key={day} value={String(index)}>
-                                  {day}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {isCustom && (
-                            <>
-                              <select
-                                value={row.category}
-                                onChange={(event) =>
-                                  updateRow(row.key, {
-                                    category: event.target.value as ExerciseCategory,
-                                  })
-                                }
-                                aria-label="Category"
-                                className="h-8 rounded-lg border border-input bg-background px-2 text-xs outline-none focus-visible:border-primary focus-visible:ring-[3px] focus-visible:ring-primary/15"
-                              >
-                                {EXERCISE_CATEGORIES.map((category) => (
-                                  <option key={category} value={category}>
-                                    {formatExerciseLabel(category)}
-                                  </option>
-                                ))}
-                              </select>
-                              <Input
-                                value={row.muscleGroup}
-                                onChange={(event) =>
-                                  updateRow(row.key, {
-                                    muscleGroup: event.target.value,
-                                  })
-                                }
-                                placeholder="Muscle group"
-                                aria-label="Muscle group"
-                                className="h-8 w-32 rounded-lg px-2 text-xs"
-                              />
-                            </>
-                          )}
-                        </div>
+                            {DAY_NAMES.map((day, index) => (
+                              <option key={day} value={String(index)}>
+                                {day}
+                              </option>
+                            ))}
+                          </select>
 
-                        <div className="grid grid-cols-4 gap-2">
-                          {(
-                            [
-                              ["sets", "Sets"],
-                              ["reps", "Reps"],
-                              ["durationMinutes", "Min"],
-                              ["calories", "Kcal"],
-                            ] as const
-                          ).map(([field, label]) => (
-                            <label key={field} className="space-y-1">
-                              <span className="block text-[10px] font-medium text-muted-foreground">
-                                {label}
-                              </span>
-                              <Input
-                                inputMode="numeric"
-                                value={row[field]}
-                                onChange={(event) =>
-                                  updateRow(row.key, {
-                                    [field]: event.target.value,
-                                  })
-                                }
-                                placeholder="—"
-                                className="h-8 rounded-lg px-2 text-xs"
-                              />
-                            </label>
-                          ))}
+                          <CompactField
+                            label="Sets"
+                            value={row.sets}
+                            onChange={(value) =>
+                              updateRow(row.key, { sets: value })
+                            }
+                            ariaLabel={`Sets for ${row.name || "exercise"}`}
+                          />
+                          <CompactField
+                            label="Reps"
+                            value={row.reps}
+                            onChange={(value) =>
+                              updateRow(row.key, { reps: value })
+                            }
+                            ariaLabel={`Reps for ${row.name || "exercise"}`}
+                          />
+                          <CompactField
+                            label="Min"
+                            value={row.durationMinutes}
+                            onChange={(value) =>
+                              updateRow(row.key, { durationMinutes: value })
+                            }
+                            ariaLabel={`Minutes for ${row.name || "exercise"}`}
+                          />
+                          <CompactField
+                            label="Kcal"
+                            value={row.calories}
+                            onChange={(value) =>
+                              updateRow(row.key, { calories: value })
+                            }
+                            ariaLabel={`Calories for ${row.name || "exercise"}`}
+                          />
                         </div>
-
-                        <Input
-                          value={row.notes}
-                          onChange={(event) =>
-                            updateRow(row.key, { notes: event.target.value })
-                          }
-                          placeholder="Notes (optional)"
-                          maxLength={500}
-                          aria-label={`Notes for ${row.name || "exercise"}`}
-                          className="h-8 rounded-lg text-xs"
-                        />
                       </div>
 
                       <Button
@@ -797,5 +768,31 @@ export function ExercisePlanBuilder({
         </Button>
       </DialogFooter>
     </>
+  );
+}
+
+function CompactField({
+  label,
+  value,
+  onChange,
+  ariaLabel,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+      {label}
+      <Input
+        inputMode="numeric"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        aria-label={ariaLabel}
+        placeholder="—"
+        className="h-8 w-12 rounded-lg px-2 text-center text-xs"
+      />
+    </label>
   );
 }

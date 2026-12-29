@@ -5,54 +5,37 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { BlurFade } from "@/components/magicui/blur-fade";
-import { AddExerciseDialog, type AddExercisePayload } from "@/components/dashboard/exercise-plans/AddExerciseDialog";
+import { ExerciseDaySession } from "@/components/dashboard/exercise-plans/ExerciseDaySession";
 import { ExerciseDetailSheet } from "@/components/dashboard/exercise-plans/ExerciseDetailSheet";
-import { ExerciseLibraryTab } from "@/components/dashboard/exercise-plans/ExerciseLibraryTab";
 import { ExercisePlanFormModal } from "@/components/dashboard/exercise-plans/ExercisePlanFormModal";
-import { ExercisePlanTab } from "@/components/dashboard/exercise-plans/ExercisePlanTab";
 import { ExercisePlansEmptyState } from "@/components/dashboard/exercise-plans/ExercisePlansEmptyState";
 import { ExercisePlansHeader } from "@/components/dashboard/exercise-plans/ExercisePlansHeader";
-import {
-  ExerciseTabs,
-  type ExerciseTabId,
-} from "@/components/dashboard/exercise-plans/ExerciseTabs";
-import { ExerciseTodayTab } from "@/components/dashboard/exercise-plans/ExerciseTodayTab";
+import { ExerciseWeekNav } from "@/components/dashboard/exercise-plans/ExerciseWeekNav";
 import { useExercisePlansData } from "@/components/dashboard/exercise-plans/hooks/useExercisePlansData";
 import type { ExercisePlanView } from "@/components/dashboard/exercise-plans/types";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
-import type { ExercisePlanDraft, ExercisePlanItemDraft } from "@/lib/exercisePlans";
+import {
+  exerciseWeekKeys,
+  type ExercisePlanDraft,
+} from "@/lib/exercisePlans";
 import {
   STARTER_PLAN_TEMPLATES,
   type ExercisePlanTemplate,
 } from "@/lib/exercisePlanTemplates";
-import { inferExerciseCategory } from "@/lib/exerciseLabels";
+import { EXERCISE_MEDIA_ATTRIBUTION } from "@/lib/exerciseTypes";
 import type { ExerciseSummary } from "@/lib/exerciseTypes";
 import { logger } from "@/lib/logger";
 import { dayOfWeek, toLocalDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 
-function planItemsToDrafts(plan: ExercisePlanView): ExercisePlanItemDraft[] {
-  return plan.items.map((item) => ({
-    dayOfWeek: item.dayOfWeek,
-    order: item.order,
-    name: item.name,
-    exerciseId: item.exerciseId,
-    category: item.category,
-    muscleGroup: item.muscleGroup,
-    sets: item.sets,
-    reps: item.reps,
-    durationMinutes: item.durationMinutes,
-    calories: item.calories,
-    notes: item.notes,
-  }));
-}
-
 export default function ExercisePlansPage() {
   const [today] = useState(() => new Date());
   const todayKey = useMemo(() => toLocalDateKey(today), [today]);
-  const todayMonday = useMemo(() => (dayOfWeek(todayKey) + 6) % 7, [todayKey]);
+  const week = useMemo(() => exerciseWeekKeys(todayKey), [todayKey]);
+  const todayDay = useMemo(() => (dayOfWeek(todayKey) + 6) % 7, [todayKey]);
+
   const {
     plans,
     isLoading,
@@ -61,7 +44,6 @@ export default function ExercisePlansPage() {
     refresh,
     createPlan,
     createFromTemplate,
-    seedStarterPlans,
     updatePlan,
     deletePlan,
     toggleItem,
@@ -72,28 +54,29 @@ export default function ExercisePlansPage() {
     clearError,
   } = useExercisePlansData(todayKey);
 
-  const [activeTab, setActiveTab] = useState<ExerciseTabId>("today");
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [selectedDay, setSelectedDay] = useState(todayDay);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseSummary | null>(null);
-  const [addExerciseTarget, setAddExerciseTarget] = useState<ExerciseSummary | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [formInitialMode, setFormInitialMode] = useState<"chooser" | "builder">("chooser");
   const [editingPlan, setEditingPlan] = useState<ExercisePlanView | null>(null);
-  const [isSeeding, setIsSeeding] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [deletingPlan, setDeletingPlan] = useState(false);
 
-  const focusPlan =
-    plans.find((plan) => plan.isActive && !plan.completed) ??
-    plans.find((plan) => !plan.completed) ??
+  const plan =
+    plans.find((item) => item.id === selectedPlanId) ??
+    plans.find((item) => item.isActive) ??
     plans[0] ??
     null;
 
-  const openCreate = () => {
+  const openCreate = (mode: "chooser" | "builder" = "chooser") => {
     setEditingPlan(null);
+    setFormInitialMode(mode);
     setFormOpen(true);
   };
 
-  const openEdit = (plan: ExercisePlanView) => {
-    setEditingPlan(plan);
+  const openEdit = (target: ExercisePlanView) => {
+    setEditingPlan(target);
     setFormOpen(true);
   };
 
@@ -102,8 +85,49 @@ export default function ExercisePlansPage() {
     if (!open) setEditingPlan(null);
   };
 
-  const handleDelete = (planId: string) => {
-    setDeleteTargetId(planId);
+  const handleSelectPlan = (next: ExercisePlanView) => {
+    setSelectedPlanId(next.id);
+    setSelectedDay(todayDay);
+    if (next.isActive || next.completed) return;
+    void setActivePlan(next.id)
+      .then((ok) => {
+        if (ok) toast.success(`${next.name} is now your active plan`);
+      })
+      .catch((err) => {
+        logger.warn("exercise-plans", "Failed to set active plan", err);
+        toast.error("Couldn't switch the active plan. Try again.");
+      });
+  };
+
+  const handleToggleItem = (
+    planId: string,
+    itemId: string,
+    completed: boolean,
+    dateKey: string,
+  ) => {
+    void toggleItem(planId, itemId, completed, dateKey)
+      .then((ok) => {
+        if (ok) {
+          toast.success(completed ? "Exercise done" : "Moved back to to-do");
+        }
+      })
+      .catch((err) => {
+        logger.warn("exercise-plans", "Failed to toggle exercise item", err);
+        toast.error("Couldn't update that exercise. Try again.");
+      });
+  };
+
+  const handleToggleCompleted = (target: ExercisePlanView) => {
+    void markCompleted(target.id, !target.completed)
+      .then((ok) => {
+        if (ok) {
+          toast.success(target.completed ? "Plan reopened" : "Plan marked complete");
+        }
+      })
+      .catch((err) => {
+        logger.warn("exercise-plans", "Failed to update plan completion", err);
+        toast.error("Couldn't update the plan. Try again.");
+      });
   };
 
   const confirmDelete = async () => {
@@ -114,115 +138,36 @@ export default function ExercisePlansPage() {
       if (ok) {
         toast.success("Exercise plan deleted");
         setDeleteTargetId(null);
+        if (selectedPlanId === deleteTargetId) setSelectedPlanId(null);
       } else {
-        toast.error("Couldn't delete that exercise plan. Try again.");
+        toast.error("Couldn't delete that plan. Try again.");
       }
-    } catch (error) {
-      logger.warn("exercise-plans", "Failed to delete exercise plan", error);
-      toast.error("Couldn't delete that exercise plan. Try again.");
+    } catch (err) {
+      logger.warn("exercise-plans", "Failed to delete plan", err);
+      toast.error("Couldn't delete that plan. Try again.");
     } finally {
       setDeletingPlan(false);
     }
   };
 
-  const handleSetActive = (planId: string) => {
-    void setActivePlan(planId)
-      .then((ok) => {
-        if (ok) toast.success("Active exercise plan updated");
-      })
-      .catch((error) => {
-        logger.warn("exercise-plans", "Failed to set active plan", error);
-        toast.error("Couldn't update the active plan. Try again.");
-      });
-  };
-
-  const handleToggleCompleted = (plan: ExercisePlanView) => {
-    void markCompleted(plan.id, !plan.completed)
-      .then((ok) => {
-        if (ok) {
-          toast.success(plan.completed ? "Plan reopened" : "Plan marked complete");
-        }
-      })
-      .catch((error) => {
-        logger.warn("exercise-plans", "Failed to update plan completion", error);
-        toast.error("Couldn't update the plan. Try again.");
-      });
-  };
-
-  const handleToggleItem = (
-    planId: string,
-    itemId: string,
-    completed: boolean,
-    dateKey?: string,
-  ) => {
-    void toggleItem(planId, itemId, completed, dateKey ?? todayKey)
-      .then((ok) => {
-        if (ok) {
-          toast.success(completed ? "Exercise checked off" : "Exercise unchecked");
-        }
-      })
-      .catch((error) => {
-        logger.warn("exercise-plans", "Failed to toggle exercise item", error);
-        toast.error("Couldn't update that exercise. Try again.");
-      });
-  };
-
-  const handleSeedStarterPlans = async () => {
-    if (isSeeding) return;
-    setIsSeeding(true);
+  const handleCreateFromTemplate = async (
+    template: ExercisePlanTemplate,
+  ): Promise<ExercisePlanView | null> => {
     try {
-      const created = await seedStarterPlans();
-      if (created > 0) {
-        toast.success(
-          `Added ${created} starter ${created === 1 ? "plan" : "plans"}`,
-        );
+      const created = await createFromTemplate(template);
+      if (created) {
+        setSelectedPlanId(created.id);
+        setSelectedDay(todayDay);
+        toast.success(`${template.name} created`);
       } else {
-        toast.info("Starter plans are already in your library");
+        toast.error(`Couldn't create ${template.name}. Try again.`);
       }
-    } catch (error) {
-      logger.warn("exercise-plans", "Failed to add starter plans", error);
-      toast.error("Couldn't add starter plans. Try again.");
-    } finally {
-      setIsSeeding(false);
+      return created;
+    } catch (err) {
+      logger.warn("exercise-plans", "Failed to create plan from template", err);
+      toast.error(`Couldn't create ${template.name}. Try again.`);
+      return null;
     }
-  };
-
-  const handleAddExercise = async (payload: AddExercisePayload): Promise<boolean> => {
-    const plan = plans.find((item) => item.id === payload.planId);
-    if (!plan) {
-      toast.error("Couldn't find that plan. Try again.");
-      return false;
-    }
-    const existingDrafts = planItemsToDrafts(plan);
-    const sameDayOrders = existingDrafts
-      .filter((item) => item.dayOfWeek === payload.dayOfWeek)
-      .map((item) => item.order ?? 0);
-    const nextOrder = sameDayOrders.length > 0 ? Math.max(...sameDayOrders) + 1 : 0;
-    const newItem: ExercisePlanItemDraft = {
-      dayOfWeek: payload.dayOfWeek,
-      order: nextOrder,
-      name: payload.exercise.name,
-      exerciseId: payload.exercise.id,
-      category: inferExerciseCategory(
-        payload.exercise.bodyPart,
-        payload.exercise.name,
-      ),
-      muscleGroup: payload.exercise.target,
-      sets: payload.sets,
-      reps: payload.reps,
-      durationMinutes: payload.durationMinutes,
-      calories: payload.calories,
-      notes: payload.notes,
-    };
-    const updated = await updatePlan(plan.id, {
-      items: [...existingDrafts, newItem],
-    });
-    if (!updated) {
-      toast.error("Couldn't add that exercise. Try again.");
-      return false;
-    }
-    toast.success(`Added ${payload.exercise.name} to ${plan.name}`);
-    return true;
   };
 
   if (isLoading) {
@@ -236,17 +181,30 @@ export default function ExercisePlansPage() {
     );
   }
 
+  const selectedDateKey = week.dateKeys[selectedDay];
+  const isTodaySelected = selectedDay === todayDay;
+
   return (
     <div
       data-skeleton-root="exercise-plans"
-      className="flex h-full min-h-0 flex-col overflow-hidden"
+      className="flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden"
     >
-      <div className="w-full max-w-none shrink-0 space-y-2 pb-2">
-        <ExercisePlansHeader onCreate={openCreate} />
-        <ExerciseTabs
-          activeTab={activeTab}
-          onChange={setActiveTab}
-          planCount={plans.length}
+      <div className="w-full shrink-0 pb-3">
+        <ExercisePlansHeader
+          plan={plan}
+          plans={plans}
+          busy={plan ? busyPlanId === plan.id : false}
+          onSelectPlan={handleSelectPlan}
+          onNewPlan={() => openCreate("chooser")}
+          onEditPlan={() => {
+            if (plan) openEdit(plan);
+          }}
+          onToggleCompleted={() => {
+            if (plan) handleToggleCompleted(plan);
+          }}
+          onDeletePlan={() => {
+            if (plan) setDeleteTargetId(plan.id);
+          }}
         />
       </div>
 
@@ -256,7 +214,7 @@ export default function ExercisePlansPage() {
       >
         <div
           className={cn(
-            "w-full max-w-none pb-16 pt-1 transition-opacity duration-200",
+            "w-full max-w-none pb-16 pt-3 transition-opacity duration-200",
             isRefreshing && "opacity-70",
           )}
         >
@@ -292,73 +250,58 @@ export default function ExercisePlansPage() {
             </div>
           )}
 
-          <div
-            role="tabpanel"
-            id={`exercise-panel-${activeTab}`}
-            aria-labelledby={`exercise-tab-${activeTab}`}
-          >
-            {error && plans.length === 0 ? (
-              <BlurFade delay={0.04}>
-                <div
-                  role="alert"
-                  className="flex flex-col items-start rounded-2xl border border-destructive/25 bg-card px-6 py-10 sm:px-8"
+          {error && plans.length === 0 ? (
+            <BlurFade delay={0.04}>
+              <div
+                role="alert"
+                className="flex flex-col items-start rounded-2xl border border-destructive/25 bg-card px-6 py-10 sm:px-8"
+              >
+                <p className="font-heading text-lg font-semibold tracking-tight">
+                  Couldn’t load your plans.
+                </p>
+                <p className="mt-1.5 text-sm text-muted-foreground">{error}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void refresh()}
+                  className="mt-5 gap-1.5 rounded-full px-4"
                 >
-                  <p className="font-heading text-lg font-semibold tracking-tight">
-                    Couldn’t load your plans.
-                  </p>
-                  <p className="mt-1.5 text-sm text-muted-foreground">{error}</p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void refresh()}
-                    className="mt-5 gap-1.5 rounded-full px-4"
-                  >
-                    <RefreshCw className="size-3.5" aria-hidden="true" />
-                    Try again
-                  </Button>
-                </div>
-              </BlurFade>
-            ) : activeTab === "library" ? (
-              <ExerciseLibraryTab
-                onOpenExercise={setSelectedExercise}
-                onAddToPlan={setAddExerciseTarget}
-              />
-            ) : plans.length === 0 || (activeTab === "today" && !focusPlan) ? (
-              <ExercisePlansEmptyState
-                busy={isSeeding}
-                onChoosePlan={openCreate}
-                onSeedStarterPlans={() => void handleSeedStarterPlans()}
-              />
-            ) : activeTab === "today" && focusPlan ? (
-              <ExerciseTodayTab
-                key={focusPlan.id}
-                plan={focusPlan}
+                  <RefreshCw className="size-3.5" aria-hidden="true" />
+                  Try again
+                </Button>
+              </div>
+            </BlurFade>
+          ) : plans.length === 0 ? (
+            <ExercisePlansEmptyState
+              templates={STARTER_PLAN_TEMPLATES}
+              onUseTemplate={handleCreateFromTemplate}
+              onBuildCustom={() => openCreate("builder")}
+            />
+          ) : plan ? (
+            <div className="grid items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)]">
+              <ExerciseWeekNav
+                plan={plan}
                 todayKey={todayKey}
-                busyItemId={busyItemId}
-                busyPlanId={busyPlanId}
-                onToggleItem={handleToggleItem}
-                onSetActive={handleSetActive}
-                onOpenExercise={setSelectedExercise}
-                onOpenPlanTab={() => setActiveTab("plan")}
-                onOpenLibrary={() => setActiveTab("library")}
+                selectedDay={selectedDay}
+                onSelectDay={setSelectedDay}
               />
-            ) : (
-              <ExercisePlanTab
-                plans={plans}
-                todayKey={todayKey}
-                busyPlanId={busyPlanId}
+              <ExerciseDaySession
+                plan={plan}
+                selectedDay={selectedDay}
+                dateKey={selectedDateKey}
+                isToday={isTodaySelected}
                 busyItemId={busyItemId}
                 onToggleItem={handleToggleItem}
                 onOpenExercise={setSelectedExercise}
-                onSetActive={(plan) => handleSetActive(plan.id)}
-                onToggleCompleted={handleToggleCompleted}
-                onEdit={openEdit}
-                onDelete={(plan) => handleDelete(plan.id)}
-                onCreate={openCreate}
               />
-            )}
-          </div>
+            </div>
+          ) : null}
+
+          <footer className="mt-8 border-t border-border/60 pt-3 text-[11px] leading-relaxed text-muted-foreground">
+            Exercise media {EXERCISE_MEDIA_ATTRIBUTION}. Demo GIFs and
+            instructions load when you open an exercise.
+          </footer>
         </div>
       </div>
 
@@ -369,22 +312,6 @@ export default function ExercisePlansPage() {
         onOpenChange={(open) => {
           if (!open) setSelectedExercise(null);
         }}
-        onAddToPlan={(exercise) => {
-          setSelectedExercise(null);
-          setAddExerciseTarget(exercise);
-        }}
-      />
-
-      <AddExerciseDialog
-        open={addExerciseTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setAddExerciseTarget(null);
-        }}
-        exercise={addExerciseTarget}
-        plans={plans}
-        defaultDayOfWeek={todayMonday}
-        onCreatePlan={openCreate}
-        onSubmit={handleAddExercise}
       />
 
       <ExercisePlanFormModal
@@ -392,27 +319,23 @@ export default function ExercisePlansPage() {
         onOpenChange={handleFormOpenChange}
         initialPlan={editingPlan}
         templates={STARTER_PLAN_TEMPLATES}
+        defaultDayOfWeek={selectedDay}
+        initialMode={formInitialMode}
         onCreate={async (draft: ExercisePlanDraft) => {
           const created = await createPlan(draft);
           if (created) {
+            setSelectedPlanId(created.id);
+            setSelectedDay(todayDay);
             toast.success("Exercise plan created");
-            setActiveTab("plan");
           }
-          return created !== null;
+          return created;
         }}
         onUpdate={async (id: string, draft: ExercisePlanDraft) => {
           const updated = await updatePlan(id, draft);
           if (updated) toast.success("Exercise plan saved");
-          return updated !== null;
+          return updated;
         }}
-        onCreateFromTemplate={async (template: ExercisePlanTemplate) => {
-          const created = await createFromTemplate(template);
-          if (created) {
-            toast.success("Plan created from template");
-            setActiveTab("plan");
-          }
-          return created !== null;
-        }}
+        onCreateFromTemplate={handleCreateFromTemplate}
       />
 
       <ConfirmDialog

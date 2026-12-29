@@ -221,6 +221,7 @@ function templateToDraft(template: ExercisePlanTemplate): ExercisePlanDraft {
     durationMinutes: template.durationMinutes,
     frequencyPerWeek: template.frequencyPerWeek,
     description: template.description,
+    isActive: true,
     items: template.items.map((item) => ({
       dayOfWeek: item.dayOfWeek,
       order: item.order,
@@ -235,9 +236,6 @@ function templateToDraft(template: ExercisePlanTemplate): ExercisePlanDraft {
       notes: item.notes ?? null,
     })),
   };
-  if (template.isActive !== undefined) {
-    draft.isActive = template.isActive;
-  }
   return draft;
 }
 
