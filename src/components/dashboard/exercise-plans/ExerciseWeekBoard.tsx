@@ -227,7 +227,7 @@ export function ExerciseWeekBoard({
       >
         <div className="min-h-0 flex-1 overflow-auto overscroll-contain pb-4 [scrollbar-width:thin]">
           <div
-            className="grid items-start gap-3"
+            className="grid min-h-full items-stretch gap-3"
             style={{
               gridTemplateColumns: `repeat(${stats.days.length}, minmax(156px, 1fr))`,
               minWidth: `${stats.days.length * 156 + (stats.days.length - 1) * 12}px`,
@@ -247,7 +247,10 @@ export function ExerciseWeekBoard({
                 <section
                   key={day.dateKey}
                   data-week-day={day.dayOfWeek}
-                  className="min-h-[160px] min-w-0"
+                  className={cn(
+                    "min-h-[160px] min-w-0 rounded-2xl transition-colors duration-150",
+                    isDropColumn && "bg-primary/[0.035] ring-1 ring-primary/25",
+                  )}
                 >
                   <button
                     type="button"
