@@ -50,7 +50,7 @@ export function ExercisePlansHeader({
 
   if (plansCount === 0) {
     return (
-      <div className="mb-2.5 flex shrink-0 items-center justify-end border-b border-border/60 pb-3">
+      <div className="mb-2.5 flex shrink-0 items-center justify-end gap-2 border-b border-border/60 pb-3">
         <h1 className="sr-only">Exercise Plans</h1>
         <DesktopHeaderNotifications />
       </div>
@@ -138,12 +138,13 @@ export function ExercisePlansHeader({
             type="button"
             role="switch"
             aria-checked={!isDay}
+            aria-keyshortcuts="D W"
             aria-label={
               isDay
                 ? "Day view. Switch to Week view"
                 : "Week view. Switch to Day view"
             }
-            title="Switch between the single-day session and the weekly plan board"
+            title="Switch between the single-day session and the weekly plan board (D / W)"
             onClick={() => onViewModeChange(isDay ? "week" : "day")}
             className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-border/70 bg-background px-2.5 text-xs font-semibold shadow-sm transition-colors hover:border-primary/45 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98]"
           >
@@ -203,7 +204,7 @@ export function ExercisePlansHeader({
             <Pencil className="size-3.5" aria-hidden="true" />
             Manage plans
           </Button>
-          <DesktopHeaderNotifications />
+            <DesktopHeaderNotifications />
         </div>
       </div>
     </div>

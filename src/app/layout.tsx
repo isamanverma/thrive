@@ -10,6 +10,7 @@ import {
   Space_Grotesk,
 } from "next/font/google";
 import UserSyncProvider from "@/components/UserSyncProvider";
+import { AppShortcuts } from "@/components/dashboard/AppShortcuts";
 import ScrollToTop from "@/components/ScrollToTop";
 import { MotionProvider } from "@/components/motion-provider";
 import { Toaster } from "@/components/ui/toaster";
@@ -76,6 +77,7 @@ export default function RootLayout({
             <MotionProvider>
               <UserSyncProvider>{children}</UserSyncProvider>
             </MotionProvider>
+            <AppShortcuts />
             <Toaster />
           </ThemeProvider>
         </body>
