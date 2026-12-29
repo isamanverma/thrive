@@ -63,7 +63,7 @@ export function ExerciseItemCard({
       {step !== undefined && (
         <span
           className={cn(
-            "absolute left-2 top-2 flex size-6 items-center justify-center rounded-full border border-border/60 bg-white/95 text-[11px] font-bold tabular-nums shadow-sm",
+            "absolute left-2 top-2 flex size-6 items-center justify-center rounded-full border border-border/60 bg-background/95 text-[11px] font-bold tabular-nums shadow-sm",
             completed
               ? "border-emerald-500/40 bg-emerald-500 text-white"
               : "text-foreground",
