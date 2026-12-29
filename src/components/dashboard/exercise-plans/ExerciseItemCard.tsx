@@ -39,6 +39,7 @@ export interface ExerciseItemCardProps {
   dateKey: string;
   completed: boolean;
   planName?: string | null;
+  step?: number;
   busy?: boolean;
   onToggle: () => void;
   onOpen: (exercise: ExerciseSummary) => void;
@@ -49,6 +50,7 @@ export function ExerciseItemCard({
   dateKey,
   completed,
   planName,
+  step,
   busy = false,
   onToggle,
   onOpen,
@@ -73,6 +75,19 @@ export function ExerciseItemCard({
               completed && "opacity-70 saturate-50",
             )}
           />
+          {step !== undefined && (
+            <span
+              className={cn(
+                "absolute left-1.5 top-1.5 flex size-6 items-center justify-center rounded-full border border-border/60 bg-background/95 text-[11px] font-bold tabular-nums shadow-sm",
+                completed
+                  ? "border-emerald-500/40 bg-emerald-500 text-white"
+                  : "text-foreground",
+              )}
+              aria-label={`Step ${step}`}
+            >
+              {step}
+            </span>
+          )}
           {completed && (
             <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
               <Check className="size-3" strokeWidth={3} aria-hidden="true" />

@@ -43,9 +43,11 @@ export function ExerciseDayView({
   onToggleItem,
   onOpenExercise,
 }: ExerciseDayViewProps) {
-  const items = allItems
-    .filter((item) => item.dayOfWeek === dayOfWeek)
-    .sort((a, b) => a.order - b.order);
+  const items = allItems.filter((item) => item.dayOfWeek === dayOfWeek);
+  const rows: ExercisePlanItemView[][] = [];
+  for (let index = 0; index < items.length; index += 2) {
+    rows.push(items.slice(index, index + 2));
+  }
   const isDone = (item: ExercisePlanItemView) =>
     item.completedDates?.includes(dateKey) ?? false;
   const done = items.filter(isDone).length;
@@ -101,24 +103,49 @@ export function ExerciseDayView({
             </p>
           </div>
         ) : (
-          <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]">
-            {items.map((item) => {
-              const completed = isDone(item);
-              return (
-                <ExerciseItemCard
-                  key={item.id}
-                  item={item}
-                  dateKey={dateKey}
-                  completed={completed}
-                  planName={planNames?.[item.planId]}
-                  busy={busyItemId === item.id}
-                  onToggle={() =>
-                    onToggleItem(item.planId, item.id, !completed, dateKey)
-                  }
-                  onOpen={onOpenExercise}
-                />
-              );
-            })}
+          <div className="@container">
+            <div className="flex flex-col gap-4">
+              {rows.map((row, rowIndex) => (
+                <div
+                  key={`row-${rowIndex}`}
+                  className={cn(
+                    "flex flex-col gap-4 @3xl:flex-row",
+                    rowIndex % 2 === 1 && "@3xl:flex-row-reverse",
+                  )}
+                >
+                  {row.map((item, itemIndex) => {
+                    const completed = isDone(item);
+                    return (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          "min-w-0 @3xl:flex-1",
+                          row.length === 1 && "@3xl:max-w-[calc(50%-0.5rem)]",
+                        )}
+                      >
+                        <ExerciseItemCard
+                          item={item}
+                          dateKey={dateKey}
+                          completed={completed}
+                          planName={planNames?.[item.planId]}
+                          step={rowIndex * 2 + itemIndex + 1}
+                          busy={busyItemId === item.id}
+                          onToggle={() =>
+                            onToggleItem(
+                              item.planId,
+                              item.id,
+                              !completed,
+                              dateKey,
+                            )
+                          }
+                          onOpen={onOpenExercise}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </section>

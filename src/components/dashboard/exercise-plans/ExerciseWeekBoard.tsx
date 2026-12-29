@@ -104,7 +104,7 @@ export function ExerciseWeekBoard({
                       </div>
                     ) : (
                       <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]">
-                        {day.items.map((item) => {
+                        {day.items.map((item, itemIndex) => {
                           const completed = isDone(item, day.dateKey);
                           return (
                             <ExerciseItemCard
@@ -113,6 +113,7 @@ export function ExerciseWeekBoard({
                               dateKey={day.dateKey}
                               completed={completed}
                               planName={planNames?.[item.planId]}
+                              step={itemIndex + 1}
                               busy={busyItemId === item.id}
                               onToggle={() =>
                                 onToggleItem(
