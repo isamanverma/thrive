@@ -13,3 +13,4 @@ export { ExerciseThumbnail } from "./ExerciseThumbnail";
 export { computeExerciseWeekStats } from "./exerciseWeekStats";
 export { useExercisePlansData } from "./hooks/useExercisePlansData";
 export * from "./types";
+export { ExercisePlanManagerModal } from "./ExercisePlanManagerModal";

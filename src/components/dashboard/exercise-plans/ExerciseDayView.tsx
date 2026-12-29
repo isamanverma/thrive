@@ -3,7 +3,7 @@
 import { CheckCircle2, Dumbbell, Moon } from "lucide-react";
 
 import { DAY_LABELS, DAY_NAMES } from "@/lib/exercisePlans";
-import type { ExercisePlanItemView, ExercisePlanView } from "@/lib/exercisePlans";
+import type { ExercisePlanItemView } from "@/lib/exercisePlans";
 import { EXERCISE_MEDIA_ATTRIBUTION, type ExerciseSummary } from "@/lib/exerciseTypes";
 import { parseDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,8 @@ import { ExerciseItemCard } from "./ExerciseItemCard";
 import type { ExerciseWeekStats } from "./exerciseWeekStats";
 
 export interface ExerciseDayViewProps {
-  plan: ExercisePlanView;
+  items: ExercisePlanItemView[];
+  planNames?: Record<string, string>;
   dateKey: string;
   dayOfWeek: number;
   isToday: boolean;
@@ -30,7 +31,8 @@ export interface ExerciseDayViewProps {
 }
 
 export function ExerciseDayView({
-  plan,
+  items: allItems,
+  planNames,
   dateKey,
   dayOfWeek,
   isToday,
@@ -41,7 +43,7 @@ export function ExerciseDayView({
   onToggleItem,
   onOpenExercise,
 }: ExerciseDayViewProps) {
-  const items = plan.items
+  const items = allItems
     .filter((item) => item.dayOfWeek === dayOfWeek)
     .sort((a, b) => a.order - b.order);
   const isDone = (item: ExercisePlanItemView) =>
@@ -94,8 +96,8 @@ export function ExerciseDayView({
             <Moon className="size-5 text-muted-foreground" aria-hidden="true" />
             <p className="mt-3 text-sm font-medium">Rest day</p>
             <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-              Nothing scheduled for {DAY_LABELS[dayOfWeek]} in {plan.name}.
-              Use Edit plan to change your week.
+              Nothing scheduled for {DAY_LABELS[dayOfWeek]}. Manage plans to
+              change your week.
             </p>
           </div>
         ) : (
@@ -108,9 +110,10 @@ export function ExerciseDayView({
                   item={item}
                   dateKey={dateKey}
                   completed={completed}
+                  planName={planNames?.[item.planId]}
                   busy={busyItemId === item.id}
                   onToggle={() =>
-                    onToggleItem(plan.id, item.id, !completed, dateKey)
+                    onToggleItem(item.planId, item.id, !completed, dateKey)
                   }
                   onOpen={onOpenExercise}
                 />

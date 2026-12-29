@@ -2,7 +2,7 @@
 
 import { CheckCircle2, ChevronRight } from "lucide-react";
 
-import type { ExercisePlanItemView, ExercisePlanView } from "@/lib/exercisePlans";
+import type { ExercisePlanItemView } from "@/lib/exercisePlans";
 import { EXERCISE_MEDIA_ATTRIBUTION, type ExerciseSummary } from "@/lib/exerciseTypes";
 import { parseDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
@@ -11,8 +11,8 @@ import type { ExerciseWeekStats } from "./exerciseWeekStats";
 import { ExerciseItemCard } from "./ExerciseItemCard";
 
 export interface ExerciseWeekBoardProps {
-  plan: ExercisePlanView;
   stats: ExerciseWeekStats;
+  planNames?: Record<string, string>;
   todayKey: string;
   selectedDateKey: string;
   busyItemId: string | null;
@@ -27,8 +27,8 @@ export interface ExerciseWeekBoardProps {
 }
 
 export function ExerciseWeekBoard({
-  plan,
   stats,
+  planNames,
   todayKey,
   selectedDateKey,
   busyItemId,
@@ -112,10 +112,11 @@ export function ExerciseWeekBoard({
                               item={item}
                               dateKey={day.dateKey}
                               completed={completed}
+                              planName={planNames?.[item.planId]}
                               busy={busyItemId === item.id}
                               onToggle={() =>
                                 onToggleItem(
-                                  plan.id,
+                                  item.planId,
                                   item.id,
                                   !completed,
                                   day.dateKey,

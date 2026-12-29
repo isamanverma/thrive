@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ExerciseDayView } from "@/components/dashboard/exercise-plans/ExerciseDayView";
 import { ExerciseDetailSheet } from "@/components/dashboard/exercise-plans/ExerciseDetailSheet";
 import { ExercisePlanFormModal } from "@/components/dashboard/exercise-plans/ExercisePlanFormModal";
+import { ExercisePlanManagerModal } from "@/components/dashboard/exercise-plans/ExercisePlanManagerModal";
 import { ExercisePlanSummary } from "@/components/dashboard/exercise-plans/ExercisePlanSummary";
 import { ExercisePlansEmptyState } from "@/components/dashboard/exercise-plans/ExercisePlansEmptyState";
 import {
@@ -72,28 +73,45 @@ export default function ExercisePlansPage() {
     updatePlan,
     deletePlan,
     toggleItem,
-    setActivePlan,
     markCompleted,
     busyPlanId,
     busyItemId,
     clearError,
   } = useExercisePlansData(week.weekStartKey);
 
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
   const [selectedExercise, setSelectedExercise] = useState<ExerciseSummary | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [formInitialMode, setFormInitialMode] = useState<"chooser" | "builder">("chooser");
   const [editingPlan, setEditingPlan] = useState<ExercisePlanView | null>(null);
+  const [managerOpen, setManagerOpen] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
-  const plan =
-    plans.find((item) => item.id === selectedPlanId) ??
-    plans.find((item) => item.isActive) ??
-    plans[0] ??
-    null;
+  const allItems = useMemo(
+    () => plans.flatMap((plan) => plan.items),
+    [plans],
+  );
+  const planNames = useMemo(
+    () =>
+      plans.length > 1
+        ? Object.fromEntries(plans.map((plan) => [plan.id, plan.name]))
+        : undefined,
+    [plans],
+  );
+  const schedulePlan = useMemo<ExercisePlanView | null>(() => {
+    if (plans.length === 0) return null;
+    return {
+      ...plans[0],
+      id: "__all__",
+      name: "All plans",
+      items: allItems,
+    };
+  }, [allItems, plans]);
   const weekStats = useMemo(
-    () => (plan ? computeExerciseWeekStats(plan, week.dateKeys) : null),
-    [plan, week.dateKeys],
+    () =>
+      schedulePlan
+        ? computeExerciseWeekStats(schedulePlan, week.dateKeys)
+        : null,
+    [schedulePlan, week.dateKeys],
   );
 
   const goToToday = useCallback(() => {
@@ -140,19 +158,6 @@ export default function ExercisePlansPage() {
     if (!open) setEditingPlan(null);
   };
 
-  const handleSelectPlan = (next: ExercisePlanView) => {
-    setSelectedPlanId(next.id);
-    if (next.isActive || next.completed) return;
-    void setActivePlan(next.id)
-      .then((ok) => {
-        if (ok) toast.success(`${next.name} is now your active plan`);
-      })
-      .catch((err) => {
-        logger.warn("exercise-plans", "Failed to set active plan", err);
-        toast.error("Couldn't switch the active plan. Try again.");
-      });
-  };
-
   const handleToggleItem = (
     planId: string,
     itemId: string,
@@ -186,7 +191,6 @@ export default function ExercisePlansPage() {
     const targetId = deleteTargetId;
     if (!targetId) return;
     setDeleteTargetId(null);
-    if (selectedPlanId === targetId) setSelectedPlanId(null);
     void deletePlan(targetId)
       .then((ok) => {
         if (ok) {
@@ -207,7 +211,6 @@ export default function ExercisePlansPage() {
     try {
       const created = await createFromTemplate(template);
       if (created) {
-        setSelectedPlanId(created.id);
         goToToday();
         toast.success(`${template.name} created`);
       } else {
@@ -238,26 +241,18 @@ export default function ExercisePlansPage() {
       className="flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden bg-background"
     >
       <ExercisePlansHeader
-        plan={plan}
-        plans={plans}
+        plansCount={plans.length}
         viewMode={viewMode}
         currentDate={currentDate}
         weekStart={weekStart}
         weekEnd={weekEnd}
         todayKey={todayKey}
-        busy={plan ? busyPlanId === plan.id : false}
         onViewModeChange={setViewMode}
         onNavigate={handleNavigate}
-        onSelectPlan={handleSelectPlan}
         onNewPlan={() => openCreate("chooser")}
-        onEditPlan={() => {
-          if (plan) openEdit(plan);
-        }}
-        onToggleCompleted={() => {
-          if (plan) handleToggleCompleted(plan);
-        }}
-        onDeletePlan={() => {
-          if (plan) setDeleteTargetId(plan.id);
+        onEditPlans={() => {
+          if (plans.length === 1) openEdit(plans[0]);
+          else setManagerOpen(true);
         }}
       />
 
@@ -318,13 +313,13 @@ export default function ExercisePlansPage() {
             onBuildCustom={() => openCreate("builder")}
           />
         </div>
-      ) : viewMode === "week" && plan && weekStats ? (
+      ) : viewMode === "week" && weekStats ? (
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
           <ExerciseStatsStrip stats={weekStats} />
           <div className="min-h-0 flex-1">
             <ExerciseWeekBoard
-              plan={plan}
               stats={weekStats}
+              planNames={planNames}
               todayKey={todayKey}
               selectedDateKey={currentDateKey}
               busyItemId={busyItemId}
@@ -340,14 +335,15 @@ export default function ExercisePlansPage() {
             <div className="pointer-events-none absolute inset-0 z-10 bg-background/45" />
           )}
         </div>
-      ) : plan && weekStats ? (
+      ) : weekStats ? (
         <div className="relative flex min-h-0 flex-1 gap-6">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-4 pr-1">
             <div className="mb-3 shrink-0 lg:hidden">
               <ExercisePlanSummary compact stats={weekStats} />
             </div>
             <ExerciseDayView
-              plan={plan}
+              items={allItems}
+              planNames={planNames}
               dateKey={currentDateKey}
               dayOfWeek={dayOfWeekIndex}
               isToday={currentDateKey === todayKey}
@@ -389,7 +385,6 @@ export default function ExercisePlansPage() {
         onCreate={async (draft: ExercisePlanDraft) => {
           const created = await createPlan(draft);
           if (created) {
-            setSelectedPlanId(created.id);
             goToToday();
             toast.success("Exercise plan created");
           }
@@ -401,6 +396,22 @@ export default function ExercisePlansPage() {
           return updated;
         }}
         onCreateFromTemplate={handleCreateFromTemplate}
+      />
+
+      <ExercisePlanManagerModal
+        open={managerOpen}
+        onOpenChange={setManagerOpen}
+        plans={plans}
+        busyPlanId={busyPlanId}
+        onEdit={(plan) => {
+          setManagerOpen(false);
+          openEdit(plan);
+        }}
+        onToggleCompleted={handleToggleCompleted}
+        onDelete={(plan) => {
+          setManagerOpen(false);
+          setDeleteTargetId(plan.id);
+        }}
       />
 
       <ConfirmDialog

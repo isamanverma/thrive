@@ -38,6 +38,7 @@ export interface ExerciseItemCardProps {
   item: ExercisePlanItemView;
   dateKey: string;
   completed: boolean;
+  planName?: string | null;
   busy?: boolean;
   onToggle: () => void;
   onOpen: (exercise: ExerciseSummary) => void;
@@ -47,6 +48,7 @@ export function ExerciseItemCard({
   item,
   dateKey,
   completed,
+  planName,
   busy = false,
   onToggle,
   onOpen,
@@ -91,6 +93,11 @@ export function ExerciseItemCard({
           }
           className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-default"
         >
+          {planName && (
+            <p className="mb-1 truncate text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground/80">
+              {planName}
+            </p>
+          )}
           <p
             className={cn(
               "line-clamp-2 text-[17px] font-semibold leading-snug tracking-tight",
