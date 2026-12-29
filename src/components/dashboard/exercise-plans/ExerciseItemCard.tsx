@@ -58,26 +58,12 @@ export function ExerciseItemCard({
   const exercise = item.exercise;
   const isWeek = variant === "week";
 
-  const media = (
-    <div
-      className={cn(
-        "relative shrink-0 overflow-hidden rounded-xl border border-border/50 bg-white",
-        isWeek ? "aspect-[4/3] w-full" : "size-24",
-      )}
-    >
-      <ExerciseThumbnail
-        image={exercise?.image ?? null}
-        alt={item.name}
-        className={cn(
-          "size-full rounded-xl",
-          isWeek && "object-contain",
-          completed && "opacity-70 saturate-50",
-        )}
-      />
+  const badges = (
+    <>
       {step !== undefined && (
         <span
           className={cn(
-            "absolute left-1.5 top-1.5 flex size-6 items-center justify-center rounded-full border border-border/60 bg-background/95 text-[11px] font-bold tabular-nums shadow-sm",
+            "absolute left-2 top-2 flex size-6 items-center justify-center rounded-full border border-border/60 bg-white/95 text-[11px] font-bold tabular-nums shadow-sm",
             completed
               ? "border-emerald-500/40 bg-emerald-500 text-white"
               : "text-foreground",
@@ -88,10 +74,33 @@ export function ExerciseItemCard({
         </span>
       )}
       {completed && (
-        <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
+        <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
           <Check className="size-3" strokeWidth={3} aria-hidden="true" />
         </span>
       )}
+    </>
+  );
+
+  const image = (
+    <ExerciseThumbnail
+      image={exercise?.image ?? null}
+      alt={item.name}
+      className={cn(
+        "size-full",
+        completed && "opacity-70 saturate-50",
+      )}
+    />
+  );
+
+  const media = (
+    <div
+      className={cn(
+        "relative shrink-0 overflow-hidden bg-white",
+        isWeek ? "aspect-[4/3] w-full" : "size-24 rounded-xl border border-border/50",
+      )}
+    >
+      {image}
+      {badges}
     </div>
   );
 
@@ -126,12 +135,12 @@ export function ExerciseItemCard({
     return (
       <div
         className={cn(
-          "group flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-2.5 transition-colors hover:border-primary/30",
+          "group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-card transition-colors hover:border-primary/30",
           completed && "bg-muted/20",
         )}
       >
         {media}
-        <div className="mt-2.5 flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col p-3">
           {planName && (
             <p className="mb-0.5 truncate text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/80">
               {planName}
@@ -164,7 +173,7 @@ export function ExerciseItemCard({
           <p className="mt-1 truncate text-[10px] text-muted-foreground">
             {info.equipment} · {info.target}
           </p>
-          <div className="mt-auto flex items-end justify-between gap-2 border-t border-border/50 pt-2">
+          <div className="mt-auto flex items-end justify-between gap-2 pt-3">
             <div className="min-w-0">
               <p className="truncate text-[15px] font-bold leading-none tabular-nums text-foreground">
                 {info.primaryMetric}

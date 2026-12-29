@@ -101,7 +101,7 @@ export function ExercisePickerView({ onSelect }: ExercisePickerViewProps) {
                   <ExerciseThumbnail
                     image={exercise.image}
                     alt=""
-                    className="size-11"
+                    className="size-11 rounded-lg border border-border/50"
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">

@@ -51,7 +51,7 @@ export function ExerciseCard({
         <ExerciseThumbnail
           image={item.exercise?.image ?? null}
           alt={item.name}
-          className="size-12"
+          className="size-12 rounded-xl border border-border/50"
         />
         <div className="min-w-0 flex-1">
           <h4

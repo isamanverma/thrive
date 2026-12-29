@@ -620,7 +620,7 @@ export function ExercisePlanBuilder({
                       <ExerciseThumbnail
                         image={row.image}
                         alt=""
-                        className="size-11"
+                        className="size-11 rounded-lg border border-border/50"
                       />
                       <div className="min-w-0 flex-1 space-y-2">
                         {isCustom ? (

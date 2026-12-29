@@ -24,7 +24,7 @@ export function ExerciseThumbnail({
       <span
         aria-hidden="true"
         className={cn(
-          "flex shrink-0 items-center justify-center rounded-xl border border-border/50 bg-muted/50 text-muted-foreground",
+          "flex shrink-0 items-center justify-center bg-white text-muted-foreground",
           className,
         )}
       >
@@ -44,7 +44,7 @@ export function ExerciseThumbnail({
       decoding="async"
       onError={() => setFailed(true)}
       className={cn(
-        "shrink-0 rounded-xl border border-border/50 bg-muted/30 object-cover",
+        "shrink-0 bg-white object-contain",
         className,
       )}
     />
