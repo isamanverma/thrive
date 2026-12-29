@@ -98,8 +98,8 @@ export function ExerciseDetailSheet({
         </SheetHeader>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
-          <div className="overflow-hidden rounded-2xl border border-border/60 bg-muted/30">
-            <div className="relative mx-auto aspect-square w-full max-w-[280px]">
+          <div className="overflow-hidden rounded-2xl border border-border/60 bg-white">
+            <div className="relative mx-auto aspect-square w-full max-w-[280px] bg-white">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={mediaSrc}
@@ -110,7 +110,7 @@ export function ExerciseDetailSheet({
                 onError={() => setGifFailed(true)}
               />
             </div>
-            <p className="border-t border-border/50 px-3 py-2 text-center text-[10px] text-muted-foreground">
+            <p className="border-t border-zinc-200 bg-white px-3 py-2 text-center text-[10px] text-zinc-500">
               {gifFailed ? "Thumbnail preview" : "Animated demonstration"} ·{" "}
               {EXERCISE_MEDIA_ATTRIBUTION}
             </p>
