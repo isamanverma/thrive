@@ -93,6 +93,75 @@ export function insertEntrySorted(
   });
 }
 
+/** Return a copy of the board with the given entry ids removed everywhere. */
+export function removeEntryIds(
+  weeklyMeals: WeeklyMeals,
+  ids: Iterable<string>,
+): WeeklyMeals {
+  const idSet = new Set(ids);
+  if (idSet.size === 0) return weeklyMeals;
+
+  let changed = false;
+  const next: WeeklyMeals = {};
+  for (const key of Object.keys(weeklyMeals)) {
+    const dayIndex = Number(key);
+    const day = weeklyMeals[dayIndex];
+    if (!day) {
+      next[dayIndex] = day;
+      continue;
+    }
+    const nextDay: Partial<Record<MealType, MealEntryView[]>> = {};
+    for (const slot of MEAL_TYPES) {
+      const entries = day[slot];
+      if (!entries) continue;
+      if (entries.some((entry) => idSet.has(entry.id))) {
+        changed = true;
+        nextDay[slot] = entries.filter((entry) => !idSet.has(entry.id));
+      } else {
+        nextDay[slot] = entries;
+      }
+    }
+    next[dayIndex] = nextDay;
+  }
+  return changed ? next : weeklyMeals;
+}
+
+/**
+ * Reconcile server-returned entries into the grouped board: existing rows with
+ * the same ids are replaced (and re-slotted if their date/slot changed), new
+ * entries are inserted in timestamp order. Entries outside the visible day
+ * range are removed from the board without being re-inserted.
+ */
+export function upsertEntries(
+  weeklyMeals: WeeklyMeals,
+  dayKeys: string[],
+  entries: MealEntryView[],
+): WeeklyMeals {
+  if (entries.length === 0) return weeklyMeals;
+  const next = removeEntryIds(
+    weeklyMeals,
+    entries.map((entry) => entry.id),
+  );
+  let result: WeeklyMeals | null = next === weeklyMeals ? null : next;
+
+  for (const entry of entries) {
+    const dayIndex = dayKeys.indexOf(entry.date);
+    if (dayIndex < 0) continue;
+    if (!result) {
+      result = { ...weeklyMeals };
+      for (const key of Object.keys(weeklyMeals)) {
+        const index = Number(key);
+        const day = weeklyMeals[index];
+        result[index] = day ? { ...day } : day;
+      }
+    }
+    const day = { ...(result[dayIndex] ?? {}) };
+    day[entry.slot] = insertEntrySorted(day[entry.slot] ?? [], entry);
+    result[dayIndex] = day;
+  }
+  return result ?? weeklyMeals;
+}
+
 /**
  * Timestamp that places an entry after everything already in the target slot,
  * even if the target contains future-dated timestamps.

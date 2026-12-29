@@ -10,6 +10,8 @@ import {
   planSlotDuplicate,
   planSlotEat,
   planSlotMove,
+  removeEntryIds,
+  upsertEntries,
 } from "../src/components/dashboard/meal-plans/mealPlanMutations";
 import { resolveDropTargetFromPoint } from "../src/components/dashboard/meal-plans/dropTarget";
 import { toLocalSlotTimestamp } from "../src/lib/mealDate";
@@ -507,6 +509,53 @@ describe("planned/eaten board mutations", () => {
     expect(again).toEqual([]);
   });
 
+  it("removes entry ids across days/slots without mutating the input", () => {
+    const weekly = {
+      0: { breakfast: [entry("a1"), entry("a2")] },
+      1: { lunch: [entry("b1", { date: "2026-12-22", slot: "lunch" })] },
+    };
+    const removed = removeEntryIds(weekly, ["a1", "b1"]);
+    expect(removed[0].breakfast?.map((item) => item.id)).toEqual(["a2"]);
+    expect(removed[1].lunch).toEqual([]);
+    expect(weekly[0].breakfast).toHaveLength(2);
+    expect(removeEntryIds(weekly, [])).toBe(weekly);
+  });
+
+  it("reconciles server entries in place, re-slotting moved rows", () => {
+    const weekly = {
+      0: { breakfast: [entry("a1"), entry("temp-0")] },
+      1: { lunch: [entry("b1", { date: "2026-12-22", slot: "lunch" })] },
+    };
+    const dayKeys = ["2026-12-21", "2026-12-22"];
+    const moved = entry("a1", {
+      date: "2026-12-22",
+      slot: "lunch",
+      timestamp: "2026-12-22T13:00:00.000Z",
+    });
+    const fresh = entry("c1", {
+      date: "2026-12-22",
+      slot: "lunch",
+      timestamp: "2026-12-22T12:00:00.000Z",
+    });
+
+    const next = upsertEntries(
+      removeEntryIds(weekly, ["temp-0"]),
+      dayKeys,
+      [moved, fresh],
+    );
+    expect(next[0].breakfast).toEqual([]);
+    // Existing unrelated row stays; moved/fresh rows are inserted in order.
+    expect(next[1].lunch?.map((item) => item.id)).toEqual(["b1", "c1", "a1"]);
+  });
+
+  it("drops reconciled entries outside the visible range", () => {
+    const weekly = {
+      0: { breakfast: [entry("a1")] },
+    };
+    const moved = entry("a1", { date: "2026-12-30" });
+    const next = upsertEntries(weekly, ["2026-12-21"], [moved]);
+    expect(next[0].breakfast).toEqual([]);
+  });
 });
 
 describe("drop target resolution", () => {

@@ -51,6 +51,7 @@ const SESSION_PREFIX = "meals_cache_";
 
 const memoryCache = new Map<string, { ts: number; data: GetMealsResponse }>();
 const inflight = new Map<string, Promise<GetMealsResponse | null>>();
+let cacheVersion = 0;
 
 function cacheKey(from: string, to: string): string {
   return `${from}|${to}`;
@@ -109,6 +110,7 @@ function clearSessionCache(): void {
 }
 
 export function invalidateMealsClientCache(from?: string, to?: string): void {
+  cacheVersion += 1;
   if (!from || !to) {
     memoryCache.clear();
     clearSessionCache();
@@ -117,6 +119,30 @@ export function invalidateMealsClientCache(from?: string, to?: string): void {
   const key = cacheKey(from, to);
   memoryCache.delete(key);
   removeSessionCache(key);
+}
+
+/**
+ * Synchronous cache read for instant range switches (memory, then
+ * sessionStorage). Returns null when missing or expired.
+ */
+export function peekMealsCache(
+  from: string,
+  to: string,
+): GetMealsResponse | null {
+  const key = cacheKey(from, to);
+  const cached = memoryCache.get(key);
+  if (cached && Date.now() - cached.ts < MEALS_CACHE_TTL_MS) {
+    return cached.data;
+  }
+  const sessionCached = getSessionCache(key);
+  if (
+    sessionCached &&
+    Date.now() - sessionCached.ts < MEALS_CACHE_TTL_MS
+  ) {
+    memoryCache.set(key, sessionCached);
+    return sessionCached.data;
+  }
+  return null;
 }
 
 async function safeJson(res: Response): Promise<unknown> {
@@ -154,7 +180,9 @@ export async function fetchMeals(
   const existing = inflight.get(key);
   if (existing && !force) return existing;
 
-  const request = (async () => {
+  const versionAtStart = cacheVersion;
+  let request: Promise<GetMealsResponse | null> | null = null;
+  request = (async () => {
     try {
       const params = new URLSearchParams({ from, to });
       const res = await fetch(`/api/meals?${params.toString()}`);
@@ -164,15 +192,17 @@ export async function fetchMeals(
         return null;
       }
       const data = payload as GetMealsResponse;
-      const entry = { ts: Date.now(), data };
-      memoryCache.set(key, entry);
-      setSessionCache(key, entry);
+      if (cacheVersion === versionAtStart) {
+        const entry = { ts: Date.now(), data };
+        memoryCache.set(key, entry);
+        setSessionCache(key, entry);
+      }
       return data;
     } catch (error) {
       logger.warn("meals-client", "fetchMeals error", error);
       return null;
     } finally {
-      inflight.delete(key);
+      if (inflight.get(key) === request) inflight.delete(key);
     }
   })();
 
@@ -237,6 +267,25 @@ export async function duplicateMeal(
   if (!res.ok) throw new Error(errorMessage(payload, "Failed to duplicate meal"));
   invalidateMealsClientCache();
   return payload as MealEntryView;
+}
+
+export interface ImportMealsResponse {
+  created: MealEntryView[];
+  skipped: number;
+}
+
+export async function importMeals(
+  meals: MealDraft[],
+): Promise<ImportMealsResponse> {
+  const res = await fetch("/api/meals/import", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ meals }),
+  });
+  const payload = await safeJson(res);
+  if (!res.ok) throw new Error(errorMessage(payload, "Failed to import meals"));
+  invalidateMealsClientCache();
+  return payload as ImportMealsResponse;
 }
 
 export async function deleteMeal(id: string): Promise<void> {

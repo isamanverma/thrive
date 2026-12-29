@@ -7,11 +7,13 @@ import { toast } from "sonner";
 import {
   DailyMealGrid,
   DailyStatsCard,
+  ImportMealPlanSheet,
   MealPlanHeader,
   NutritionSummary,
   WeeklyMealGrid,
   WeeklyStatsCard,
   useMealPlanData,
+  type ImportedMealsResult,
 } from "@/components/dashboard/meal-plans";
 import { useMealPlanningFlow } from "@/components/dashboard/meal-plans/hooks/useMealPlanningFlow";
 import {
@@ -28,10 +30,12 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { useMealMutations } from "@/hooks/useMealMutations";
+import { usePlanViewShortcuts } from "@/hooks/usePlanViewShortcuts";
 import { formatMediumDate } from "@/lib/format";
 import { logger } from "@/lib/logger";
 import { createMeal, updateMeal } from "@/lib/mealsClient";
-import { toLocalDateKey } from "@/lib/mealDate";
+import { addDays, toLocalDateKey, weekRange } from "@/lib/mealDate";
+import { localDateFromKey } from "@/lib/mealPlanImport";
 import type { Slot } from "@/lib/mealEntry";
 
 interface DeleteTarget {
@@ -54,8 +58,10 @@ export default function MealPlansPage() {
     dayDates,
     dayKeys,
     planningDayKeys,
+    weekStartDay,
     weeklyMeals,
     dailyEntries,
+    targets,
     weeklyStats,
     dailyStats,
     isLoading,
@@ -65,19 +71,34 @@ export default function MealPlansPage() {
     mealSlots,
     setViewMode,
     navigateDate,
+    focusRange,
     refresh,
+    revalidateSilently,
     duplicateSlot,
     moveSlot,
     markSlotEaten,
     unplanSlot,
     applyPlannedDrafts,
+    applySavedEntry,
+    setEntryCompleted,
+    removeEntriesLocal,
   } = useMealPlanData();
 
+  // Always refresh the currently visible range, even when a mutation/undo
+  // callback was captured before navigation (e.g. import -> new range -> undo).
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+
   const { busyIds, removeMany, toggle } = useMealMutations({
-    onChanged: refresh,
+    onToggleStart: setEntryCompleted,
+    onToggleError: setEntryCompleted,
+    onUpdated: applySavedEntry,
+    onRemoveStart: removeEntriesLocal,
+    onRemoveError: () => revalidateSilently(),
   });
 
   const [composerOpen, setComposerOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [composerDate, setComposerDate] = useState(() =>
     toLocalDateKey(new Date()),
   );
@@ -96,6 +117,15 @@ export default function MealPlansPage() {
 
   const busyEntryId = busyIds.size > 0 ? Array.from(busyIds)[0] : null;
   const currentDateKey = toLocalDateKey(currentDate);
+  const todayKey = toLocalDateKey(new Date());
+  // 1-day imports default to the viewed day in Day view, or today when it is
+  // visible in the Multi-Day range.
+  const importDefaultDateKey =
+    viewMode === "daily"
+      ? currentDateKey
+      : dayKeys.includes(todayKey)
+        ? todayKey
+        : currentDateKey;
   const gridDisabled = isMutating || isRefreshing || busyEntryId !== null;
 
   const undoStackRef = useRef<
@@ -167,10 +197,10 @@ export default function MealPlansPage() {
           }),
         );
       } finally {
-        await refresh();
+        await refreshRef.current();
       }
     },
-    [refresh],
+    [],
   );
 
   const deleteEntriesForUndo = useCallback(
@@ -179,6 +209,60 @@ export default function MealPlansPage() {
       if (!ok) throw new Error("Failed to delete entries for undo");
     },
     [removeMany],
+  );
+
+  const handleImported = useCallback(
+    (result: ImportedMealsResult) => {
+      const { created, skipped, startDateKey, dayCount } = result;
+      setImportOpen(false);
+
+      const startDate = localDateFromKey(startDateKey);
+      if (startDate) {
+        if (dayCount > 1) {
+          const lastKey = addDays(startDateKey, Math.min(dayCount - 1, 6));
+          const endDate = localDateFromKey(lastKey);
+          if (endDate) focusRange(startDate, endDate);
+        } else if (viewMode === "weekly") {
+          const range = weekRange(startDateKey, weekStartDay);
+          const fromDate = localDateFromKey(range.from);
+          const toDate = localDateFromKey(range.to);
+          if (fromDate && toDate) focusRange(fromDate, toDate);
+        } else {
+          navigateDate("date", startDate);
+        }
+      } else {
+        void refresh();
+      }
+
+      if (created.length === 0) {
+        toast.info(
+          skipped > 0
+            ? "Those meals are already on your board."
+            : "No meals were imported.",
+        );
+        return;
+      }
+
+      const ids = created.map((entry) => entry.id);
+      const mealWord = created.length === 1 ? "meal" : "meals";
+      showUndoToast(
+        skipped > 0
+          ? `Imported ${created.length} planned ${mealWord} (${skipped} skipped)`
+          : `Imported ${created.length} planned ${mealWord}`,
+        async () => {
+          await deleteEntriesForUndo(ids);
+        },
+      );
+    },
+    [
+      deleteEntriesForUndo,
+      focusRange,
+      navigateDate,
+      refresh,
+      showUndoToast,
+      viewMode,
+      weekStartDay,
+    ],
   );
 
   const handleApplyPlannedDrafts = useCallback(
@@ -247,6 +331,12 @@ export default function MealPlansPage() {
     },
     [setViewMode],
   );
+
+  usePlanViewShortcuts({
+    enabled: !isLoading,
+    onViewChange: (mode) =>
+      handleViewModeChange(mode === "day" ? "daily" : "weekly"),
+  });
 
   const handleCopyDay = (dayIndex: number) => {
     const result = planning.copyDay(dayIndex);
@@ -592,6 +682,8 @@ export default function MealPlansPage() {
         onViewModeChange={handleViewModeChange}
         onNavigate={handleNavigate}
         onLogMeal={() => openCreate(currentDateKey, mealSlots[0])}
+        onImport={() => setImportOpen(true)}
+        importDisabled={gridDisabled || planning.busy !== null}
         dayMenuActions={
           viewMode === "daily"
             ? {
@@ -731,9 +823,18 @@ export default function MealPlansPage() {
         allowedSlots={mealSlots}
         initialDraft={editingEntry}
         editingId={editingEntry?.id ?? null}
-        onCommitted={() => {
-          void refresh();
+        onCommitted={(saved) => {
+          applySavedEntry(saved);
         }}
+      />
+
+      <ImportMealPlanSheet
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        targets={targets}
+        defaultDateKey={importDefaultDateKey}
+        todayKey={todayKey}
+        onImported={handleImported}
       />
 
       <MealReceiptSheet
@@ -742,8 +843,8 @@ export default function MealPlansPage() {
           if (!open) setReceiptEntry(null);
         }}
         entry={receiptEntry}
-        onSaved={() => {
-          void refresh();
+        onSaved={(updated) => {
+          applySavedEntry(updated);
         }}
       />
 

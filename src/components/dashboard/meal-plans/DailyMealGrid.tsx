@@ -139,14 +139,18 @@ export function DailyMealGrid({
   return (
     <div className="flex flex-1 flex-col">
       {/* Wide horizontal day timeline */}
-      <div className="hidden min-h-0 flex-1 flex-col xl:flex">
-        <div className="grid shrink-0 grid-cols-[112px_minmax(0,1fr)]">
-          <div />
-          <div className="relative h-6">
+      <div className="hidden min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card xl:flex">
+        <div className="grid shrink-0 grid-cols-[168px_minmax(0,1fr)] border-b border-border/60 bg-muted/20">
+          <div className="flex items-center border-r border-border/60 px-4 py-2">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Meal
+            </span>
+          </div>
+          <div className="relative h-8">
             {HOUR_MARKS.map((mark) => (
               <span
                 key={mark.hour}
-                className="absolute top-0 -translate-x-1/2 text-[10px] font-medium tabular-nums text-muted-foreground"
+                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 text-[10px] font-medium tabular-nums text-muted-foreground"
                 style={{ left: `${hourToPercent(mark.hour)}%` }}
               >
                 {mark.label}
@@ -156,9 +160,9 @@ export function DailyMealGrid({
         </div>
 
         <div
-          className="grid min-h-0 flex-1 border-t border-border/50"
+          className="grid min-h-0 flex-1"
           style={{
-            gridTemplateRows: `repeat(${visibleMealTypes.length}, minmax(0, 1fr))`,
+            gridTemplateRows: `repeat(${visibleMealTypes.length}, minmax(188px, 1fr))`,
           }}
         >
           {visibleMealTypes.map((type) => {
@@ -175,44 +179,45 @@ export function DailyMealGrid({
               ? (entryHour(typeEntries[0]) ?? config.anchorHour)
               : config.anchorHour;
             const anchorPct = hourToPercent(firstEntryHour);
-            const leftPosition = `clamp(0px, calc(${anchorPct}% - 100px), calc(100% - 200px))`;
+            const leftPosition = `clamp(8px, calc(${anchorPct}% - 100px), calc(100% - 208px))`;
 
             return (
               <div
                 key={type}
-                className="grid min-h-0 grid-cols-[112px_minmax(0,1fr)] border-b border-border/40 last:border-b-0"
+                className="grid min-h-0 grid-cols-[168px_minmax(0,1fr)] border-b border-border/50 last:border-b-0"
               >
-                <div className="flex min-w-0 flex-col justify-center gap-1.5 border-r border-border/50 px-2.5 py-2">
-                  <div className="flex items-center gap-2">
+                <div className="flex min-w-0 flex-col justify-center gap-2 border-r border-border/60 bg-muted/[0.08] px-4 py-3">
+                  <div className="flex items-center gap-2.5">
                     <span
                       aria-hidden="true"
                       className={cn(
-                        "flex size-7 shrink-0 items-center justify-center rounded-full border",
+                        "flex size-8 shrink-0 items-center justify-center rounded-full border",
                         config.softBg,
                         config.nodeBorder,
                       )}
                     >
-                      <Icon className={cn("size-3.5", config.text)} />
+                      <Icon className={cn("size-4", config.text)} />
                     </span>
-                    <span className="truncate text-[13px] font-semibold leading-tight tracking-tight">
+                    <span className="text-sm font-semibold leading-tight tracking-tight">
                       {type}
                     </span>
                   </div>
-                  <div className="min-w-0 pl-0.5">
-                    <p className="text-[9px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                  <div className="min-w-0 space-y-1 pl-0.5">
+                    <p className="text-[10px] font-semibold uppercase leading-none tracking-[0.14em] text-muted-foreground">
                       {config.timeOfDay}
                     </p>
-                    <p className="mt-0.5 truncate text-[11px] tabular-nums text-muted-foreground">
+                    <p className="text-[11px] leading-snug tabular-nums text-muted-foreground">
                       {hasEntries
                         ? `${typeEntries.length} ${
                             typeEntries.length === 1 ? "meal" : "meals"
-                          } · ${macros.calories} kcal eaten${
-                            plannedCalories > 0
-                              ? ` · +${plannedCalories} planned`
-                              : ""
-                          }`
+                          } · ${macros.calories.toLocaleString()} kcal eaten`
                         : "No meals"}
                     </p>
+                    {plannedCalories > 0 && (
+                      <p className="text-[10px] font-medium leading-snug tabular-nums text-amber-600 dark:text-amber-400">
+                        +{plannedCalories.toLocaleString()} kcal planned
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -227,7 +232,7 @@ export function DailyMealGrid({
                   />
 
                   <div
-                    className="absolute top-1/2 flex max-h-[calc(100%-16px)] w-[200px] max-w-full -translate-y-1/2 flex-col gap-2 overflow-y-auto"
+                    className="absolute top-1/2 flex max-h-[calc(100%-20px)] w-[200px] max-w-[calc(100%-16px)] -translate-y-1/2 flex-col gap-2 overflow-y-auto"
                     style={{ left: leftPosition }}
                   >
                     {hasEntries ? (
@@ -246,10 +251,10 @@ export function DailyMealGrid({
                         type="button"
                         onClick={() => onAddEntry(type)}
                         aria-label={`Add ${type} meal`}
-                        className="group flex h-11 w-full items-center gap-2 rounded-xl border border-dashed border-border/70 bg-card/70 px-3 text-left text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none"
+                        className="group flex min-h-[150px] w-full flex-col items-center justify-center gap-2.5 rounded-2xl border border-dashed border-border/70 bg-background/50 p-3 text-center text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-primary/[0.04] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 motion-reduce:transition-none"
                       >
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted/70 text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                          <Plus className="size-3" aria-hidden="true" />
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background text-muted-foreground transition-colors group-hover:border-primary/30 group-hover:bg-primary/10 group-hover:text-primary">
+                          <Plus className="size-4" aria-hidden="true" />
                         </span>
                         Add {type.toLowerCase()}
                       </button>

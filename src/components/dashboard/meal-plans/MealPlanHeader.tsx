@@ -6,6 +6,7 @@ import {
   ChevronRight,
   ClipboardPaste,
   Copy,
+  FileJson,
   MoreHorizontal,
   Plus,
 } from "lucide-react";
@@ -44,6 +45,8 @@ interface MealPlanHeaderProps {
     newRangeEnd?: Date,
   ) => void;
   onLogMeal?: () => void;
+  onImport?: () => void;
+  importDisabled?: boolean;
   dayMenuActions?: DayMenuActions | null;
   planningDisabled?: boolean;
 }
@@ -61,6 +64,8 @@ export function MealPlanHeader({
   onViewModeChange,
   onNavigate,
   onLogMeal,
+  onImport,
+  importDisabled = false,
   dayMenuActions = null,
   planningDisabled = false,
 }: MealPlanHeaderProps) {
@@ -212,12 +217,13 @@ export function MealPlanHeader({
             type="button"
             role="switch"
             aria-checked={!isDaily}
+            aria-keyshortcuts="D W"
             aria-label={
               isDaily
                 ? "Day view. Switch to Multi-Day view"
                 : "Multi-Day view. Switch to Day view"
             }
-            title="Switch between the single-day timeline and the Multi-Day board"
+            title="Switch between the single-day timeline and the Multi-Day board (D / W)"
             onClick={() => onViewModeChange(isDaily ? "weekly" : "daily")}
             className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-border/70 bg-background px-2.5 text-xs font-semibold shadow-sm transition-colors hover:border-primary/45 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98]"
           >
@@ -240,6 +246,7 @@ export function MealPlanHeader({
             >
               <motion.span
                 className="absolute left-0 top-0.5 size-4 rounded-full bg-background shadow-sm"
+                initial={false}
                 animate={{ x: !isDaily ? 18 : 2 }}
                 transition={toggleTransition}
               />
@@ -259,6 +266,19 @@ export function MealPlanHeader({
         </div>
 
         <div className="flex items-center justify-center gap-2 xl:col-start-3 xl:row-start-1 xl:justify-self-end">
+          {onImport && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onImport}
+              disabled={importDisabled}
+              className="h-9 gap-1.5 rounded-full px-3 text-xs font-semibold"
+            >
+              <FileJson className="size-3.5" aria-hidden="true" />
+              Import
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"

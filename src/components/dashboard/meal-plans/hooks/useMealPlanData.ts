@@ -10,13 +10,17 @@ import {
   createMeal,
   duplicateMeal,
   fetchMeals,
+  peekMealsCache,
   updateMeal,
+  type GetMealsResponse,
   type MealEntryView,
 } from "@/lib/mealsClient";
 import {
   planSlotDuplicate,
   planSlotEat,
   planSlotMove,
+  removeEntryIds,
+  upsertEntries,
   type PlannedCopyDraft,
 } from "../mealPlanMutations";
 
@@ -136,6 +140,34 @@ function daysBetweenInclusive(start: Date, end: Date): number {
   const a = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
   const b = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
   return Math.max(1, Math.round(Math.abs(b - a) / 86_400_000) + 1);
+}
+
+function buildWeeklyMeals(
+  entries: MealEntryView[],
+  dayKeys: string[],
+): WeeklyMeals {
+  const next: WeeklyMeals = {};
+  for (let i = 0; i < dayKeys.length; i++) next[i] = {};
+
+  for (const entry of entries) {
+    const dayIndex = dayKeys.indexOf(entry.date);
+    if (dayIndex < 0) continue;
+    const day = next[dayIndex];
+    const list = [...(day[entry.slot] ?? [])];
+    list.push(entry);
+    day[entry.slot] = list;
+  }
+  for (let i = 0; i < dayKeys.length; i++) {
+    MEAL_TYPES.forEach((slot) => {
+      const slotEntries = next[i][slot];
+      if (slotEntries) {
+        next[i][slot] = [...slotEntries].sort((a, b) =>
+          a.timestamp.localeCompare(b.timestamp),
+        );
+      }
+    });
+  }
+  return next;
 }
 
 function buildDateRange(start: Date, end: Date): Date[] {
@@ -270,6 +302,7 @@ export function useMealPlanData() {
   );
   const initialSnapshot = initialSnapshotRef.current;
   const hasSnapshotRef = useRef(Boolean(initialSnapshot));
+  const hasLoadedRef = useRef(Boolean(initialSnapshot));
   const [viewMode, setViewModeState] = useState<ViewMode>(
     initialSnapshot?.viewMode ?? "daily",
   );
@@ -306,6 +339,20 @@ export function useMealPlanData() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isViewReady, setIsViewReady] = useState(Boolean(initialSnapshot));
   const requestIdRef = useRef(0);
+  const weeklyMealsRef = useRef(weeklyMeals);
+  weeklyMealsRef.current = weeklyMeals;
+  const mutationSeqRef = useRef(0);
+
+  const commitWeeklyMeals = useCallback(
+    (updater: (previous: WeeklyMeals) => WeeklyMeals) => {
+      const next = updater(weeklyMealsRef.current);
+      if (next === weeklyMealsRef.current) return next;
+      weeklyMealsRef.current = next;
+      setWeeklyMeals(next);
+      return next;
+    },
+    [],
+  );
 
   const { preferences, isLoading: preferencesLoading } = useUserPreferences();
   const weekStartDay = preferencesLoading ? 1 : (preferences.weekStartDay ?? 1);
@@ -430,61 +477,86 @@ export function useMealPlanData() {
   }, [dayKeys]);
 
   const loadMeals = useCallback(
-    async (options?: { preserveUI?: boolean; silent?: boolean }) => {
+    async (options?: {
+      preserveUI?: boolean;
+      silent?: boolean;
+      force?: boolean;
+    }) => {
       const from = dayKeys[0];
       const to = dayKeys[dayKeys.length - 1];
+      if (!from || !to) return;
       const requestId = ++requestIdRef.current;
+      const mutationSeq = mutationSeqRef.current;
+      const preserveUI = Boolean(options?.preserveUI);
+      const silent = Boolean(options?.silent);
+      const force = Boolean(options?.force);
 
-      if (options?.preserveUI) {
-        if (!options.silent) setIsRefreshing(true);
+      const applyData = (data: GetMealsResponse): boolean => {
+        if (requestId !== requestIdRef.current) return false;
+        if (mutationSeqRef.current !== mutationSeq) return false;
+        const next = buildWeeklyMeals(data.entries, dayKeys);
+        weeklyMealsRef.current = next;
+        setWeeklyMeals(next);
+        setTargets(data.targets ?? FALLBACK_TARGETS);
+        setLoadError(null);
+        return true;
+      };
+
+      // Cache-first range switches: paint the cached range immediately, then
+      // revalidate silently so navigations never flash an overlay.
+      const cached = preserveUI && !force ? peekMealsCache(from, to) : null;
+      if (cached) {
+        applyData(cached);
+        hasLoadedRef.current = true;
+        setIsLoading(false);
+        setIsRefreshing(false);
+        void (async () => {
+          try {
+            const fresh = await fetchMeals(from, to, { force: true });
+            if (!fresh) return;
+            if (requestId !== requestIdRef.current) return;
+            if (mutationSeqRef.current !== mutationSeq) return;
+            applyData(fresh);
+          } catch {
+            // Keep the cached range on a failed background revalidation.
+          }
+        })();
+        return;
+      }
+
+      if (preserveUI) {
+        if (!silent) setIsRefreshing(true);
       } else {
         setIsLoading(true);
       }
 
       try {
-        const data = await fetchMeals(from, to);
+        const data = await fetchMeals(
+          from,
+          to,
+          force ? { force: true } : undefined,
+        );
         if (requestId !== requestIdRef.current) return;
 
         if (!data) {
-          setWeeklyMeals({});
-          setLoadError("Failed to load meals for this range.");
+          if (!preserveUI) {
+            setWeeklyMeals({});
+            setLoadError("Failed to load meals for this range.");
+          }
           return;
         }
 
-        const next: WeeklyMeals = {};
-        for (let i = 0; i < dayKeys.length; i++) next[i] = {};
-
-        for (const entry of data.entries) {
-          const dayIndex = dayKeys.indexOf(entry.date);
-          if (dayIndex < 0) continue;
-          const day = next[dayIndex];
-          const slot = entry.slot;
-          const list = [...(day[slot] ?? [])];
-          list.push(entry);
-          day[slot] = list;
-        }
-        for (let i = 0; i < dayKeys.length; i++) {
-          MEAL_TYPES.forEach((slot) => {
-            const entries = next[i][slot];
-            if (entries) {
-              next[i][slot] = [...entries].sort((a, b) =>
-                a.timestamp.localeCompare(b.timestamp),
-              );
-            }
-          });
-        }
-
-        setWeeklyMeals(next);
-        setTargets(data.targets ?? FALLBACK_TARGETS);
-        setLoadError(null);
+        if (mutationSeqRef.current !== mutationSeq) return;
+        applyData(data);
       } catch (error) {
         if (requestId !== requestIdRef.current) return;
         logger.warn("meal-plans", "Failed to load meals", error);
-        if (!options?.preserveUI) {
+        if (!preserveUI) {
           setWeeklyMeals({});
           setLoadError("Failed to load meals for this range.");
         }
       } finally {
+        hasLoadedRef.current = true;
         if (requestId === requestIdRef.current) {
           setIsLoading(false);
           setIsRefreshing(false);
@@ -499,14 +571,25 @@ export function useMealPlanData() {
     if (hasSnapshotRef.current) {
       // Snapshot is already rendered; refresh quietly without a skeleton.
       hasSnapshotRef.current = false;
-      void loadMeals({ preserveUI: true, silent: true });
+      hasLoadedRef.current = true;
+      void loadMeals({ preserveUI: true, silent: true, force: true });
+      return;
+    }
+    if (hasLoadedRef.current) {
+      // Range / view changes keep the current UI mounted (no full-page
+      // skeleton or header remount) and show the inline refreshing state.
+      void loadMeals({ preserveUI: true });
       return;
     }
     void loadMeals();
   }, [isViewReady, loadMeals]);
 
   const refresh = useCallback(async () => {
-    await loadMeals({ preserveUI: true });
+    await loadMeals({ preserveUI: true, force: true });
+  }, [loadMeals]);
+
+  const revalidateSilently = useCallback(() => {
+    void loadMeals({ preserveUI: true, silent: true, force: true });
   }, [loadMeals]);
 
   const duplicateSlot = useCallback(
@@ -515,13 +598,17 @@ export function useMealPlanData() {
       slot: MealType,
       options?: { asPlanned?: boolean },
     ): Promise<MealEntryView[]> => {
-      const sourceEntries = weeklyMeals[dayIndex]?.[slot] ?? [];
+      const previous = weeklyMealsRef.current;
+      const sourceEntries = previous[dayIndex]?.[slot] ?? [];
       if (sourceEntries.length === 0) return [];
 
       const asPlanned = options?.asPlanned === true;
-      const previous = weeklyMeals;
-      setWeeklyMeals(
-        planSlotDuplicate(previous, dayIndex, slot, Date.now(), undefined, {
+      const now = Date.now();
+      const tempPrefix = `temp-duplicate-${dayIndex}-${slot}-${now}`;
+      const tempIds = sourceEntries.map((_, index) => `${tempPrefix}-${index}`);
+      mutationSeqRef.current += 1;
+      commitWeeklyMeals(() =>
+        planSlotDuplicate(previous, dayIndex, slot, now, tempPrefix, {
           asPlanned,
         }),
       );
@@ -532,17 +619,19 @@ export function useMealPlanData() {
             duplicateMeal(entry.id, asPlanned ? { asPlanned: true } : undefined),
           ),
         );
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals((current) =>
+          upsertEntries(removeEntryIds(current, tempIds), dayKeys, copies),
+        );
         return copies;
       } catch (error) {
-        setWeeklyMeals(previous);
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals(() => previous);
+        void loadMeals({ preserveUI: true, silent: true, force: true });
         throw error;
       } finally {
         setIsMutating(false);
       }
     },
-    [weeklyMeals, loadMeals],
+    [commitWeeklyMeals, dayKeys, loadMeals],
   );
 
   /** Mark every entry in a cell as eaten (same-cell drop or menu action). */
@@ -551,8 +640,9 @@ export function useMealPlanData() {
       const targetDateKey = dayKeys[dayIndex];
       if (!targetDateKey) return 0;
       const todayKey = toLocalDateKey(new Date());
+      const previous = weeklyMealsRef.current;
       const plan = planSlotEat(
-        weeklyMeals,
+        previous,
         dayIndex,
         slot,
         dayIndex,
@@ -563,11 +653,11 @@ export function useMealPlanData() {
       );
       if (!plan || plan.updates.length === 0) return 0;
 
-      const previous = weeklyMeals;
-      setWeeklyMeals(plan.weeklyMeals);
+      mutationSeqRef.current += 1;
+      commitWeeklyMeals(() => plan.weeklyMeals);
       setIsMutating(true);
       try {
-        await Promise.all(
+        const updated = await Promise.all(
           plan.updates.map((update) =>
             updateMeal(update.id, {
               date: update.date,
@@ -577,17 +667,17 @@ export function useMealPlanData() {
             }),
           ),
         );
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals((current) => upsertEntries(current, dayKeys, updated));
         return plan.updates.length;
       } catch (error) {
-        setWeeklyMeals(previous);
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals(() => previous);
+        void loadMeals({ preserveUI: true, silent: true, force: true });
         throw error;
       } finally {
         setIsMutating(false);
       }
     },
-    [dayKeys, weeklyMeals, loadMeals],
+    [commitWeeklyMeals, dayKeys, loadMeals],
   );
 
   /**
@@ -604,8 +694,9 @@ export function useMealPlanData() {
       const targetDateKey = dayKeys[targetDayIndex];
       if (!targetDateKey) return 0;
       const todayKey = toLocalDateKey(new Date());
+      const previous = weeklyMealsRef.current;
       const plan = planSlotEat(
-        weeklyMeals,
+        previous,
         sourceDayIndex,
         sourceSlot,
         targetDayIndex,
@@ -616,11 +707,11 @@ export function useMealPlanData() {
       );
       if (!plan || plan.updates.length === 0) return 0;
 
-      const previous = weeklyMeals;
-      setWeeklyMeals(plan.weeklyMeals);
+      mutationSeqRef.current += 1;
+      commitWeeklyMeals(() => plan.weeklyMeals);
       setIsMutating(true);
       try {
-        await Promise.all(
+        const updated = await Promise.all(
           plan.updates.map((update) =>
             updateMeal(update.id, {
               date: update.date,
@@ -630,29 +721,29 @@ export function useMealPlanData() {
             }),
           ),
         );
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals((current) => upsertEntries(current, dayKeys, updated));
         return plan.updates.length;
       } catch (error) {
-        setWeeklyMeals(previous);
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals(() => previous);
+        void loadMeals({ preserveUI: true, silent: true, force: true });
         throw error;
       } finally {
         setIsMutating(false);
       }
     },
-    [dayKeys, weeklyMeals, loadMeals],
+    [commitWeeklyMeals, dayKeys, loadMeals],
   );
 
   /** Move every eaten entry in a cell back to planned (menu action). */
   const unplanSlot = useCallback(
     async (dayIndex: number, slot: MealType): Promise<number> => {
-      const entries = (weeklyMeals[dayIndex]?.[slot] ?? []).filter(
+      const previous = weeklyMealsRef.current;
+      const entries = (previous[dayIndex]?.[slot] ?? []).filter(
         (entry) => entry.completed,
       );
       if (entries.length === 0) return 0;
 
-      const previous = weeklyMeals;
-      const next = { ...weeklyMeals };
+      const next = { ...previous };
       const day = { ...(next[dayIndex] ?? {}) };
       const remaining = (day[slot] ?? []).filter((entry) => !entry.completed);
       const unplanned = entries.map((entry) => ({
@@ -665,10 +756,11 @@ export function useMealPlanData() {
         return byTime !== 0 ? byTime : a.id.localeCompare(b.id);
       });
       next[dayIndex] = day;
-      setWeeklyMeals(next);
+      mutationSeqRef.current += 1;
+      commitWeeklyMeals(() => next);
       setIsMutating(true);
       try {
-        await Promise.all(
+        const updated = await Promise.all(
           unplanned.map((entry) =>
             updateMeal(entry.id, {
               completed: false,
@@ -676,40 +768,43 @@ export function useMealPlanData() {
             }),
           ),
         );
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals((current) => upsertEntries(current, dayKeys, updated));
         return unplanned.length;
       } catch (error) {
-        setWeeklyMeals(previous);
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals(() => previous);
+        void loadMeals({ preserveUI: true, silent: true, force: true });
         throw error;
       } finally {
         setIsMutating(false);
       }
     },
-    [weeklyMeals, loadMeals],
+    [commitWeeklyMeals, dayKeys, loadMeals],
   );
 
-  /** Create already-previewed planned copy drafts, then refresh once. */
+  /** Create already-previewed planned copy drafts and merge them locally. */
   const applyPlannedDrafts = useCallback(
     async (drafts: PlannedCopyDraft[]): Promise<MealEntryView[]> => {
       if (drafts.length === 0) return [];
+      mutationSeqRef.current += 1;
       setIsMutating(true);
       try {
         const created = await Promise.all(
           drafts.map((draft) => createMeal(draft)),
         );
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals((current) =>
+          upsertEntries(current, dayKeys, created),
+        );
         return created;
       } catch (error) {
         // A multi-create may partially succeed; refresh so the board reflects
         // whatever was saved before surfacing the error.
-        await loadMeals({ preserveUI: true });
+        void loadMeals({ preserveUI: true, silent: true, force: true });
         throw error;
       } finally {
         setIsMutating(false);
       }
     },
-    [loadMeals],
+    [commitWeeklyMeals, dayKeys, loadMeals],
   );
 
   const moveSlot = useCallback(
@@ -721,8 +816,9 @@ export function useMealPlanData() {
       targetDateKey: string,
       entryIds?: string[],
     ) => {
+      const previous = weeklyMealsRef.current;
       const plan = planSlotMove(
-        weeklyMeals,
+        previous,
         sourceDayIndex,
         sourceSlot,
         targetDayIndex,
@@ -733,11 +829,11 @@ export function useMealPlanData() {
       );
       if (!plan) return;
 
-      const previous = weeklyMeals;
-      setWeeklyMeals(plan.weeklyMeals);
+      mutationSeqRef.current += 1;
+      commitWeeklyMeals(() => plan.weeklyMeals);
       setIsMutating(true);
       try {
-        await Promise.all(
+        const updated = await Promise.all(
           plan.updates.map((update) =>
             updateMeal(update.id, {
               date: targetDateKey,
@@ -746,16 +842,65 @@ export function useMealPlanData() {
             }),
           ),
         );
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals((current) => upsertEntries(current, dayKeys, updated));
       } catch (error) {
-        setWeeklyMeals(previous);
-        await loadMeals({ preserveUI: true });
+        commitWeeklyMeals(() => previous);
+        void loadMeals({ preserveUI: true, silent: true, force: true });
         throw error;
       } finally {
         setIsMutating(false);
       }
     },
-    [weeklyMeals, loadMeals],
+    [commitWeeklyMeals, dayKeys, loadMeals],
+  );
+
+  const applySavedEntry = useCallback(
+    (entry: MealEntryView) => {
+      mutationSeqRef.current += 1;
+      commitWeeklyMeals((current) =>
+        upsertEntries(current, dayKeys, [entry]),
+      );
+    },
+    [commitWeeklyMeals, dayKeys],
+  );
+
+  const setEntryCompleted = useCallback(
+    (id: string, completed: boolean) => {
+      mutationSeqRef.current += 1;
+      commitWeeklyMeals((previous) => {
+        let found = false;
+        const next: WeeklyMeals = {};
+        for (const key of Object.keys(previous)) {
+          const dayIndex = Number(key);
+          const day = previous[dayIndex];
+          if (!day) {
+            next[dayIndex] = day;
+            continue;
+          }
+          const nextDay = { ...day };
+          for (const slot of MEAL_TYPES) {
+            const entries = day[slot];
+            if (entries?.some((entry) => entry.id === id)) {
+              found = true;
+              nextDay[slot] = entries.map((entry) =>
+                entry.id === id ? { ...entry, completed } : entry,
+              );
+            }
+          }
+          next[dayIndex] = nextDay;
+        }
+        return found ? next : previous;
+      });
+    },
+    [commitWeeklyMeals],
+  );
+
+  const removeEntriesLocal = useCallback(
+    (ids: string[]) => {
+      mutationSeqRef.current += 1;
+      commitWeeklyMeals((previous) => removeEntryIds(previous, ids));
+    },
+    [commitWeeklyMeals],
   );
 
   const dailyEntries = useMemo(() => {
@@ -847,6 +992,22 @@ export function useMealPlanData() {
     [currentDate, viewMode, weekStartDay],
   );
 
+  /** Jump to Multi-Day view showing the exact inclusive date range. */
+  const focusRange = useCallback((from: Date, to: Date) => {
+    const start = normalizeLocalDate(from);
+    const rawEnd = normalizeLocalDate(to);
+    const end = rawEnd < start ? start : rawEnd;
+    const clampedEnd =
+      daysBetweenInclusive(start, end) > MAX_RANGE_DAYS
+        ? addLocalDays(start, MAX_RANGE_DAYS - 1)
+        : end;
+    setViewModeState("weekly");
+    setRangeStart(start);
+    setRangeEnd(clampedEnd);
+    setRangeIsCustom(true);
+    setCurrentDate(start);
+  }, []);
+
   const navigateDate = useCallback(
     (
       direction: "prev" | "next" | "today" | "date",
@@ -930,13 +1091,18 @@ export function useMealPlanData() {
     isMutating,
     loadError,
     navigateDate,
+    focusRange,
     refresh,
+    revalidateSilently,
     duplicateSlot,
     moveSlot,
     markSlotEaten,
     unplanSlot,
     eatSlot,
     applyPlannedDrafts,
+    applySavedEntry,
+    setEntryCompleted,
+    removeEntriesLocal,
   };
 }
 

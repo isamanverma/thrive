@@ -18,6 +18,12 @@ interface UseMealMutationsOptions {
   onToggleStart?: (id: string, nextCompleted: boolean) => void;
   /** Revert optimistic UI state when a toggle request fails. */
   onToggleError?: (id: string, previousCompleted: boolean) => void;
+  /** Reconcile a successful toggle/update from the server response. */
+  onUpdated?: (entry: MealEntryView) => void;
+  /** Remove rows optimistically before delete requests resolve. */
+  onRemoveStart?: (ids: string[]) => void;
+  /** Restore rows when a delete request fails. */
+  onRemoveError?: (ids: string[]) => void;
 }
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -30,7 +36,14 @@ function errorMessage(error: unknown, fallback: string): string {
  * Meal Plans board so both surfaces behave the same.
  */
 export function useMealMutations(options: UseMealMutationsOptions = {}) {
-  const { onChanged, onToggleStart, onToggleError } = options;
+  const {
+    onChanged,
+    onToggleStart,
+    onToggleError,
+    onUpdated,
+    onRemoveStart,
+    onRemoveError,
+  } = options;
   const [busyIds, setBusyIds] = useState<Set<string>>(() => new Set());
   const busyRef = useRef<Set<string>>(new Set());
 
@@ -54,8 +67,12 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
       onToggleStart?.(id, nextCompleted);
 
       try {
-        await updateMeal(id, { completed: nextCompleted });
-        await onChanged?.();
+        const updated = await updateMeal(id, { completed: nextCompleted });
+        if (onUpdated) {
+          onUpdated(updated);
+        } else {
+          await onChanged?.();
+        }
         if (nextCompleted) {
           toast.success(
             meta?.slotLabel
@@ -81,27 +98,33 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
         markBusy(id, false);
       }
     },
-    [markBusy, onChanged, onToggleError, onToggleStart],
+    [markBusy, onChanged, onToggleError, onToggleStart, onUpdated],
   );
 
   const remove = useCallback(
     async (id: string, options?: { successMessage?: string }): Promise<boolean> => {
       if (busyRef.current.has(id)) return false;
       markBusy(id, true);
+      onRemoveStart?.([id]);
       try {
         await deleteMeal(id);
-        await onChanged?.();
+        if (!onRemoveStart) await onChanged?.();
         toast.success(options?.successMessage ?? "Meal deleted");
         return true;
       } catch (error) {
         logger.warn("meal-mutations", "Failed to delete meal", error);
+        if (onRemoveError) {
+          onRemoveError([id]);
+        } else {
+          await onChanged?.();
+        }
         toast.error(errorMessage(error, "Couldn't delete that meal. Try again."));
         return false;
       } finally {
         markBusy(id, false);
       }
     },
-    [markBusy, onChanged],
+    [markBusy, onChanged, onRemoveError, onRemoveStart],
   );
 
   const removeMany = useCallback(
@@ -116,9 +139,10 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
       freshIds.forEach((id) => next.add(id));
       busyRef.current = next;
       setBusyIds(next);
+      onRemoveStart?.(freshIds);
       try {
         await Promise.all(freshIds.map((id) => deleteMeal(id)));
-        await onChanged?.();
+        if (!onRemoveStart) await onChanged?.();
         if (options?.showSuccessToast !== false) {
           toast.success(
             options?.successMessage ??
@@ -128,8 +152,12 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
         return true;
       } catch (error) {
         logger.warn("meal-mutations", "Failed to delete meals", error);
+        if (onRemoveError) {
+          onRemoveError(freshIds);
+        } else {
+          await onChanged?.();
+        }
         toast.error(errorMessage(error, "Couldn't delete those meals. Try again."));
-        await onChanged?.();
         return false;
       } finally {
         const cleaned = new Set(busyRef.current);
@@ -138,7 +166,7 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
         setBusyIds(cleaned);
       }
     },
-    [onChanged],
+    [onChanged, onRemoveError, onRemoveStart],
   );
 
   const update = useCallback(
@@ -151,7 +179,11 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
       markBusy(id, true);
       try {
         const updated = await updateMeal(id, patch);
-        await onChanged?.();
+        if (onUpdated) {
+          onUpdated(updated);
+        } else {
+          await onChanged?.();
+        }
         if (options?.successMessage) toast.success(options.successMessage);
         return updated;
       } catch (error) {
@@ -162,7 +194,7 @@ export function useMealMutations(options: UseMealMutationsOptions = {}) {
         markBusy(id, false);
       }
     },
-    [markBusy, onChanged],
+    [markBusy, onChanged, onUpdated],
   );
 
   const isBusy = useCallback((id: string) => busyIds.has(id), [busyIds]);

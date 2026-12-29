@@ -1,4 +1,8 @@
 export { MealPlanHeader } from "./MealPlanHeader";
+export {
+  ImportMealPlanSheet,
+  type ImportedMealsResult,
+} from "./ImportMealPlanSheet";
 export { WeeklyStatsCard } from "./WeeklyStatsCard";
 export { DailyStatsCard } from "./DailyStatsCard";
 export { NutritionSummary } from "./NutritionSummary";
