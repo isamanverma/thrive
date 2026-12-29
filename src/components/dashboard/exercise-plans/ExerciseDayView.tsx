@@ -48,7 +48,7 @@ export function ExerciseDayView({
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[132px_minmax(0,1fr)] sm:gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
         <div className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-border/60 bg-card px-4 py-3 sm:flex-col sm:items-start sm:justify-start sm:rounded-none sm:border-0 sm:border-r sm:border-border/50 sm:bg-transparent sm:px-2.5 sm:py-1">
           <span
             aria-hidden="true"
@@ -90,7 +90,7 @@ export function ExerciseDayView({
               </p>
             </div>
           ) : (
-            <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
+            <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
               {items.map((item) => {
                 const completed = isDone(item);
                 return (

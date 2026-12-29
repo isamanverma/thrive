@@ -42,8 +42,7 @@ export function ExerciseWeekBoard({
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 pr-1 [scrollbar-width:thin]">
-        <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
-          <div className="divide-y divide-border/60">
+        <div className="divide-y divide-border/60">
             {stats.days.map((day) => {
               const date = parseDateKey(day.dateKey);
               const isToday = day.dateKey === todayKey;
@@ -57,7 +56,7 @@ export function ExerciseWeekBoard({
                 <div
                   key={day.dateKey}
                   className={cn(
-                    "grid gap-3 px-4 py-4 sm:grid-cols-[132px_minmax(0,1fr)] sm:gap-4 sm:px-5",
+                    "grid gap-4 px-1 py-5 sm:grid-cols-[140px_minmax(0,1fr)] sm:px-2",
                     isToday && "bg-primary/[0.03]",
                   )}
                 >
@@ -104,7 +103,7 @@ export function ExerciseWeekBoard({
                         Rest day
                       </div>
                     ) : (
-                      <div className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(280px,1fr))]">
+                      <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
                         {day.items.map((item) => {
                           const completed = isDone(item, day.dateKey);
                           return (
@@ -134,7 +133,6 @@ export function ExerciseWeekBoard({
             })}
           </div>
         </div>
-      </div>
 
       <p className="shrink-0 pt-2 text-[10px] leading-relaxed text-muted-foreground">
         Click a day to open its session. Exercise media{" "}

@@ -57,12 +57,12 @@ export function ExerciseItemCard({
   return (
     <div
       className={cn(
-        "group flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-4 transition-colors hover:border-border",
-        completed && "bg-muted/25",
+        "group flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-5 transition-colors hover:border-primary/30",
+        completed && "bg-muted/20",
       )}
     >
-      <div className="flex items-start gap-3">
-        <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
+      <div className="flex items-start gap-4">
+        <div className="relative size-20 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted/40">
           <ExerciseThumbnail
             image={exercise?.image ?? null}
             alt={item.name}
@@ -93,7 +93,7 @@ export function ExerciseItemCard({
         >
           <p
             className={cn(
-              "line-clamp-2 text-[15px] font-semibold leading-snug tracking-tight",
+              "line-clamp-2 text-base font-semibold leading-snug tracking-tight",
               completed
                 ? "text-muted-foreground line-through decoration-muted-foreground/50"
                 : "text-foreground",
@@ -101,28 +101,35 @@ export function ExerciseItemCard({
           >
             {item.name}
           </p>
-          <p className="mt-1 truncate text-xs text-muted-foreground">
-            {info.equipment} · {info.target}
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+            <span>{info.equipment}</span>
+            <span className="text-foreground/25" aria-hidden="true">
+              ·
+            </span>
+            <span>{info.target}</span>
           </p>
+          {item.notes?.trim() && (
+            <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground/80">
+              {item.notes.trim()}
+            </p>
+          )}
         </button>
       </div>
 
-      {item.notes?.trim() && (
-        <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground/80">
-          {item.notes.trim()}
-        </p>
-      )}
-
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border/50 pt-3">
-        <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-tight tabular-nums text-muted-foreground">
-          <span className="font-medium text-foreground/75">
-            {info.volume || info.target}
-          </span>
+      <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/50 pt-3.5">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs leading-tight tabular-nums text-muted-foreground">
+          {info.volume && (
+            <span className="font-medium text-foreground/80">
+              {info.volume}
+            </span>
+          )}
           {item.calories !== null && (
             <>
-              <span className="text-foreground/25" aria-hidden="true">
-                ·
-              </span>
+              {info.volume && (
+                <span className="text-foreground/25" aria-hidden="true">
+                  ·
+                </span>
+              )}
               <span>~{item.calories} kcal</span>
             </>
           )}
@@ -137,10 +144,10 @@ export function ExerciseItemCard({
           aria-label={`Mark ${item.name} ${completed ? "not done" : "done"}`}
           title={completed ? "Mark not done" : "Mark done"}
           className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-50",
+            "flex size-11 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-50",
             completed
-              ? "bg-emerald-500/15 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
-              : "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
+              : "border-border/70 bg-card text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary",
           )}
         >
           {busy ? (
