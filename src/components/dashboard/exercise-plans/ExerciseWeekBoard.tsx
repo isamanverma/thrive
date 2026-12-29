@@ -139,11 +139,6 @@ export function ExerciseWeekBoard({
       // Pointer capture is best-effort.
     }
 
-    const initialTarget = findDropTarget(
-      event.clientX,
-      event.clientY,
-      item.id,
-    );
     const initial: DragState = {
       item,
       sourceDateKey: day.dateKey,
@@ -156,8 +151,8 @@ export function ExerciseWeekBoard({
       offsetY: event.clientY - rect.top,
       x: event.clientX,
       y: event.clientY,
-      targetDay: initialTarget.day,
-      targetIndex: initialTarget.index,
+      targetDay: null,
+      targetIndex: null,
     };
     dragRef.current = initial;
     setDrag(initial);
@@ -252,11 +247,7 @@ export function ExerciseWeekBoard({
                 <section
                   key={day.dateKey}
                   data-week-day={day.dayOfWeek}
-                  className={cn(
-                    "min-h-[160px] min-w-0 rounded-2xl p-1.5 transition-[background-color,box-shadow] duration-200",
-                    isDropColumn &&
-                      "bg-primary/[0.04] shadow-[0_0_0_2px] shadow-primary/35",
-                  )}
+                  className="min-h-[160px] min-w-0"
                 >
                   <button
                     type="button"
@@ -324,8 +315,7 @@ export function ExerciseWeekBoard({
                               data-week-item-id={item.id}
                               className={cn(
                                 "relative min-w-0",
-                                isDragged &&
-                                  "rounded-2xl opacity-35 ring-2 ring-primary/30",
+                                isDragged && "rounded-2xl opacity-35",
                               )}
                             >
                               <ExerciseItemCard
