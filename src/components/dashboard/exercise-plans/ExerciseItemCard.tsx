@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Loader2, Undo2 } from "lucide-react";
+import { Check, GripVertical, Loader2, Undo2 } from "lucide-react";
 
 import { formatExerciseLabel } from "@/lib/exerciseLabels";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
@@ -39,6 +39,9 @@ export interface ExerciseItemCardProps {
   step?: number;
   variant?: "wide" | "week";
   busy?: boolean;
+  onDragHandlePointerDown?: (
+    event: React.PointerEvent<HTMLButtonElement>,
+  ) => void;
   onToggle: () => void;
   onOpen: (exercise: ExerciseSummary) => void;
 }
@@ -51,6 +54,7 @@ export function ExerciseItemCard({
   step,
   variant = "wide",
   busy = false,
+  onDragHandlePointerDown,
   onToggle,
   onOpen,
 }: ExerciseItemCardProps) {
@@ -86,6 +90,17 @@ export function ExerciseItemCard({
       )}
     >
       {image}
+      {isWeek && onDragHandlePointerDown && (
+        <button
+          type="button"
+          aria-label={`Drag ${item.name} to another day`}
+          title="Drag to reschedule"
+          onPointerDown={onDragHandlePointerDown}
+          className="absolute left-2 top-2 z-10 flex size-7 cursor-grab touch-none items-center justify-center rounded-lg border border-border/70 bg-background/95 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:cursor-grabbing"
+        >
+          <GripVertical className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
       {badges}
     </div>
   );

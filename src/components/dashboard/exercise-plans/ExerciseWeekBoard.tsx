@@ -1,13 +1,9 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import {
-  LayoutGroup,
-  motion,
-  useReducedMotion,
-} from "motion/react";
+import { CheckCircle2 } from "lucide-react";
+import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
 import {
@@ -57,20 +53,6 @@ interface DragState {
   targetIndex: number | null;
 }
 
-interface PendingDrag {
-  item: ExercisePlanItemView;
-  sourceDateKey: string;
-  completed: boolean;
-  planName?: string;
-  step: number;
-  startX: number;
-  startY: number;
-  rect: DOMRect;
-  pointerId: number;
-}
-
-const DRAG_THRESHOLD_PX = 6;
-
 function findDropTarget(
   clientX: number,
   clientY: number,
@@ -103,7 +85,7 @@ function DropIndicator() {
       initial={{ opacity: 0, scaleX: 0.85 }}
       animate={{ opacity: 1, scaleX: 1 }}
       transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
-      className="my-0.5 h-1 rounded-full bg-primary shadow-[0_0_0_3px] shadow-primary/20"
+      className="my-0.5 h-1.5 rounded-full bg-primary shadow-[0_0_0_4px] shadow-primary/20"
       aria-hidden="true"
     />
   );
@@ -123,8 +105,6 @@ export function ExerciseWeekBoard({
   const prefersReducedMotion = useReducedMotion();
   const [drag, setDrag] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
-  const pendingRef = useRef<PendingDrag | null>(null);
-  const suppressClickRef = useRef(false);
   const cleanupRef = useRef<(() => void) | null>(null);
 
   const isDone = (item: ExercisePlanItemView, dateKey: string) =>
@@ -133,76 +113,76 @@ export function ExerciseWeekBoard({
   useEffect(() => {
     return () => {
       cleanupRef.current?.();
-      document.body.style.userSelect = "";
     };
   }, []);
 
-  const handleClickCapture = useCallback((event: React.MouseEvent) => {
-    if (!suppressClickRef.current) return;
-    event.preventDefault();
-    event.stopPropagation();
-    suppressClickRef.current = false;
-  }, []);
-
-  const handleCardPointerDown = (
-    event: React.PointerEvent<HTMLDivElement>,
+  const handleDragHandlePointerDown = (
+    event: React.PointerEvent<HTMLButtonElement>,
     item: ExercisePlanItemView,
     day: ExerciseWeekStats["days"][number],
     itemIndex: number,
   ) => {
-    if (event.pointerType === "touch" || event.button !== 0) return;
-    const target = event.target as Element | null;
-    if (target?.closest("[data-no-drag]")) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
 
-    const rect = event.currentTarget.getBoundingClientRect();
-    const pending: PendingDrag = {
+    const handleElement = event.currentTarget;
+    const cardElement = handleElement.closest<HTMLElement>(
+      "[data-week-item-id]",
+    );
+    if (!cardElement) return;
+    const rect = cardElement.getBoundingClientRect();
+    const pointerId = event.pointerId;
+    try {
+      handleElement.setPointerCapture(pointerId);
+    } catch {
+      // Pointer capture is best-effort.
+    }
+
+    const initialTarget = findDropTarget(
+      event.clientX,
+      event.clientY,
+      item.id,
+    );
+    const initial: DragState = {
       item,
       sourceDateKey: day.dateKey,
       completed: isDone(item, day.dateKey),
       planName: planNames?.[item.planId],
       step: itemIndex + 1,
-      startX: event.clientX,
-      startY: event.clientY,
-      rect,
-      pointerId: event.pointerId,
+      width: rect.width,
+      height: rect.height,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      x: event.clientX,
+      y: event.clientY,
+      targetDay: initialTarget.day,
+      targetIndex: initialTarget.index,
     };
-    pendingRef.current = pending;
+    dragRef.current = initial;
+    setDrag(initial);
 
     const cleanup = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
       if (cleanupRef.current === cleanup) cleanupRef.current = null;
+      try {
+        handleElement.releasePointerCapture(pointerId);
+      } catch {
+        // Ignore if capture was already released.
+      }
     };
 
     const onMove = (moveEvent: PointerEvent) => {
-      if (moveEvent.pointerId !== pending.pointerId) return;
-      const distance = Math.hypot(
-        moveEvent.clientX - pending.startX,
-        moveEvent.clientY - pending.startY,
-      );
-      if (!dragRef.current && distance < DRAG_THRESHOLD_PX) return;
-
-      if (!dragRef.current) {
-        suppressClickRef.current = true;
-        document.body.style.userSelect = "none";
-      }
-
+      if (moveEvent.pointerId !== pointerId) return;
       const targetInfo = findDropTarget(
         moveEvent.clientX,
         moveEvent.clientY,
-        pending.item.id,
+        item.id,
       );
       const next: DragState = {
-        item: pending.item,
-        sourceDateKey: pending.sourceDateKey,
-        completed: pending.completed,
-        planName: pending.planName,
-        step: pending.step,
-        width: pending.rect.width,
-        height: pending.rect.height,
-        offsetX: pending.startX - pending.rect.left,
-        offsetY: pending.startY - pending.rect.top,
+        ...initial,
         x: moveEvent.clientX,
         y: moveEvent.clientY,
         targetDay: targetInfo.day,
@@ -213,36 +193,20 @@ export function ExerciseWeekBoard({
     };
 
     const onUp = (upEvent: PointerEvent) => {
-      if (upEvent.pointerId !== pending.pointerId) return;
+      if (upEvent.pointerId !== pointerId) return;
       cleanup();
       const current = dragRef.current;
-      const pendingState = pendingRef.current;
       dragRef.current = null;
-      pendingRef.current = null;
       setDrag(null);
-      document.body.style.userSelect = "";
-      if (current && pendingState) {
-        const targetDay = current.targetDay;
-        if (targetDay !== null) {
-          onMoveItem(
-            current.item,
-            targetDay,
-            current.targetIndex ?? 0,
-          );
-        }
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 140);
+      if (current && current.targetDay !== null) {
+        onMoveItem(current.item, current.targetDay, current.targetIndex ?? 0);
       }
     };
 
     const onCancel = () => {
       cleanup();
       dragRef.current = null;
-      pendingRef.current = null;
       setDrag(null);
-      document.body.style.userSelect = "";
-      suppressClickRef.current = false;
     };
 
     cleanupRef.current?.();
@@ -261,8 +225,10 @@ export function ExerciseWeekBoard({
   return (
     <LayoutGroup id="exercise-week-board">
       <div
-        className="flex h-full min-h-0 w-full flex-col"
-        onClickCapture={handleClickCapture}
+        className={cn(
+          "flex h-full min-h-0 w-full flex-col",
+          drag && "cursor-grabbing select-none",
+        )}
       >
         <div className="min-h-0 flex-1 overflow-auto overscroll-contain pb-4 [scrollbar-width:thin]">
           <div
@@ -286,7 +252,11 @@ export function ExerciseWeekBoard({
                 <section
                   key={day.dateKey}
                   data-week-day={day.dayOfWeek}
-                  className="min-h-[160px] min-w-0 rounded-2xl"
+                  className={cn(
+                    "min-h-[160px] min-w-0 rounded-2xl p-1.5 transition-[background-color,box-shadow] duration-200",
+                    isDropColumn &&
+                      "bg-primary/[0.04] shadow-[0_0_0_2px] shadow-primary/35",
+                  )}
                 >
                   <button
                     type="button"
@@ -332,10 +302,10 @@ export function ExerciseWeekBoard({
                           className={cn(
                             "flex min-h-[96px] items-center justify-center rounded-2xl border border-dashed border-border/70 text-xs text-muted-foreground transition-colors",
                             isDropColumn &&
-                              "border-primary/50 bg-primary/[0.03]",
+                              "border-primary/60 bg-primary/[0.04] text-primary",
                           )}
                         >
-                          Rest day
+                          {isDropColumn ? "Drop here" : "Rest day"}
                         </div>
                       </>
                     ) : (
@@ -352,18 +322,10 @@ export function ExerciseWeekBoard({
                               layoutId={item.id}
                               transition={layoutTransition}
                               data-week-item-id={item.id}
-                              title="Drag to move to another day"
-                              onPointerDown={(event) =>
-                                handleCardPointerDown(
-                                  event,
-                                  item,
-                                  day,
-                                  itemIndex,
-                                )
-                              }
                               className={cn(
-                                "relative min-w-0 cursor-grab active:cursor-grabbing",
-                                isDragged && "opacity-25",
+                                "relative min-w-0",
+                                isDragged &&
+                                  "rounded-2xl opacity-35 ring-2 ring-primary/30",
                               )}
                             >
                               <ExerciseItemCard
@@ -374,6 +336,14 @@ export function ExerciseWeekBoard({
                                 planName={planNames?.[item.planId]}
                                 step={itemIndex + 1}
                                 busy={busyItemId === item.id}
+                                onDragHandlePointerDown={(event) =>
+                                  handleDragHandlePointerDown(
+                                    event,
+                                    item,
+                                    day,
+                                    itemIndex,
+                                  )
+                                }
                                 onToggle={() =>
                                   onToggleItem(
                                     item.planId,
@@ -400,8 +370,8 @@ export function ExerciseWeekBoard({
         </div>
 
         <p className="shrink-0 pt-2 text-[10px] leading-relaxed text-muted-foreground">
-          Drag cards between days to reschedule. Click a date to open its day.
-          Exercise media {EXERCISE_MEDIA_ATTRIBUTION}.
+          Drag the grip on a card to reschedule it. Click a date to open its
+          day. Exercise media {EXERCISE_MEDIA_ATTRIBUTION}.
         </p>
       </div>
 
@@ -415,10 +385,11 @@ export function ExerciseWeekBoard({
               top: drag.y - drag.offsetY,
               width: drag.width,
             }}
-            initial={{ scale: 1, rotate: 0 }}
+            initial={{ scale: 1, rotate: 0, opacity: 0.9 }}
             animate={{
               scale: prefersReducedMotion ? 1 : 1.035,
               rotate: prefersReducedMotion ? 0 : 1.2,
+              opacity: 1,
             }}
             transition={
               prefersReducedMotion
@@ -426,7 +397,7 @@ export function ExerciseWeekBoard({
                 : { type: "spring", stiffness: 420, damping: 28 }
             }
           >
-            <div className="overflow-hidden rounded-2xl shadow-2xl shadow-black/25 ring-1 ring-black/5">
+            <div className="overflow-hidden rounded-2xl shadow-2xl shadow-black/25 ring-1 ring-primary/20">
               <ExerciseItemCard
                 variant="week"
                 item={drag.item}
