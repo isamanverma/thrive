@@ -64,31 +64,8 @@ export function ExerciseItemCard({
     </span>
   ) : null;
 
-  const stepNumber =
-    step !== undefined ? String(step).padStart(2, "0") : null;
-
-  const stepHeader = stepNumber ? (
-    <span className="flex min-w-0 items-center gap-2">
-      <span
-        className={cn(
-          "font-heading text-2xl font-semibold leading-none tracking-tight tabular-nums",
-          completed
-            ? "text-emerald-600 dark:text-emerald-400"
-            : "text-primary",
-        )}
-        aria-label={`Step ${step}`}
-      >
-        {stepNumber}
-      </span>
-      <span
-        aria-hidden="true"
-        className={cn(
-          "h-px w-4 shrink-0",
-          completed ? "bg-emerald-500/40" : "bg-primary/30",
-        )}
-      />
-    </span>
-  ) : null;
+  const stepLabel =
+    step !== undefined ? `#${String(step).padStart(2, "0")}` : null;
 
   const image = (
     <ExerciseThumbnail
@@ -151,13 +128,13 @@ export function ExerciseItemCard({
       >
         {media}
         <div className="flex min-w-0 flex-1 flex-col p-3">
-          {(stepHeader || planName) && (
-            <div className="mb-1.5 flex min-w-0 items-center gap-1.5">
-              {stepHeader}
-              {planName && (
-                <p className="min-w-0 truncate text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/80">
-                  {planName}
-                </p>
+          {(planName || stepLabel) && (
+            <div className="mb-1 flex min-w-0 items-center justify-between gap-2 text-[9px] font-medium uppercase tracking-[0.1em] text-muted-foreground/70">
+              <span className="min-w-0 truncate">{planName ?? ""}</span>
+              {stepLabel && (
+                <span className="shrink-0 normal-case tracking-normal tabular-nums">
+                  {stepLabel}
+                </span>
               )}
             </div>
           )}
@@ -176,7 +153,7 @@ export function ExerciseItemCard({
           >
             <p
               className={cn(
-                "line-clamp-2 text-[13px] font-semibold leading-snug tracking-tight",
+                "line-clamp-2 font-heading text-[15px] font-semibold leading-snug tracking-tight",
                 completed
                   ? "text-muted-foreground line-through decoration-muted-foreground/50"
                   : "text-foreground",
@@ -190,7 +167,7 @@ export function ExerciseItemCard({
           </p>
           <div className="mt-auto flex items-end justify-between gap-2 pt-3">
             <div className="min-w-0">
-              <p className="truncate text-[15px] font-bold leading-none tabular-nums text-foreground">
+              <p className="truncate text-[16px] font-bold leading-none tabular-nums text-foreground">
                 {info.primaryMetric}
               </p>
               {info.secondaryMetric && (
@@ -229,19 +206,19 @@ export function ExerciseItemCard({
           }
           className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-default"
         >
-          {(stepHeader || planName) && (
-            <div className="mb-1.5 flex min-w-0 items-center gap-2">
-              {stepHeader}
-              {planName && (
-                <p className="min-w-0 truncate text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground/80">
-                  {planName}
-                </p>
+          {(planName || stepLabel) && (
+            <div className="mb-1 flex min-w-0 items-center justify-between gap-3 text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground/70">
+              <span className="min-w-0 truncate">{planName ?? ""}</span>
+              {stepLabel && (
+                <span className="shrink-0 normal-case tracking-normal tabular-nums">
+                  {stepLabel}
+                </span>
               )}
             </div>
           )}
           <p
             className={cn(
-              "line-clamp-2 text-[17px] font-semibold leading-snug tracking-tight",
+              "line-clamp-2 font-heading text-xl font-semibold leading-snug tracking-tight",
               completed
                 ? "text-muted-foreground line-through decoration-muted-foreground/50"
                 : "text-foreground",
@@ -266,11 +243,11 @@ export function ExerciseItemCard({
 
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/50 pt-3.5">
         <p className="flex min-w-0 items-baseline gap-x-2 text-muted-foreground">
-          <span className="truncate text-[15px] font-bold tabular-nums leading-none text-foreground">
+          <span className="truncate text-lg font-bold tabular-nums leading-none text-foreground">
             {info.primaryMetric}
           </span>
           {info.secondaryMetric && (
-            <span className="truncate text-xs tabular-nums">
+            <span className="truncate text-sm tabular-nums">
               {info.secondaryMetric}
             </span>
           )}
