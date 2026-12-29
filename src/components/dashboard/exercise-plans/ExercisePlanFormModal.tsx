@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertCircle, ArrowLeft, Plus } from "lucide-react";
+import { AlertCircle, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -175,23 +175,10 @@ function TemplateChooser({
   return (
     <>
       <DialogHeader className="shrink-0 gap-1.5 border-b border-border/60 px-6 py-5 pr-14 text-left">
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onClose}
-            disabled={busy}
-            aria-label="Close"
-            className="-ml-2 size-8 rounded-full text-muted-foreground"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-          </Button>
-          <DialogTitle className="font-heading text-lg font-semibold tracking-tight">
-            New plan
-          </DialogTitle>
-        </div>
-        <DialogDescription className="pl-0">
+        <DialogTitle className="font-heading text-lg font-semibold tracking-tight">
+          New plan
+        </DialogTitle>
+        <DialogDescription>
           Pick a starting routine or build your own from the exercise library.
         </DialogDescription>
       </DialogHeader>
