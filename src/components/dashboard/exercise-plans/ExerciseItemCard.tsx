@@ -62,7 +62,7 @@ export function ExerciseItemCard({
       )}
     >
       <div className="flex items-start gap-4">
-        <div className="relative size-20 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted/40">
+        <div className="relative size-24 shrink-0 overflow-hidden rounded-xl border border-border/50 bg-muted/40">
           <ExerciseThumbnail
             image={exercise?.image ?? null}
             alt={item.name}
@@ -93,7 +93,7 @@ export function ExerciseItemCard({
         >
           <p
             className={cn(
-              "line-clamp-2 text-base font-semibold leading-snug tracking-tight",
+              "line-clamp-2 text-[17px] font-semibold leading-snug tracking-tight",
               completed
                 ? "text-muted-foreground line-through decoration-muted-foreground/50"
                 : "text-foreground",

@@ -2,20 +2,24 @@
 
 import { CheckCircle2, Dumbbell, Moon } from "lucide-react";
 
-import { DAY_LABELS } from "@/lib/exercisePlans";
+import { DAY_LABELS, DAY_NAMES } from "@/lib/exercisePlans";
 import type { ExercisePlanItemView, ExercisePlanView } from "@/lib/exercisePlans";
-import type { ExerciseSummary } from "@/lib/exerciseTypes";
+import { EXERCISE_MEDIA_ATTRIBUTION, type ExerciseSummary } from "@/lib/exerciseTypes";
 import { parseDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 
 import { ExerciseItemCard } from "./ExerciseItemCard";
+import type { ExerciseWeekStats } from "./exerciseWeekStats";
 
 export interface ExerciseDayViewProps {
   plan: ExercisePlanView;
   dateKey: string;
   dayOfWeek: number;
   isToday: boolean;
+  todayKey: string;
+  weekStats: ExerciseWeekStats;
   busyItemId: string | null;
+  onSelectDay: (dateKey: string) => void;
   onToggleItem: (
     planId: string,
     itemId: string,
@@ -30,7 +34,10 @@ export function ExerciseDayView({
   dateKey,
   dayOfWeek,
   isToday,
+  todayKey,
+  weekStats,
   busyItemId,
+  onSelectDay,
   onToggleItem,
   onOpenExercise,
 }: ExerciseDayViewProps) {
@@ -47,70 +54,150 @@ export function ExerciseDayView({
     : date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
-        <div className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-border/60 bg-card px-4 py-3 sm:flex-col sm:items-start sm:justify-start sm:rounded-none sm:border-0 sm:border-r sm:border-border/50 sm:bg-transparent sm:px-2.5 sm:py-1">
-          <span
-            aria-hidden="true"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/10 text-primary sm:size-7"
-          >
-            <Dumbbell className="size-4 sm:size-3.5" />
-          </span>
-          <div className="min-w-0 flex-1 sm:flex-none">
-            <h2 className="text-[14px] font-semibold leading-tight tracking-tight sm:text-[13px]">
-              Workout
-            </h2>
-            <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground sm:text-[9px]">
-              {weekdayLabel}
-            </p>
-            <p
-              className={cn(
-                "mt-1 flex items-center gap-1 text-[11px] tabular-nums text-muted-foreground",
-                allDone && "font-medium text-emerald-600 dark:text-emerald-400",
-              )}
+    <div className="flex min-w-0 flex-1 flex-col gap-5">
+      <section aria-label="Selected day workout" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full border border-primary/25 bg-primary/10 text-primary"
             >
-              {allDone && (
-                <CheckCircle2 className="size-3" aria-hidden="true" />
-              )}
-              {items.length > 0
-                ? `${done} of ${items.length} done`
-                : "No exercises"}
-            </p>
+              <Dumbbell className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="font-heading text-lg font-semibold tracking-tight">
+                Workout
+              </h2>
+              <p
+                className={cn(
+                  "mt-0.5 flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground",
+                  allDone && "font-medium text-emerald-600 dark:text-emerald-400",
+                )}
+              >
+                <span className="font-medium uppercase tracking-[0.12em]">
+                  {weekdayLabel}
+                </span>
+                <span aria-hidden="true">·</span>
+                {allDone && (
+                  <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                )}
+                {items.length > 0
+                  ? `${done} of ${items.length} done`
+                  : "No exercises"}
+              </p>
+            </div>
           </div>
         </div>
 
-        <div className="min-w-0 sm:pl-1">
-          {items.length === 0 ? (
-            <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/50 px-6 text-center">
-              <Moon className="size-5 text-muted-foreground" aria-hidden="true" />
-              <p className="mt-3 text-sm font-medium">Rest day</p>
-              <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                Nothing scheduled for {DAY_LABELS[dayOfWeek]} in {plan.name}.
-                Use Edit plan to change your week.
-              </p>
-            </div>
-          ) : (
-            <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
-              {items.map((item) => {
-                const completed = isDone(item);
-                return (
-                  <ExerciseItemCard
-                    key={item.id}
-                    item={item}
-                    dateKey={dateKey}
-                    completed={completed}
-                    busy={busyItemId === item.id}
-                    onToggle={() =>
-                      onToggleItem(plan.id, item.id, !completed, dateKey)
-                    }
-                    onOpen={onOpenExercise}
-                  />
-                );
-              })}
-            </div>
-          )}
+        {items.length === 0 ? (
+          <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/50 px-6 text-center">
+            <Moon className="size-5 text-muted-foreground" aria-hidden="true" />
+            <p className="mt-3 text-sm font-medium">Rest day</p>
+            <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+              Nothing scheduled for {DAY_LABELS[dayOfWeek]} in {plan.name}.
+              Use Edit plan to change your week.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]">
+            {items.map((item) => {
+              const completed = isDone(item);
+              return (
+                <ExerciseItemCard
+                  key={item.id}
+                  item={item}
+                  dateKey={dateKey}
+                  completed={completed}
+                  busy={busyItemId === item.id}
+                  onToggle={() =>
+                    onToggleItem(plan.id, item.id, !completed, dateKey)
+                  }
+                  onOpen={onOpenExercise}
+                />
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section aria-label="This week" className="space-y-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-heading text-sm font-semibold tracking-tight">
+            This week
+          </h3>
+          <p className="text-[11px] text-muted-foreground">
+            Tap a day to view its session
+          </p>
         </div>
-      </div>
+        <div className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(120px,1fr))]">
+          {weekStats.days.map((day) => {
+            const selected = day.dateKey === dateKey;
+            const isDayToday = day.dateKey === todayKey;
+            const allDayDone = day.count > 0 && day.done === day.count;
+            const pct =
+              day.count > 0 ? Math.round((day.done / day.count) * 100) : 0;
+            return (
+              <button
+                key={day.dateKey}
+                type="button"
+                onClick={() => onSelectDay(day.dateKey)}
+                aria-pressed={selected}
+                aria-label={`${DAY_LABELS[day.dayOfWeek]} ${
+                  day.count > 0
+                    ? `${day.done} of ${day.count} exercises done`
+                    : "rest day"
+                }`}
+                className={cn(
+                  "rounded-xl border border-border/60 bg-card p-3 text-left transition-colors hover:border-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                  selected && "border-primary/50 bg-primary/[0.04]",
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={cn(
+                      "text-xs font-medium",
+                      isDayToday && "text-primary",
+                    )}
+                  >
+                    {DAY_NAMES[day.dayOfWeek]}
+                  </span>
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {parseDateKey(day.dateKey).getUTCDate()}
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2 text-[11px] tabular-nums text-muted-foreground">
+                  <span className="font-medium text-foreground/80">
+                    {day.count > 0 ? `${day.done} of ${day.count}` : "Rest"}
+                  </span>
+                  {allDayDone && (
+                    <CheckCircle2
+                      className="size-3.5 text-emerald-500"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className={cn(
+                      "block h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none",
+                      day.count === 0
+                        ? "bg-transparent"
+                        : allDayDone
+                          ? "bg-emerald-500"
+                          : "bg-primary",
+                    )}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <p className="text-[10px] leading-relaxed text-muted-foreground">
+        Exercise media {EXERCISE_MEDIA_ATTRIBUTION}.
+      </p>
     </div>
   );
 }

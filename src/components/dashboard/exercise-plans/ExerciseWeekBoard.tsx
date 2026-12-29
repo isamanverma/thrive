@@ -103,7 +103,7 @@ export function ExerciseWeekBoard({
                         Rest day
                       </div>
                     ) : (
-                      <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
+                      <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(340px,1fr))]">
                         {day.items.map((item) => {
                           const completed = isDone(item, day.dateKey);
                           return (

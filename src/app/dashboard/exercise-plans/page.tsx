@@ -344,35 +344,25 @@ export default function ExercisePlansPage() {
         <div className="relative flex min-h-0 flex-1 gap-6">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-4 pr-1">
             <div className="mb-3 shrink-0 lg:hidden">
-              <ExercisePlanSummary
-                compact
-                stats={weekStats}
-                selectedDateKey={currentDateKey}
-                todayKey={todayKey}
-                onSelectDay={(dateKey) =>
-                  setCurrentDate(localDateFromKey(dateKey))
-                }
-              />
+              <ExercisePlanSummary compact stats={weekStats} />
             </div>
             <ExerciseDayView
               plan={plan}
               dateKey={currentDateKey}
               dayOfWeek={dayOfWeekIndex}
               isToday={currentDateKey === todayKey}
+              todayKey={todayKey}
+              weekStats={weekStats}
               busyItemId={busyItemId}
+              onSelectDay={(dateKey) =>
+                setCurrentDate(localDateFromKey(dateKey))
+              }
               onToggleItem={handleToggleItem}
               onOpenExercise={setSelectedExercise}
             />
           </div>
           <div className="hidden min-h-0 w-[400px] shrink-0 overflow-y-auto overscroll-contain pb-4 lg:block">
-            <ExercisePlanSummary
-              stats={weekStats}
-              selectedDateKey={currentDateKey}
-              todayKey={todayKey}
-              onSelectDay={(dateKey) =>
-                setCurrentDate(localDateFromKey(dateKey))
-              }
-            />
+            <ExercisePlanSummary stats={weekStats} />
           </div>
           {isRefreshing && (
             <div className="pointer-events-none absolute inset-0 z-10 bg-background/45" />

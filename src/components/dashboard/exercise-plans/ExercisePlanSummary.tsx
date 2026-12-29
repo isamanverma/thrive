@@ -1,6 +1,5 @@
 "use client";
 
-import { DAY_NAMES } from "@/lib/exercisePlans";
 import { EXERCISE_MEDIA_ATTRIBUTION } from "@/lib/exerciseTypes";
 import { cn } from "@/lib/utils";
 
@@ -65,17 +64,11 @@ function ProgressRing({ value }: { value: number }) {
 
 export interface ExercisePlanSummaryProps {
   stats: ExerciseWeekStats;
-  selectedDateKey: string;
-  todayKey: string;
-  onSelectDay: (dateKey: string) => void;
   compact?: boolean;
 }
 
 export function ExercisePlanSummary({
   stats,
-  selectedDateKey,
-  todayKey,
-  onSelectDay,
   compact = false,
 }: ExercisePlanSummaryProps) {
   const remaining = Math.max(0, stats.totalExercises - stats.doneExercises);
@@ -149,64 +142,6 @@ export function ExercisePlanSummary({
           </div>
         ))}
       </dl>
-
-      {!compact && (
-        <div className="mt-4">
-          <div className="mb-1 text-xs font-medium text-muted-foreground">
-            This week
-          </div>
-          <div className="space-y-0.5">
-            {stats.days.map((day) => {
-              const pct =
-                day.count > 0 ? Math.round((day.done / day.count) * 100) : 0;
-              const selected = day.dateKey === selectedDateKey;
-              const isToday = day.dateKey === todayKey;
-              return (
-                <button
-                  key={day.dateKey}
-                  type="button"
-                  onClick={() => onSelectDay(day.dateKey)}
-                  aria-pressed={selected}
-                  aria-label={`${DAY_NAMES[day.dayOfWeek]}${isToday ? " (today)" : ""}: ${
-                    day.count > 0
-                      ? `${day.done} of ${day.count} exercises done`
-                      : "rest day"
-                  }`}
-                  className={cn(
-                    "flex w-full items-center gap-2.5 rounded-md px-1 py-1.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                    selected && "bg-muted/50",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "w-8 shrink-0 text-[11px] font-medium",
-                      isToday ? "text-primary" : "text-muted-foreground",
-                    )}
-                  >
-                    {DAY_NAMES[day.dayOfWeek]}
-                  </span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted/80">
-                    <span
-                      className={cn(
-                        "block h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none",
-                        day.count === 0
-                          ? "bg-transparent"
-                          : day.done === day.count
-                            ? "bg-emerald-500"
-                            : "bg-primary",
-                      )}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </span>
-                  <span className="w-9 shrink-0 text-right text-[10px] font-medium tabular-nums text-muted-foreground">
-                    {day.count > 0 ? `${day.done}/${day.count}` : "Rest"}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       <p className="mt-4 border-t border-border/40 pt-3 text-[10px] leading-relaxed text-muted-foreground">
         Exercise media {EXERCISE_MEDIA_ATTRIBUTION}.
