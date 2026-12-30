@@ -20,6 +20,16 @@ const isPublicRoute = createRouteMatcher(["/", "/sign-in(.*)", "/sign-up(.*)"]);
 export default clerkMiddleware(async (auth, req) => {
   const { pathname } = req.nextUrl;
 
+  // Authenticated users go straight to their dashboard from the root;
+  // the landing page is for visitors who are not signed in yet.
+  if (pathname === "/") {
+    const { userId } = await auth();
+    if (userId) {
+      return NextResponse.redirect(new URL("/dashboard", req.url));
+    }
+    return NextResponse.next();
+  }
+
   // Redirect routes to dashboard equivalents
   const redirectRoutes: Record<string, string> = {
     "/meal-plans": "/dashboard/meal-plans",
