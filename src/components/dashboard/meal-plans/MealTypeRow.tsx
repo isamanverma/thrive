@@ -130,7 +130,7 @@ function MealTypeRowInner({
     <div
       className="grid h-full min-h-0 items-stretch gap-x-1.5"
       style={{
-        gridTemplateColumns: `40px repeat(${dayCount}, minmax(0, 1fr))`,
+        gridTemplateColumns: `32px repeat(${dayCount}, minmax(0, 1fr))`,
       }}
     >
       <div className="flex h-full items-center justify-center">

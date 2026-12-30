@@ -6,6 +6,7 @@ import {
   summarizeExerciseDay,
   type ExerciseActivityView,
 } from "@/lib/exerciseActivities";
+import { dayOfWeek as dayOfWeekForDateKey } from "@/lib/mealDate";
 
 export interface ExerciseDaySummary {
   dateKey: string;
@@ -39,7 +40,10 @@ export function computeExerciseWeekStats(
   weekDateKeys: string[],
   activities: ExerciseActivityView[] = [],
 ): ExerciseWeekStats {
-  const days: ExerciseDaySummary[] = weekDateKeys.map((dateKey, dayOfWeek) => {
+  const days: ExerciseDaySummary[] = weekDateKeys.map((dateKey) => {
+    // Plans store Monday-based dayOfWeek (0 = Mon ... 6 = Sun). Derive it from
+    // the date so 3-day phone windows and full 7-day weeks both map correctly.
+    const dayOfWeek = (dayOfWeekForDateKey(dateKey) + 6) % 7;
     const items = plan.items
       .filter((item) => item.dayOfWeek === dayOfWeek)
       .sort((a, b) => a.order - b.order);

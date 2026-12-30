@@ -462,14 +462,14 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
     <div className="flex h-full min-h-0 w-full flex-col">
       <div className="min-h-0 flex-1 overflow-auto overscroll-contain pb-1 [scrollbar-width:thin]">
         <div
-          className="flex h-full min-h-[420px] flex-col"
-          style={{ minWidth: `${Math.max(360, 40 + dayCount * 110)}px` }}
+          className="flex min-h-full flex-col"
+          style={{ minWidth: `${Math.max(360, 32 + dayCount * 110)}px` }}
         >
           {/* Day headers — label spacer + N day columns */}
           <div
             className="grid gap-x-1.5"
             style={{
-              gridTemplateColumns: `40px repeat(${dayCount}, minmax(0, 1fr))`,
+              gridTemplateColumns: `32px repeat(${dayCount}, minmax(0, 1fr))`,
             }}
           >
             <div />
@@ -490,7 +490,7 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
                 <div
                   key={`${date.toISOString()}-${index}`}
                   className={cn(
-                    "group/day relative rounded-xl px-1 py-1.5 text-center transition-colors duration-200 motion-reduce:transition-none",
+                    "group/day relative rounded-xl px-1 py-1 text-center transition-colors duration-200 motion-reduce:transition-none sm:py-1.5",
                     isToday
                       ? "bg-primary/10 text-primary"
                       : isSelected
@@ -526,10 +526,10 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
                       );
                     }}
                   >
-                    <div className="text-[11px] font-medium opacity-75">
+                    <div className="text-[10px] font-medium opacity-75 sm:text-[11px]">
                       {weekday}
                     </div>
-                    <div className="mt-0.5 text-base font-bold leading-none tabular-nums sm:text-lg">
+                    <div className="mt-0.5 text-sm font-bold leading-none tabular-nums sm:text-lg">
                       {date.getDate()}
                     </div>
                   </div>
@@ -585,9 +585,9 @@ export const WeeklyMealGrid = React.memo(function WeeklyMealGrid({
 
           {/* Meal type rows */}
           <div
-            className="mt-1.5 grid min-h-0 flex-1 gap-y-2"
+            className="mt-1 grid min-h-0 flex-1 gap-y-1.5 sm:mt-1.5 sm:gap-y-2"
             style={{
-              gridTemplateRows: `repeat(${visibleMealTypes.length}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${visibleMealTypes.length}, minmax(112px, 1fr))`,
             }}
           >
             {visibleMealTypes.map((mealType) => (

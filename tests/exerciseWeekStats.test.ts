@@ -118,6 +118,37 @@ describe("computeExerciseWeekStats", () => {
     expect(empty.days).toHaveLength(7);
   });
 
+  it("maps a 3-day slice to its actual weekday indexes", () => {
+    const stats = computeExerciseWeekStats(
+      plan([
+        item({
+          id: "wed-1",
+          dayOfWeek: 2,
+          completedDates: ["2026-12-30"],
+        }),
+        item({
+          id: "fri-1",
+          dayOfWeek: 4,
+          completedDates: [],
+        }),
+      ]),
+      weekKeys.slice(2, 5),
+    );
+    expect(stats.days.map((day) => day.dayOfWeek)).toEqual([2, 3, 4]);
+    expect(stats.days[0]).toMatchObject({
+      dateKey: "2026-12-30",
+      count: 1,
+      done: 1,
+    });
+    expect(stats.days[2]).toMatchObject({
+      dateKey: "2027-01-01",
+      count: 1,
+      done: 0,
+    });
+    expect(stats.totalExercises).toBe(2);
+    expect(stats.doneExercises).toBe(1);
+  });
+
   it("skips incomplete plan items when a replacement activity is logged", () => {
     const replacement = activity({
       id: "replace-1",

@@ -239,6 +239,9 @@ export function ExerciseWeekBoard({
     : { type: "spring" as const, stiffness: 520, damping: 38, mass: 0.7 };
   const targetDay = drag?.targetDay ?? null;
   const targetIndex = drag?.targetIndex ?? 0;
+  const compactRange = stats.days.length > 0 && stats.days.length <= 3;
+  const dayColumnMin = compactRange ? 0 : 156;
+  const columnGap = compactRange ? 8 : 12;
 
   return (
     <LayoutGroup id="exercise-week-board">
@@ -248,12 +251,24 @@ export function ExerciseWeekBoard({
           drag && "cursor-grabbing select-none",
         )}
       >
-        <div className="thin-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain pb-4 pl-2 pr-4 pt-2 [scrollbar-gutter:stable]">
+        <div
+          className={cn(
+            "thin-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain pb-4 pl-1 pr-1 pt-1 sm:pl-2 sm:pr-4 sm:pt-2",
+            !compactRange && "sm:[scrollbar-gutter:stable]",
+          )}
+        >
           <div
-            className="grid min-h-full items-stretch gap-3"
+            className={cn(
+              "grid min-h-full items-stretch",
+              compactRange ? "gap-2" : "gap-3",
+            )}
             style={{
-              gridTemplateColumns: `repeat(${stats.days.length}, minmax(156px, 1fr))`,
-              minWidth: `${stats.days.length * 156 + (stats.days.length - 1) * 12}px`,
+              gridTemplateColumns: `repeat(${stats.days.length}, minmax(${dayColumnMin}px, 1fr))`,
+              ...(compactRange
+                ? {}
+                : {
+                    minWidth: `${stats.days.length * dayColumnMin + (stats.days.length - 1) * columnGap}px`,
+                  }),
             }}
           >
             {stats.days.map((day) => {
@@ -286,7 +301,7 @@ export function ExerciseWeekBoard({
                     onClick={() => onOpenDay(day.dateKey)}
                     title={`Open ${weekday} ${date.getUTCDate()} in day view`}
                     className={cn(
-                      "mb-2 w-full rounded-xl px-2 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+                      "mb-1.5 w-full rounded-xl px-1.5 py-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:mb-2 sm:px-2 sm:py-2",
                       isToday
                         ? "bg-primary/10 text-primary"
                         : isSelected
@@ -294,15 +309,15 @@ export function ExerciseWeekBoard({
                           : "text-foreground hover:bg-muted/50",
                     )}
                   >
-                    <div className="text-[11px] font-medium opacity-75">
+                    <div className="text-[10px] font-medium opacity-75 sm:text-[11px]">
                       {weekday}
                     </div>
-                    <div className="mt-0.5 text-lg font-bold leading-none tabular-nums">
+                    <div className="mt-0.5 text-base font-bold leading-none tabular-nums sm:text-lg">
                       {date.getUTCDate()}
                     </div>
                     <div
                       className={cn(
-                        "mt-1 flex items-center justify-center gap-1 text-[10px] tabular-nums text-muted-foreground",
+                        "mt-1 flex items-center justify-center gap-1 text-[9px] tabular-nums text-muted-foreground sm:text-[10px]",
                         isToday && "text-primary/80",
                         allDone &&
                           "font-medium text-emerald-600 dark:text-emerald-400",
@@ -319,9 +334,9 @@ export function ExerciseWeekBoard({
                     </div>
                   </button>
 
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-1.5 sm:gap-2">
                     {dayActivities.length > 0 && (
-                      <div className="flex flex-col gap-1.5">
+                      <div className="flex flex-col gap-1 sm:gap-1.5">
                         {dayActivities.map((activity) => (
                           <ExerciseActivityCard
                             key={activity.id}
@@ -336,7 +351,7 @@ export function ExerciseWeekBoard({
                         {isDropColumn && <DropIndicator />}
                         <div
                           className={cn(
-                            "flex min-h-[96px] items-center justify-center rounded-2xl border border-dashed border-border/70 text-xs text-muted-foreground transition-colors",
+                            "flex min-h-[88px] items-center justify-center rounded-2xl border border-dashed border-border/70 px-1 text-[11px] text-muted-foreground transition-colors sm:min-h-[96px] sm:text-xs",
                             isDropColumn &&
                               "border-primary/60 bg-primary/[0.04] text-primary",
                           )}

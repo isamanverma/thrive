@@ -502,7 +502,7 @@ function MealSlotCardInner({
                   }}
                 />
 
-                <span className="absolute left-2 top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md">
+                <span className="absolute left-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md sm:left-2 sm:top-2">
                   {allPlanned ? (
                     <CalendarDays className="h-3 w-3" aria-hidden="true" />
                   ) : (
@@ -512,16 +512,16 @@ function MealSlotCardInner({
                 {entries.length > 1 && (
                   <span
                     title={`${entries.length} cards stacked`}
-                    className="absolute left-10 top-2 z-10 inline-flex h-6 items-center rounded-full bg-black/50 px-1.5 text-[10px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md"
+                    className="absolute left-8 top-1.5 z-10 inline-flex h-6 items-center rounded-full bg-black/50 px-1.5 text-[10px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md sm:left-10 sm:top-2"
                   >
                     ×{entries.length}
                   </span>
                 )}
 
                 <div
-                  className="relative z-10 flex min-h-0 flex-1 flex-col justify-end p-2.5 pt-9"
+                  className="relative z-10 flex min-h-0 flex-1 flex-col justify-end p-2 pt-8 sm:p-2.5 sm:pt-9"
                 >
-                  <div className="mb-1.5 space-y-0.5">
+                  <div className="mb-1 space-y-0.5 sm:mb-1.5">
                     {singleEntry ? (
                       <div className="flex items-start gap-1.5">
                         {primaryEntry.completed ? (
@@ -529,7 +529,7 @@ function MealSlotCardInner({
                         ) : (
                           <CalendarDays className="mt-[1px] h-3 w-3 shrink-0 text-white" aria-hidden="true" />
                         )}
-                        <p className="line-clamp-3 text-[13px] font-semibold leading-[1.2] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.65)]">
+                        <p className="line-clamp-2 text-[12px] font-semibold leading-[1.2] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.65)] sm:text-[13px]">
                           {primaryEntry.title}
                         </p>
                       </div>
@@ -581,7 +581,7 @@ function MealSlotCardInner({
                           onOpenReceipt(primaryEntry);
                         }}
                         aria-label={`Open calorie receipt for ${primaryEntry.title}`}
-                        className="inline-flex min-h-7 items-center gap-1 whitespace-nowrap rounded-full bg-black/45 px-2 py-1 text-[11px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                        className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-full bg-black/45 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 sm:min-h-7 sm:px-2 sm:py-1 sm:text-[11px]"
                       >
                         <span
                           className={kcalConfidenceClass(
@@ -592,7 +592,7 @@ function MealSlotCardInner({
                         </span>
                       </button>
                     ) : (
-                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-black/45 px-2 py-1 text-[11px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md">
+                      <span className="inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-full bg-black/45 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white ring-1 ring-[rgba(255,255,255,0.22)] backdrop-blur-md sm:min-h-7 sm:px-2 sm:py-1 sm:text-[11px]">
                         <span
                           className={kcalConfidenceClass(
                             primaryEntry.reviewedAt,
@@ -615,21 +615,21 @@ function MealSlotCardInner({
                         event.preventDefault();
                         event.stopPropagation();
                       }}
-                      className="-mb-1 -mr-1 flex h-8 w-8 touch-none select-none items-center justify-center rounded-full text-white transition-colors hover:bg-[rgba(255,255,255,0.14)] hover:text-white"
+                      className="-mb-1 -mr-1 flex h-7 w-7 touch-none select-none items-center justify-center rounded-full text-white transition-colors hover:bg-[rgba(255,255,255,0.14)] hover:text-white sm:h-8 sm:w-8"
                     >
                       <GripVertical className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   </div>
                 </div>
 
-                <div className="absolute right-2 top-2 z-20 flex items-center gap-1">
+                <div className="absolute right-1.5 top-1.5 z-20 flex items-center gap-0.5 sm:right-2 sm:top-2 sm:gap-1">
                   <button
                     type="button"
                     disabled={disabled || isRefreshingImage}
                     onClick={(event) => void handleRefreshImage(event)}
                     aria-label={`Try another image for ${primaryEntry.title}`}
                     title="Try another image"
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,255,255,0.6)] disabled:pointer-events-none disabled:opacity-50 sm:h-6 sm:w-6"
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,255,255,0.6)] disabled:pointer-events-none disabled:opacity-50 sm:h-6 sm:w-6"
                   >
                     <RefreshCw
                       className={cn(
@@ -646,7 +646,7 @@ function MealSlotCardInner({
                         disabled={disabled}
                         onClick={(event) => event.stopPropagation()}
                         aria-label={`Actions for ${mealType} on ${dayLabels[dayIndex] ?? `day ${dayIndex + 1}`}`}
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,255,255,0.6)] disabled:pointer-events-none disabled:opacity-50 sm:h-6 sm:w-6"
+                        className="flex h-7 w-7 items-center justify-center rounded-full bg-black/45 text-white ring-1 ring-[rgba(255,255,255,0.25)] shadow-sm backdrop-blur-md transition-colors hover:bg-black/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,255,255,0.6)] disabled:pointer-events-none disabled:opacity-50 sm:h-6 sm:w-6"
                       >
                         <MoreVertical className="h-3 w-3" aria-hidden="true" />
                       </button>

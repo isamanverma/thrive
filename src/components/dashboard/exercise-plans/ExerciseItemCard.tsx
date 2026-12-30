@@ -74,12 +74,12 @@ export function ExerciseItemCard({
   const isWeek = variant === "week";
 
   const badges = completed ? (
-    <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
-      <Check className="size-3" strokeWidth={3} aria-hidden="true" />
+    <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm sm:right-2 sm:top-2 sm:size-5">
+      <Check className="size-2.5 sm:size-3" strokeWidth={3} aria-hidden="true" />
     </span>
   ) : skipped ? (
-    <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground shadow-sm">
-      <Minus className="size-3" strokeWidth={3} aria-hidden="true" />
+    <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-muted text-muted-foreground shadow-sm sm:right-2 sm:top-2 sm:size-5">
+      <Minus className="size-2.5 sm:size-3" strokeWidth={3} aria-hidden="true" />
     </span>
   ) : null;
 
@@ -115,9 +115,9 @@ export function ExerciseItemCard({
           aria-label={`Drag ${item.name} to another day`}
           title="Drag to reschedule"
           onPointerDown={onDragHandlePointerDown}
-          className="absolute left-2 top-2 z-10 flex size-7 cursor-grab touch-none items-center justify-center rounded-lg border border-border/70 bg-background/95 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:cursor-grabbing"
+          className="absolute left-1.5 top-1.5 z-10 flex size-6 cursor-grab touch-none items-center justify-center rounded-lg border border-border/70 bg-background/95 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:border-primary/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 active:cursor-grabbing sm:left-2 sm:top-2 sm:size-7"
         >
-          <GripVertical className="size-3.5" aria-hidden="true" />
+          <GripVertical className="size-3 sm:size-3.5" aria-hidden="true" />
         </button>
       )}
       {badges}
@@ -129,7 +129,7 @@ export function ExerciseItemCard({
       title="Skipped — replaced by another activity"
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full border border-dashed border-border/70 text-muted-foreground/60",
-        isWeek ? "size-9" : "size-11",
+        isWeek ? "size-8 sm:size-9" : "size-11",
       )}
     >
       <Minus className={cn(isWeek ? "size-3.5" : "size-4")} aria-hidden="true" />
@@ -148,7 +148,7 @@ export function ExerciseItemCard({
       title={completed ? "Mark not done" : "Mark done"}
       className={cn(
         "flex shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-50",
-        isWeek ? "size-9" : "size-11",
+        isWeek ? "size-8 sm:size-9" : "size-11",
         completed
           ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400"
           : "border-border/70 bg-card text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-primary",
@@ -172,9 +172,9 @@ export function ExerciseItemCard({
         onClick={() => onOpen(item)}
         aria-label={`Edit ${item.name}`}
         title="Edit"
-        className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+        className="flex size-6 items-center justify-center text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 sm:size-7"
       >
-        <Pencil className="size-3.5" aria-hidden="true" />
+        <Pencil className="size-3 sm:size-3.5" aria-hidden="true" />
       </button>
       {onDelete && (
         <button
@@ -183,9 +183,9 @@ export function ExerciseItemCard({
           onClick={() => onDelete(item)}
           aria-label={`Delete ${item.name}`}
           title="Delete"
-          className="flex size-7 items-center justify-center border-l border-border/60 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-destructive/40"
+          className="flex size-6 items-center justify-center border-l border-border/60 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-destructive/40 sm:size-7"
         >
-          <Trash2 className="size-3.5" aria-hidden="true" />
+          <Trash2 className="size-3 sm:size-3.5" aria-hidden="true" />
         </button>
       )}
     </div>
@@ -201,10 +201,14 @@ export function ExerciseItemCard({
         )}
       >
         {media}
-        <div className="flex min-w-0 flex-1 flex-col p-3">
-          <div className="mb-1.5 flex min-w-0 items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1.5 text-[9px] font-medium uppercase tracking-[0.1em] text-muted-foreground/70">
-              {planName && <span className="min-w-0 truncate">{planName}</span>}
+        <div className="flex min-w-0 flex-1 flex-col p-2 sm:p-3">
+          <div className="mb-1 flex min-w-0 items-center justify-between gap-1 sm:mb-1.5 sm:gap-2">
+            <div className="flex min-w-0 items-center gap-1 sm:gap-1.5 text-[8px] font-medium uppercase tracking-[0.08em] text-muted-foreground/70 sm:text-[9px] sm:tracking-[0.1em]">
+              {planName && (
+                <span className="hidden min-w-0 truncate sm:inline">
+                  {planName}
+                </span>
+              )}
               {stepLabel && (
                 <span className="shrink-0 normal-case tracking-normal tabular-nums">
                   {stepLabel}
@@ -223,7 +227,7 @@ export function ExerciseItemCard({
           >
             <p
               className={cn(
-                "line-clamp-2 min-h-[2.6rem] font-heading text-[15px] font-semibold leading-snug tracking-tight",
+                "line-clamp-2 min-h-[2.2rem] font-heading text-[13px] font-semibold leading-snug tracking-tight sm:min-h-[2.6rem] sm:text-[15px]",
                 completed
                   ? "text-muted-foreground line-through decoration-muted-foreground/50"
                   : skipped
@@ -234,15 +238,15 @@ export function ExerciseItemCard({
               {item.name}
             </p>
           </button>
-          <p className="mt-1 truncate text-[10px] text-muted-foreground">
+          <p className="mt-0.5 truncate text-[9px] text-muted-foreground sm:mt-1 sm:text-[10px]">
             {info.equipment} · {info.target}
           </p>
-          <div className="mt-auto flex items-end justify-between gap-2 pt-3">
+          <div className="mt-auto flex items-end justify-between gap-1.5 pt-2 sm:gap-2 sm:pt-3">
             <div className="min-w-0">
-              <p className="truncate text-[16px] font-bold leading-none tabular-nums text-foreground">
+              <p className="truncate text-[14px] font-bold leading-none tabular-nums text-foreground sm:text-[16px]">
                 {info.primaryMetric}
               </p>
-              <p className="mt-1 min-h-[16px] truncate text-[11px] text-muted-foreground">
+              <p className="mt-0.5 min-h-[14px] truncate text-[9px] text-muted-foreground sm:mt-1 sm:min-h-[16px] sm:text-[11px]">
                 {info.secondaryMetric}
               </p>
             </div>

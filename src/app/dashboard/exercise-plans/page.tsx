@@ -32,6 +32,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { useExerciseShortcuts } from "@/hooks/useExerciseShortcuts";
 import { useExerciseActivities } from "@/hooks/useExerciseActivities";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { usePlanViewShortcuts } from "@/hooks/usePlanViewShortcuts";
 import {
   isEditableTarget,
@@ -95,8 +96,27 @@ function readExerciseDeepLink(): ExerciseDeepLink {
   };
 }
 
+const PHONE_RANGE_DAYS = 3;
+
+/**
+ * Phone week view mirrors the Meal Plans default: a 3-day window inside the
+ * current Monday–Sunday week that always includes the selected date.
+ */
+function visibleWeekDateKeys(
+  weekDateKeys: string[],
+  selectedDateKey: string,
+  phone: boolean,
+): string[] {
+  if (!phone || weekDateKeys.length <= PHONE_RANGE_DAYS) return weekDateKeys;
+  const selectedIndex = weekDateKeys.indexOf(selectedDateKey);
+  const maxStart = weekDateKeys.length - PHONE_RANGE_DAYS;
+  const start = Math.min(Math.max(selectedIndex, 0), maxStart);
+  return weekDateKeys.slice(start, start + PHONE_RANGE_DAYS);
+}
+
 export default function ExercisePlansPage() {
   const router = useRouter();
+  const isMobile = useIsMobile();
   const [todayKey] = useState(() => toLocalDateKey(new Date()));
   const [deepLink] = useState(readExerciseDeepLink);
   const [currentDate, setCurrentDate] = useState(() => deepLink.date);
@@ -104,13 +124,25 @@ export default function ExercisePlansPage() {
 
   const currentDateKey = useMemo(() => toLocalDateKey(currentDate), [currentDate]);
   const week = useMemo(() => exerciseWeekKeys(currentDateKey), [currentDateKey]);
+  const visibleDateKeys = useMemo(
+    () =>
+      visibleWeekDateKeys(
+        week.dateKeys,
+        currentDateKey,
+        isMobile && viewMode === "week",
+      ),
+    [currentDateKey, isMobile, viewMode, week.dateKeys],
+  );
+  const visibleWeekStartKey = visibleDateKeys[0] ?? week.weekStartKey;
+  const visibleWeekEndKey =
+    visibleDateKeys[visibleDateKeys.length - 1] ?? week.weekEndKey;
   const weekStart = useMemo(
-    () => localDateFromKey(week.weekStartKey),
-    [week.weekStartKey],
+    () => localDateFromKey(visibleWeekStartKey),
+    [visibleWeekStartKey],
   );
   const weekEnd = useMemo(
-    () => localDateFromKey(week.weekEndKey),
-    [week.weekEndKey],
+    () => localDateFromKey(visibleWeekEndKey),
+    [visibleWeekEndKey],
   );
   const dayOfWeekIndex = Math.max(0, week.dateKeys.indexOf(currentDateKey));
 
@@ -275,6 +307,17 @@ export default function ExercisePlansPage() {
           )
         : null,
     [schedulePlan, week.dateKeys, exerciseActivities],
+  );
+  const boardStats = useMemo(
+    () =>
+      schedulePlan
+        ? computeExerciseWeekStats(
+            schedulePlan,
+            visibleDateKeys,
+            exerciseActivities,
+          )
+        : null,
+    [schedulePlan, visibleDateKeys, exerciseActivities],
   );
   const canLogActivity = currentDateKey <= todayKey;
   const combinedError = error ?? activitiesError;
@@ -717,12 +760,12 @@ export default function ExercisePlansPage() {
             onBuildCustom={() => openCreate("builder")}
           />
         </div>
-      ) : viewMode === "week" && weekStats ? (
+      ) : viewMode === "week" && boardStats ? (
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-          <ExerciseStatsStrip stats={weekStats} />
+          <ExerciseStatsStrip stats={boardStats} />
           <div className="min-h-0 flex-1">
             <ExerciseWeekBoard
-              stats={weekStats}
+              stats={boardStats}
               activitiesByDate={activitiesByDate}
               planNames={planNames}
               todayKey={todayKey}

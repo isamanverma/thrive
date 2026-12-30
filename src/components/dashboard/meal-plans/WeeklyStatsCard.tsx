@@ -46,36 +46,36 @@ export function WeeklyStatsCard({ stats }: WeeklyStatsCardProps) {
   return (
     <section
       aria-label="Daily averages for selected range"
-      className="mb-3 shrink-0 sm:mb-4"
+      className="mb-2 shrink-0 sm:mb-4"
     >
-      <div className="grid grid-cols-4 divide-x divide-border/50 border-b border-border/60 py-2">
+      <div className="grid grid-cols-4 divide-x divide-border/50 border-b border-border/60 py-1.5 sm:py-2">
         {items.map((item) => {
           const Icon = item.icon;
           return (
             <div
               key={item.label}
-              className="flex min-w-0 flex-col items-center gap-1 px-1.5 text-center sm:px-3"
+              className="flex min-w-0 items-center justify-center gap-1.5 px-1 text-center sm:flex-col sm:gap-1 sm:px-3"
             >
               <Icon
                 className={cn(
-                  "h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4",
+                  "h-3 w-3 shrink-0 sm:h-4 sm:w-4",
                   item.colorClass,
                 )}
               />
-              <div className="min-w-0">
-                <div className="flex items-baseline justify-center gap-1">
+              <div className="min-w-0 text-left sm:text-center">
+                <div className="flex items-baseline justify-start gap-0.5 sm:justify-center sm:gap-1">
                   <NumberTicker
                     value={item.value}
                     className={cn(
-                      "text-[15px] font-bold leading-none tracking-tight sm:text-xl",
+                      "text-[13px] font-bold leading-none tracking-tight sm:text-xl",
                       item.colorClass,
                     )}
                   />
-                  <span className="text-[9px] font-medium text-muted-foreground sm:text-[10px]">
+                  <span className="text-[8px] font-medium text-muted-foreground sm:text-[10px]">
                     {item.unit}
                   </span>
                 </div>
-                <p className="mt-0.5 truncate text-center text-[10px] leading-tight text-muted-foreground sm:mt-1 sm:text-[11px]">
+                <p className="mt-0.5 truncate text-start text-[9px] leading-tight text-muted-foreground sm:mt-1 sm:text-center sm:text-[11px]">
                   {item.label}
                 </p>
               </div>
