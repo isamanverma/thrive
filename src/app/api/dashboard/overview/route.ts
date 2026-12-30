@@ -14,6 +14,7 @@ import {
 import {
   computeExerciseWeekProgress,
   exerciseWeekKeys,
+  isStandaloneExercisePlan,
   normalizeExerciseDay,
   toExercisePlanItemView,
 } from "@/lib/exercisePlans";
@@ -255,8 +256,13 @@ export async function GET(request: NextRequest) {
     const completedDates = new Set(completedRows.map((row) => row.date));
 
     const allExerciseItems = exercisePlans.flatMap((plan) => plan.items);
+    const namedExercisePlans = exercisePlans.filter(
+      (plan) => !isStandaloneExercisePlan(plan),
+    );
     const primaryExercisePlan =
-      exercisePlans.find((plan) => plan.isActive) ?? exercisePlans[0] ?? null;
+      namedExercisePlans.find((plan) => plan.isActive) ??
+      namedExercisePlans[0] ??
+      null;
     const dayExerciseItems = allExerciseItems
       .filter(
         (item) => normalizeExerciseDay(item.dayOfWeek) === targetDayOfWeek,
@@ -287,7 +293,7 @@ export async function GET(request: NextRequest) {
       exercise: {
         planId: primaryExercisePlan?.id ?? null,
         planName:
-          exercisePlans.length > 1
+          namedExercisePlans.length > 1
             ? "All plans"
             : (primaryExercisePlan?.name ?? null),
         planProgress: computeExerciseWeekProgress(

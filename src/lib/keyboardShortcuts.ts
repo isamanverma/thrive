@@ -8,6 +8,8 @@ export interface ShortcutKeyEvent {
   shiftKey: boolean;
   defaultPrevented: boolean;
   repeat: boolean;
+  code?: string;
+  keyCode?: number;
 }
 
 function isPlainKeyEvent(event: ShortcutKeyEvent): boolean {

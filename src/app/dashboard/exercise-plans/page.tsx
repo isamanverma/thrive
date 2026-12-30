@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
+import {
+  AddExerciseDialog,
+  type AddExerciseInput,
+} from "@/components/dashboard/exercise-plans/AddExerciseDialog";
 import { ExerciseDayView } from "@/components/dashboard/exercise-plans/ExerciseDayView";
 import { ExerciseDetailSheet } from "@/components/dashboard/exercise-plans/ExerciseDetailSheet";
 import { ExercisePlanFormModal } from "@/components/dashboard/exercise-plans/ExercisePlanFormModal";
@@ -17,15 +21,26 @@ import {
 } from "@/components/dashboard/exercise-plans/ExercisePlansHeader";
 import { ExerciseStatsStrip } from "@/components/dashboard/exercise-plans/ExerciseStatsStrip";
 import { ExerciseWeekBoard } from "@/components/dashboard/exercise-plans/ExerciseWeekBoard";
+import { ImportExercisePlanSheet } from "@/components/dashboard/exercise-plans/ImportExercisePlanSheet";
 import { computeExerciseWeekStats } from "@/components/dashboard/exercise-plans/exerciseWeekStats";
+import { useExercisePlanBoardActions } from "@/components/dashboard/exercise-plans/hooks/useExercisePlanBoardActions";
 import { useExercisePlansData } from "@/components/dashboard/exercise-plans/hooks/useExercisePlansData";
 import type { ExercisePlanView } from "@/components/dashboard/exercise-plans/types";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
+import { useExerciseShortcuts } from "@/hooks/useExerciseShortcuts";
 import { usePlanViewShortcuts } from "@/hooks/usePlanViewShortcuts";
 import {
+  isEditableTarget,
+  isShortcutOverlayOpen,
+} from "@/lib/keyboardShortcuts";
+import {
+  DAY_LABELS,
+  STANDALONE_EXERCISE_PLAN_DESCRIPTION,
+  STANDALONE_EXERCISE_PLAN_NAME,
   exerciseWeekKeys,
+  isStandaloneExercisePlan,
   type ExercisePlanDraft,
   type ExercisePlanItemView,
 } from "@/lib/exercisePlans";
@@ -53,6 +68,12 @@ interface ExerciseDeepLink {
   date: Date;
   exerciseId: string | null;
   fromDashboard: boolean;
+}
+
+interface ExerciseDetailTarget {
+  exercise: ExerciseSummary | null;
+  planId?: string;
+  itemId?: string;
 }
 
 function readExerciseDeepLink(): ExerciseDeepLink {
@@ -100,6 +121,9 @@ export default function ExercisePlansPage() {
     createFromTemplate,
     updatePlan,
     deletePlan,
+    addItem,
+    deleteItem,
+    updateItem,
     toggleItem,
     markCompleted,
     moveItem,
@@ -108,7 +132,14 @@ export default function ExercisePlansPage() {
     clearError,
   } = useExercisePlansData(week.weekStartKey);
 
-  const [selectedExercise, setSelectedExercise] = useState<ExerciseSummary | null>(null);
+  const [detailTarget, setDetailTarget] = useState<ExerciseDetailTarget | null>(
+    null,
+  );
+  const [selectedWeekItemId, setSelectedWeekItemId] = useState<string | null>(
+    null,
+  );
+  const [addExerciseOpen, setAddExerciseOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [deepLinkFromDashboard, setDeepLinkFromDashboard] = useState(
     () => deepLink.fromDashboard,
   );
@@ -118,8 +149,12 @@ export default function ExercisePlansPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [formInitialMode, setFormInitialMode] = useState<"chooser" | "builder">("chooser");
   const [editingPlan, setEditingPlan] = useState<ExercisePlanView | null>(null);
+  const [formTemplate, setFormTemplate] =
+    useState<ExercisePlanTemplate | null>(null);
   const [managerOpen, setManagerOpen] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleteExerciseTarget, setDeleteExerciseTarget] =
+    useState<ExercisePlanItemView | null>(null);
 
   // Deep link from dashboard exercise cards:
   // /dashboard/exercise-plans?exercise=<catalogId>&from=dashboard&date=YYYY-MM-DD
@@ -129,7 +164,7 @@ export default function ExercisePlansPage() {
     fetchExerciseDetail(pendingDeepLinkId)
       .then((detail) => {
         if (!active) return;
-        setSelectedExercise(detail);
+        setDetailTarget({ exercise: detail });
         setPendingDeepLinkId(null);
       })
       .catch((err: unknown) => {
@@ -142,7 +177,7 @@ export default function ExercisePlansPage() {
         url.searchParams.delete("exercise");
         url.searchParams.delete("from");
         window.history.replaceState(
-          null,
+          window.history.state,
           "",
           `${url.pathname}${url.search}${url.hash}`,
         );
@@ -153,10 +188,10 @@ export default function ExercisePlansPage() {
   }, [pendingDeepLinkId]);
 
   const closeExerciseDetail = useCallback(() => {
-    setSelectedExercise(null);
+    setDetailTarget(null);
     if (deepLinkFromDashboard) {
       setDeepLinkFromDashboard(false);
-      router.back();
+      router.push("/dashboard");
       return;
     }
     const url = new URL(window.location.href);
@@ -164,7 +199,7 @@ export default function ExercisePlansPage() {
       url.searchParams.delete("exercise");
       url.searchParams.delete("from");
       window.history.replaceState(
-        null,
+        window.history.state,
         "",
         `${url.pathname}${url.search}${url.hash}`,
       );
@@ -179,12 +214,16 @@ export default function ExercisePlansPage() {
     () => plans.flatMap((plan) => plan.items),
     [plans],
   );
+  const namedPlans = useMemo(
+    () => plans.filter((plan) => !isStandaloneExercisePlan(plan)),
+    [plans],
+  );
   const planNames = useMemo(
     () =>
-      plans.length > 1
-        ? Object.fromEntries(plans.map((plan) => [plan.id, plan.name]))
+      namedPlans.length > 1
+        ? Object.fromEntries(namedPlans.map((plan) => [plan.id, plan.name]))
         : undefined,
-    [plans],
+    [namedPlans],
   );
   const schedulePlan = useMemo<ExercisePlanView | null>(() => {
     if (plans.length === 0) return null;
@@ -202,6 +241,42 @@ export default function ExercisePlansPage() {
         : null,
     [schedulePlan, week.dateKeys],
   );
+  const selectedDetailItem = useMemo(() => {
+    if (!detailTarget) return null;
+    if (detailTarget.itemId) {
+      return allItems.find((item) => item.id === detailTarget.itemId) ?? null;
+    }
+    if (detailTarget.exercise?.id) {
+      return (
+        allItems.find(
+          (item) => item.exerciseId === detailTarget.exercise?.id,
+        ) ?? null
+      );
+    }
+    return null;
+  }, [allItems, detailTarget]);
+
+  const {
+    selectedItem: selectedWeekItem,
+    canUndo,
+    hasClipboard,
+    runWeekAction,
+    moveItemWithUndo,
+    saveSetsReps,
+    deleteItemWithUndo,
+    duplicateItemWithUndo,
+    copyItem,
+  } = useExercisePlanBoardActions({
+    plans,
+    allItems,
+    selectedItemId: selectedWeekItemId,
+    setSelectedItemId: setSelectedWeekItemId,
+    currentDateKey,
+    addItem,
+    deleteItem,
+    updateItem,
+    moveItem,
+  });
 
   const goToToday = useCallback(() => {
     setCurrentDate(startOfToday());
@@ -236,20 +311,150 @@ export default function ExercisePlansPage() {
     onViewChange: setViewMode,
   });
 
-  const openCreate = (mode: "chooser" | "builder" = "chooser") => {
+  useExerciseShortcuts({
+    enabled: !isLoading,
+    viewMode,
+    hasSelection: Boolean(selectedWeekItem),
+    hasClipboard,
+    canUndo,
+    onWeekAction: runWeekAction,
+    onNavigate: handleNavigate,
+  });
+
+  useEffect(() => {
+    if (viewMode !== "week" || !selectedWeekItemId) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (target.closest("[data-week-item-id]")) return;
+      if (
+        target.closest(
+          '[data-slot="dialog-content"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"]',
+        )
+      ) {
+        return;
+      }
+      setSelectedWeekItemId(null);
+    };
+    window.addEventListener("pointerdown", handlePointerDown);
+    return () => window.removeEventListener("pointerdown", handlePointerDown);
+  }, [selectedWeekItemId, viewMode]);
+
+  useEffect(() => {
+    if (!selectedWeekItemId) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (isEditableTarget(event.target)) return;
+      if (isShortcutOverlayOpen()) return;
+      event.preventDefault();
+      setSelectedWeekItemId(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedWeekItemId]);
+
+  const openCreate = (
+    mode: "chooser" | "builder" = "chooser",
+    template: ExercisePlanTemplate | null = null,
+  ) => {
     setEditingPlan(null);
+    setFormTemplate(template);
     setFormInitialMode(mode);
     setFormOpen(true);
   };
 
   const openEdit = (target: ExercisePlanView) => {
     setEditingPlan(target);
+    setFormTemplate(null);
     setFormOpen(true);
   };
 
   const handleFormOpenChange = (open: boolean) => {
     setFormOpen(open);
-    if (!open) setEditingPlan(null);
+    if (!open) {
+      setEditingPlan(null);
+      setFormTemplate(null);
+    }
+  };
+
+  const handleSelectWeekItem = (item: ExercisePlanItemView) => {
+    setSelectedWeekItemId(item.id);
+  };
+
+  const handleOpenItem = (item: ExercisePlanItemView) => {
+    setDetailTarget({
+      exercise: item.exercise ?? null,
+      planId: item.planId,
+      itemId: item.id,
+    });
+  };
+
+  const handleAddExercise = async ({
+    draft,
+  }: AddExerciseInput): Promise<boolean> => {
+    try {
+      const addedMessage = `Exercise added to ${DAY_LABELS[draft.dayOfWeek] ?? "your schedule"}`;
+      const standalonePlan = plans.find(isStandaloneExercisePlan);
+      if (standalonePlan) {
+        const added = await addItem(standalonePlan.id, draft);
+        if (!added) return false;
+        toast.success(addedMessage);
+        return true;
+      }
+      const created = await createPlan({
+        name: STANDALONE_EXERCISE_PLAN_NAME,
+        description: STANDALONE_EXERCISE_PLAN_DESCRIPTION,
+        focus: "Strength",
+        difficulty: "All Levels",
+        durationMinutes: 30,
+        frequencyPerWeek: 3,
+        isActive: plans.length === 0,
+        items: [draft],
+      });
+      if (!created) return false;
+      toast.success(addedMessage);
+      return true;
+    } catch (err) {
+      logger.warn("exercise-plans", "Failed to add exercise", err);
+      toast.error("Couldn't add that exercise. Try again.");
+      return false;
+    }
+  };
+
+  const handleSaveSetsReps = async (
+    sets: number | null,
+    reps: number | null,
+  ): Promise<boolean> => {
+    if (!selectedDetailItem) return false;
+    return saveSetsReps(
+      selectedDetailItem.planId,
+      selectedDetailItem.id,
+      sets,
+      reps,
+    );
+  };
+
+  const handleRequestDeleteExerciseItem = (item: ExercisePlanItemView) => {
+    if (selectedWeekItemId === item.id) {
+      setSelectedWeekItemId(null);
+    }
+    setDeleteExerciseTarget(item);
+    setDetailTarget(null);
+  };
+
+  const handleRequestDeleteExercise = () => {
+    if (selectedDetailItem) handleRequestDeleteExerciseItem(selectedDetailItem);
+  };
+
+  const confirmDeleteExercise = () => {
+    const target = deleteExerciseTarget;
+    if (!target) return;
+    setDeleteExerciseTarget(null);
+    void deleteItemWithUndo(target).then((ok) => {
+      if (!ok) {
+        toast.error("Couldn't delete that exercise. Try again.");
+      }
+    });
   };
 
   const handleToggleItem = (
@@ -273,7 +478,7 @@ export default function ExercisePlansPage() {
     targetDayOfWeek: number,
     targetIndex: number,
   ) => {
-    void moveItem(item.id, targetDayOfWeek, targetIndex).then((ok) => {
+    void moveItemWithUndo(item, targetDayOfWeek, targetIndex).then((ok) => {
       if (!ok) toast.error("Couldn't move that exercise. Try again.");
     });
   };
@@ -307,6 +512,27 @@ export default function ExercisePlansPage() {
         logger.warn("exercise-plans", "Failed to delete plan", err);
         toast.error("Couldn't delete that plan. Try again.");
       });
+  };
+
+  const handleImportPlans = async (
+    drafts: ExercisePlanDraft[],
+  ): Promise<number> => {
+    let created = 0;
+    for (const draft of drafts) {
+      const plan = await createPlan({ ...draft, isActive: false });
+      if (!plan) {
+        throw new Error(
+          created > 0
+            ? `Imported ${created} ${created === 1 ? "plan" : "plans"}, but the next one failed.`
+            : "Failed to import exercise plan.",
+        );
+      }
+      created += 1;
+    }
+    toast.success(
+      `Imported ${created} ${created === 1 ? "exercise plan" : "exercise plans"}`,
+    );
+    return created;
   };
 
   const handleCreateFromTemplate = async (
@@ -353,8 +579,11 @@ export default function ExercisePlansPage() {
         todayKey={todayKey}
         onViewModeChange={setViewMode}
         onNavigate={handleNavigate}
+        onAddExercise={() => setAddExerciseOpen(true)}
         onNewPlan={() => openCreate("chooser")}
         onEditPlans={() => setManagerOpen(true)}
+        onImport={() => setImportOpen(true)}
+        importDisabled={isRefreshing}
       />
 
       {error && plans.length > 0 && (
@@ -407,10 +636,12 @@ export default function ExercisePlansPage() {
           </Button>
         </div>
       ) : plans.length === 0 ? (
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10 pt-2">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pb-10 pt-2">
           <ExercisePlansEmptyState
             templates={STARTER_PLAN_TEMPLATES}
             onUseTemplate={handleCreateFromTemplate}
+            onCustomizeTemplate={(template) => openCreate("builder", template)}
+            onAddExercise={() => setAddExerciseOpen(true)}
             onBuildCustom={() => openCreate("builder")}
           />
         </div>
@@ -425,8 +656,13 @@ export default function ExercisePlansPage() {
               selectedDateKey={currentDateKey}
               busyItemId={busyItemId}
               onToggleItem={handleToggleItem}
-              onOpenExercise={setSelectedExercise}
+              onOpenExercise={handleOpenItem}
               onMoveItem={handleMoveItem}
+              selectedItemId={selectedWeekItem?.id ?? null}
+              onSelectItem={handleSelectWeekItem}
+              onDeleteItem={handleRequestDeleteExerciseItem}
+              onDuplicateItem={duplicateItemWithUndo}
+              onCopyItem={copyItem}
               onOpenDay={(dateKey) => {
                 setCurrentDate(localDateFromKey(dateKey));
                 setViewMode("day");
@@ -439,7 +675,7 @@ export default function ExercisePlansPage() {
         </div>
       ) : weekStats ? (
         <div className="relative flex min-h-0 flex-1 gap-6">
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-4 pr-1">
+          <div className="no-scrollbar flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-4 pr-1">
             <div className="mb-3 shrink-0 lg:hidden">
               <ExercisePlanSummary compact stats={weekStats} />
             </div>
@@ -451,10 +687,12 @@ export default function ExercisePlansPage() {
               isToday={currentDateKey === todayKey}
               busyItemId={busyItemId}
               onToggleItem={handleToggleItem}
-              onOpenExercise={setSelectedExercise}
+              onOpenExercise={handleOpenItem}
+              onDeleteItem={handleRequestDeleteExerciseItem}
+              onNavigateDay={(direction) => handleNavigate(direction)}
             />
           </div>
-          <div className="hidden min-h-0 w-[400px] shrink-0 overflow-y-auto overscroll-contain pb-4 lg:block">
+          <div className="no-scrollbar hidden min-h-0 w-[clamp(380px,36vw,580px)] shrink-0 overflow-y-auto overscroll-contain pb-4 lg:block">
             <ExercisePlanSummary stats={weekStats} />
           </div>
           {isRefreshing && (
@@ -464,18 +702,35 @@ export default function ExercisePlansPage() {
       ) : null}
 
       <ExerciseDetailSheet
-        key={selectedExercise?.id ?? "none"}
-        exercise={selectedExercise}
-        open={selectedExercise !== null}
+        key={`${detailTarget?.exercise?.id ?? "custom"}:${detailTarget?.itemId ?? ""}:${detailTarget ? "open" : "closed"}`}
+        exercise={detailTarget?.exercise ?? null}
+        item={selectedDetailItem}
+        open={detailTarget !== null}
         onOpenChange={handleExerciseSheetOpenChange}
         onBack={deepLinkFromDashboard ? closeExerciseDetail : undefined}
         backLabel="Back to dashboard"
+        onSaveSetsReps={handleSaveSetsReps}
+        onDelete={handleRequestDeleteExercise}
+      />
+
+      <AddExerciseDialog
+        open={addExerciseOpen}
+        onOpenChange={setAddExerciseOpen}
+        defaultDayOfWeek={dayOfWeekIndex}
+        onAdd={handleAddExercise}
+      />
+
+      <ImportExercisePlanSheet
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImportPlans={handleImportPlans}
       />
 
       <ExercisePlanFormModal
         open={formOpen}
         onOpenChange={handleFormOpenChange}
         initialPlan={editingPlan}
+        initialTemplate={formTemplate}
         templates={STARTER_PLAN_TEMPLATES}
         defaultDayOfWeek={dayOfWeekIndex}
         initialMode={formInitialMode}
@@ -498,7 +753,7 @@ export default function ExercisePlansPage() {
       <ExercisePlanManagerModal
         open={managerOpen}
         onOpenChange={setManagerOpen}
-        plans={plans}
+        plans={namedPlans}
         busyPlanId={busyPlanId}
         onEdit={(plan) => {
           setManagerOpen(false);
@@ -521,6 +776,22 @@ export default function ExercisePlansPage() {
         confirmLabel="Delete plan"
         destructive
         onConfirm={confirmDelete}
+      />
+
+      <ConfirmDialog
+        open={deleteExerciseTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteExerciseTarget(null);
+        }}
+        title="Delete this exercise?"
+        description={
+          deleteExerciseTarget
+            ? `Remove "${deleteExerciseTarget.name}" from your schedule? You can undo with Ctrl+Z.`
+            : ""
+        }
+        confirmLabel="Delete exercise"
+        destructive
+        onConfirm={confirmDeleteExercise}
       />
 
     </div>

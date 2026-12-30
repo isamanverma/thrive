@@ -68,6 +68,21 @@ export const EXERCISE_CATEGORIES = [
 ] as const;
 export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number];
 
+/** Hidden plan bucket for exercises added directly to the day/week schedule. */
+export const STANDALONE_EXERCISE_PLAN_NAME = "Standalone exercises";
+export const STANDALONE_EXERCISE_PLAN_DESCRIPTION =
+  "Exercises added outside of plans.";
+
+export function isStandaloneExercisePlan(plan: {
+  name: string;
+  description?: string | null;
+}): boolean {
+  return (
+    plan.name === STANDALONE_EXERCISE_PLAN_NAME &&
+    (plan.description ?? null) === STANDALONE_EXERCISE_PLAN_DESCRIPTION
+  );
+}
+
 export const EXERCISE_FOCUS_TYPES = [
   "Strength",
   "Cardio",
@@ -561,6 +576,27 @@ export function parseExercisePlanItemPatch(
     throw new ValidationError("No valid fields to update");
   }
   return data;
+}
+
+export interface ExercisePlanItemInsertInput {
+  item: ExercisePlanItemDraft;
+  /** Target insertion index within the day (0-based); omitted appends. */
+  order?: number;
+}
+
+export function parseExercisePlanItemInsert(
+  body: unknown,
+): ExercisePlanItemInsertInput {
+  if (!isRecord(body)) {
+    throw new ValidationError("Request body must be an object");
+  }
+  const item = parseItem(body, 0, 0);
+  if (!hasOwn(body, "order") || body.order === undefined) {
+    return { item };
+  }
+  const order = parseIntInRange(body.order, "order", 0, 999);
+  item.order = order;
+  return { item, order };
 }
 
 export interface ExerciseScheduleUpdate {

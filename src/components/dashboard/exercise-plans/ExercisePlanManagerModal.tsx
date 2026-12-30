@@ -51,6 +51,11 @@ export function ExercisePlanManagerModal({
         </DialogHeader>
 
         <ul className="-mx-2 max-h-[60vh] divide-y divide-border/60 overflow-y-auto">
+          {plans.length === 0 ? (
+            <li className="px-2 py-8 text-center text-sm text-muted-foreground">
+              No plans yet. Use New plan to create one.
+            </li>
+          ) : null}
           {plans.map((plan) => {
             const busy = busyPlanId === plan.id;
             return (

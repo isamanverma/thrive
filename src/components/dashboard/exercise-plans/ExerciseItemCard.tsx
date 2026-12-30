@@ -1,10 +1,16 @@
 "use client";
 
-import { Check, GripVertical, Loader2, Undo2 } from "lucide-react";
+import {
+  Check,
+  GripVertical,
+  Loader2,
+  Pencil,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 
 import { formatExerciseLabel } from "@/lib/exerciseLabels";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
-import type { ExerciseSummary } from "@/lib/exerciseTypes";
 import { cn } from "@/lib/utils";
 
 import { ExerciseThumbnail } from "./ExerciseThumbnail";
@@ -43,7 +49,8 @@ export interface ExerciseItemCardProps {
     event: React.PointerEvent<HTMLButtonElement>,
   ) => void;
   onToggle: () => void;
-  onOpen: (exercise: ExerciseSummary) => void;
+  onOpen: (item: ExercisePlanItemView) => void;
+  onDelete?: (item: ExercisePlanItemView) => void;
 }
 
 export function ExerciseItemCard({
@@ -57,6 +64,7 @@ export function ExerciseItemCard({
   onDragHandlePointerDown,
   onToggle,
   onOpen,
+  onDelete,
 }: ExerciseItemCardProps) {
   const info = cardInfo(item);
   const exercise = item.exercise;
@@ -75,6 +83,9 @@ export function ExerciseItemCard({
     <ExerciseThumbnail
       image={exercise?.image ?? null}
       alt={item.name}
+      name={item.name}
+      category={item.category}
+      muscleGroup={item.muscleGroup}
       className={cn(
         "size-full",
         completed && "opacity-70 saturate-50",
@@ -86,13 +97,14 @@ export function ExerciseItemCard({
     <div
       className={cn(
         "relative shrink-0 overflow-hidden bg-white",
-        isWeek ? "aspect-[4/3] w-full" : "size-24 rounded-xl border border-border/50",
+        isWeek ? "aspect-[16/10] w-full" : "size-24 rounded-xl border border-border/50",
       )}
     >
       {image}
       {isWeek && onDragHandlePointerDown && (
         <button
           type="button"
+          data-card-action="true"
           aria-label={`Drag ${item.name} to another day`}
           title="Drag to reschedule"
           onPointerDown={onDragHandlePointerDown}
@@ -110,6 +122,7 @@ export function ExerciseItemCard({
       type="button"
       data-no-drag="true"
       data-date={dateKey}
+      data-card-action="true"
       disabled={busy}
       onClick={onToggle}
       aria-pressed={completed}
@@ -133,6 +146,33 @@ export function ExerciseItemCard({
     </button>
   );
 
+  const actionButtons = (
+    <div className="flex shrink-0 items-stretch overflow-hidden rounded-lg border border-border/60 bg-background shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      <button
+        type="button"
+        data-card-action="true"
+        onClick={() => onOpen(item)}
+        aria-label={`Edit ${item.name}`}
+        title="Edit"
+        className="flex size-7 items-center justify-center text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+      >
+        <Pencil className="size-3.5" aria-hidden="true" />
+      </button>
+      {onDelete && (
+        <button
+          type="button"
+          data-card-action="true"
+          onClick={() => onDelete(item)}
+          aria-label={`Delete ${item.name}`}
+          title="Delete"
+          className="flex size-7 items-center justify-center border-l border-border/60 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-destructive/40"
+        >
+          <Trash2 className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+
   if (isWeek) {
     return (
       <div
@@ -143,32 +183,28 @@ export function ExerciseItemCard({
       >
         {media}
         <div className="flex min-w-0 flex-1 flex-col p-3">
-          {(planName || stepLabel) && (
-            <div className="mb-1 flex min-w-0 items-center justify-between gap-2 text-[9px] font-medium uppercase tracking-[0.1em] text-muted-foreground/70">
-              <span className="min-w-0 truncate">{planName ?? ""}</span>
+          <div className="mb-1.5 flex min-w-0 items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 text-[9px] font-medium uppercase tracking-[0.1em] text-muted-foreground/70">
+              {planName && <span className="min-w-0 truncate">{planName}</span>}
               {stepLabel && (
                 <span className="shrink-0 normal-case tracking-normal tabular-nums">
                   {stepLabel}
                 </span>
               )}
             </div>
-          )}
+            {actionButtons}
+          </div>
           <button
             type="button"
-            onClick={() => {
-              if (exercise) onOpen(exercise);
-            }}
-            disabled={!exercise}
-            aria-label={
-              exercise
-                ? `View instructions for ${item.name}`
-                : `${item.name} (custom exercise)`
-            }
-            className="rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-default"
+            data-card-action="true"
+            onClick={() => onOpen(item)}
+            aria-label={`View sets, reps, and details for ${item.name}`}
+            title="View details and edit sets/reps"
+            className="rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
           >
             <p
               className={cn(
-                "line-clamp-2 font-heading text-[15px] font-semibold leading-snug tracking-tight",
+                "line-clamp-2 min-h-[2.6rem] font-heading text-[15px] font-semibold leading-snug tracking-tight",
                 completed
                   ? "text-muted-foreground line-through decoration-muted-foreground/50"
                   : "text-foreground",
@@ -185,11 +221,9 @@ export function ExerciseItemCard({
               <p className="truncate text-[16px] font-bold leading-none tabular-nums text-foreground">
                 {info.primaryMetric}
               </p>
-              {info.secondaryMetric && (
-                <p className="mt-1 truncate text-[11px] text-muted-foreground">
-                  {info.secondaryMetric}
-                </p>
-              )}
+              <p className="mt-1 min-h-[16px] truncate text-[11px] text-muted-foreground">
+                {info.secondaryMetric}
+              </p>
             </div>
             {toggleButton}
           </div>
@@ -201,59 +235,55 @@ export function ExerciseItemCard({
   return (
     <div
       className={cn(
-        "group flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-5 transition-colors hover:border-primary/30",
+        "group flex h-full min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-5 transition-colors hover:border-primary/30",
         completed && "bg-muted/20",
       )}
     >
       <div className="flex items-start gap-4">
         {media}
 
-        <button
-          type="button"
-          onClick={() => {
-            if (exercise) onOpen(exercise);
-          }}
-          disabled={!exercise}
-          aria-label={
-            exercise
-              ? `View instructions for ${item.name}`
-              : `${item.name} (custom exercise)`
-          }
-          className="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-default"
-        >
-          {(planName || stepLabel) && (
-            <div className="mb-1 flex min-w-0 items-center justify-between gap-3 text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground/70">
-              <span className="min-w-0 truncate">{planName ?? ""}</span>
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex min-w-0 items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2 text-[10px] font-medium uppercase tracking-[0.1em] text-muted-foreground/70">
+              {planName && <span className="min-w-0 truncate">{planName}</span>}
               {stepLabel && (
                 <span className="shrink-0 normal-case tracking-normal tabular-nums">
                   {stepLabel}
                 </span>
               )}
             </div>
-          )}
-          <p
-            className={cn(
-              "line-clamp-2 font-heading text-xl font-semibold leading-snug tracking-tight",
-              completed
-                ? "text-muted-foreground line-through decoration-muted-foreground/50"
-                : "text-foreground",
-            )}
+            {actionButtons}
+          </div>
+          <button
+            type="button"
+            data-card-action="true"
+            onClick={() => onOpen(item)}
+            aria-label={`View sets, reps, and details for ${item.name}`}
+            title="View details and edit sets/reps"
+            className="block w-full min-w-0 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
           >
-            {item.name}
-          </p>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-            <span>{info.equipment}</span>
-            <span className="text-foreground/25" aria-hidden="true">
-              ·
-            </span>
-            <span>{info.target}</span>
-          </p>
-          {item.notes?.trim() && (
-            <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted-foreground/80">
-              {item.notes.trim()}
+            <p
+              className={cn(
+                "line-clamp-2 min-h-[3.5rem] font-heading text-xl font-semibold leading-snug tracking-tight",
+                completed
+                  ? "text-muted-foreground line-through decoration-muted-foreground/50"
+                  : "text-foreground",
+              )}
+            >
+              {item.name}
             </p>
-          )}
-        </button>
+            <p className="mt-1.5 flex min-w-0 items-center gap-x-2 whitespace-nowrap text-xs text-muted-foreground">
+              <span className="min-w-0 truncate">{info.equipment}</span>
+              <span className="shrink-0 text-foreground/25" aria-hidden="true">
+                ·
+              </span>
+              <span className="min-w-0 truncate">{info.target}</span>
+            </p>
+            <p className="mt-2 line-clamp-2 h-10 text-xs leading-relaxed text-muted-foreground/80">
+              {item.notes?.trim() ?? ""}
+            </p>
+          </button>
+        </div>
       </div>
 
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-border/50 pt-3.5">

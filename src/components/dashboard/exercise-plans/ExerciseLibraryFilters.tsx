@@ -54,7 +54,7 @@ export function ExerciseLibraryFilters({
           type="search"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="Search 1,324 exercises by name, muscle, or equipment…"
+          placeholder="Try 'legs without equipment' or 'chest press'…"
           aria-label="Search exercises"
           className="h-9 pl-9 pr-9"
         />

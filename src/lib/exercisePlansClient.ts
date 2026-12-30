@@ -367,6 +367,73 @@ export async function updateExercisePlanItem(
   return payload as ExercisePlanView;
 }
 
+export interface AddExercisePlanItemResponse {
+  plans: ExercisePlanView[];
+  itemId: string;
+}
+
+export async function addExercisePlanItem(
+  planId: string,
+  item: ExercisePlanItemDraft,
+  options?: { date?: string },
+): Promise<AddExercisePlanItemResponse> {
+  const params = options?.date
+    ? `?date=${encodeURIComponent(options.date)}`
+    : "";
+  const res = await fetch(
+    `/api/exercise-plans/${encodeURIComponent(planId)}/items${params}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(item),
+    },
+  );
+  const payload = await safeJson(res);
+  if (!res.ok) {
+    throw new Error(errorMessage(payload, "Failed to add exercise item"));
+  }
+  invalidateExercisePlansClientCache();
+  const record =
+    typeof payload === "object" && payload !== null
+      ? (payload as { plans?: unknown; itemId?: unknown })
+      : {};
+  return {
+    plans: Array.isArray(record.plans)
+      ? (record.plans as ExercisePlanView[])
+      : [],
+    itemId:
+      typeof record.itemId === "string" ? record.itemId : "",
+  };
+}
+
+export async function deleteExercisePlanItem(
+  planId: string,
+  itemId: string,
+  options?: { date?: string },
+): Promise<{ plans: ExercisePlanView[] }> {
+  const params = options?.date
+    ? `?date=${encodeURIComponent(options.date)}`
+    : "";
+  const res = await fetch(
+    `/api/exercise-plans/${encodeURIComponent(planId)}/items/${encodeURIComponent(itemId)}${params}`,
+    { method: "DELETE" },
+  );
+  const payload = await safeJson(res);
+  if (!res.ok) {
+    throw new Error(errorMessage(payload, "Failed to delete exercise item"));
+  }
+  invalidateExercisePlansClientCache();
+  const record =
+    typeof payload === "object" && payload !== null
+      ? (payload as { plans?: unknown })
+      : {};
+  return {
+    plans: Array.isArray(record.plans)
+      ? (record.plans as ExercisePlanView[])
+      : [],
+  };
+}
+
 export function toggleExercisePlanItem(
   planId: string,
   itemId: string,

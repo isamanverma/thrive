@@ -3,7 +3,10 @@
 import { AlertCircle, Loader2, Plus, RefreshCw, SearchX } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { formatExerciseLabel } from "@/lib/exerciseLabels";
+import {
+  formatExerciseLabel,
+  inferExerciseCategory,
+} from "@/lib/exerciseLabels";
 import { EXERCISE_MEDIA_ATTRIBUTION, type ExerciseSummary } from "@/lib/exerciseTypes";
 
 import { ExerciseLibraryFilters } from "./ExerciseLibraryFilters";
@@ -101,6 +104,9 @@ export function ExercisePickerView({ onSelect }: ExercisePickerViewProps) {
                   <ExerciseThumbnail
                     image={exercise.image}
                     alt=""
+                    name={exercise.name}
+                    category={inferExerciseCategory(exercise.bodyPart, exercise.name)}
+                    muscleGroup={exercise.target}
                     className="size-11 rounded-lg border border-border/50"
                   />
                   <span className="min-w-0 flex-1">

@@ -9,8 +9,12 @@ import {
   toExercisePlanView,
   ValidationError,
 } from "@/lib/exercisePlans";
+import {
+  EXERCISE_PLANS_ORDER_BY,
+  loadExercisePlanViews,
+} from "@/lib/exercisePlanQueries";
 import { enrichExercisePlanView, validateExerciseLinks } from "@/lib/exercisePlanCatalog";
-import { todayDateKey } from "@/lib/mealDate";
+import { isDateKey, todayDateKey } from "@/lib/mealDate";
 import { prisma } from "@/lib/prisma";
 import { invalidateUserCache } from "@/lib/redis";
 
@@ -207,5 +211,127 @@ export async function PATCH(
       statusCode: 500,
     });
     return jsonError("Failed to update exercise plan item", 500);
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string; itemId: string }> },
+) {
+  try {
+    const resolved = await resolveUserAndIds(params);
+    if ("error" in resolved) return resolved.error;
+    const { user, id, itemId } = resolved;
+
+    const url = new URL(request.url);
+    const dateParam = url.searchParams.get("date");
+    if (dateParam !== null && !isDateKey(dateParam)) {
+      return jsonError("date must be YYYY-MM-DD", 400);
+    }
+    const dateKey = dateParam ?? todayDateKey();
+
+    const result = await runSerializable(async (tx) => {
+      const plan = await tx.exercisePlan.findFirst({
+        where: { id, userId: user.id },
+        select: { id: true },
+      });
+      if (!plan) return { kind: "plan-missing" } as const;
+
+      const item = await tx.exercisePlanItem.findFirst({
+        where: {
+          id: itemId,
+          planId: plan.id,
+          plan: { userId: user.id },
+        },
+        select: { id: true, dayOfWeek: true },
+      });
+      if (!item) return { kind: "item-missing" } as const;
+
+      const plans = await tx.exercisePlan.findMany({
+        where: { userId: user.id },
+        include: {
+          items: {
+            where: { dayOfWeek: item.dayOfWeek },
+            orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+          },
+        },
+        orderBy: EXERCISE_PLANS_ORDER_BY,
+      });
+      const entries: Array<{
+        id: string;
+        order: number;
+        planIndex: number;
+        itemIndex: number;
+      }> = [];
+      plans.forEach((entry, planIndex) => {
+        entry.items.forEach((dayItem, itemIndex) => {
+          if (dayItem.id === item.id) return;
+          entries.push({
+            id: dayItem.id,
+            order: dayItem.order,
+            planIndex,
+            itemIndex,
+          });
+        });
+      });
+      entries.sort(
+        (a, b) =>
+          a.order - b.order ||
+          a.planIndex - b.planIndex ||
+          a.itemIndex - b.itemIndex,
+      );
+
+      await tx.exercisePlanItem.deleteMany({
+        where: { id: item.id, planId: plan.id },
+      });
+
+      for (let index = 0; index < entries.length; index += 1) {
+        const entry = entries[index];
+        if (entry.order === index) continue;
+        await tx.exercisePlanItem.update({
+          where: { id: entry.id },
+          data: { order: index },
+        });
+      }
+
+      return { kind: "ok" } as const;
+    });
+
+    if (result.kind === "plan-missing") {
+      return jsonError("Exercise plan not found", 404);
+    }
+    if (result.kind === "item-missing") {
+      return jsonError("Exercise plan item not found", 404);
+    }
+
+    await invalidateUserCache(user.id);
+    const plans = await loadExercisePlanViews(prisma, user.id, dateKey);
+    logAppEvent({
+      level: "info",
+      event: "exercise_item.deleted",
+      scope: "api/exercise-plans/[id]/items/[itemId]",
+      message: "Exercise item deleted",
+      userId: user.id,
+      route: "/api/exercise-plans/[id]/items/[itemId]",
+      method: "DELETE",
+      statusCode: 200,
+      context: { planId: id, itemId },
+    });
+    return NextResponse.json({ plans });
+  } catch (error) {
+    if (isRecordNotFound(error)) {
+      return jsonError("Exercise plan item not found", 404);
+    }
+    logAppEvent({
+      level: "error",
+      event: "exercise_item.delete_failed",
+      scope: "api/exercise-plans/[id]/items/[itemId]",
+      message: "DELETE failed",
+      error,
+      route: "/api/exercise-plans/[id]/items/[itemId]",
+      method: "DELETE",
+      statusCode: 500,
+    });
+    return jsonError("Failed to delete exercise plan item", 500);
   }
 }

@@ -12,12 +12,16 @@ import { ExerciseTemplateGallery } from "./ExerciseTemplateGallery";
 export interface ExercisePlansEmptyStateProps {
   templates: ExercisePlanTemplate[];
   onUseTemplate: (template: ExercisePlanTemplate) => Promise<ExercisePlanView | null>;
+  onCustomizeTemplate: (template: ExercisePlanTemplate) => void;
+  onAddExercise: () => void;
   onBuildCustom: () => void;
 }
 
 export function ExercisePlansEmptyState({
   templates,
   onUseTemplate,
+  onCustomizeTemplate,
+  onAddExercise,
   onBuildCustom,
 }: ExercisePlansEmptyStateProps) {
   const [busyTemplateId, setBusyTemplateId] = useState<string | null>(null);
@@ -48,20 +52,32 @@ export function ExercisePlansEmptyState({
             Start fresh
           </h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            Pick a ready-made routine or start from scratch. Every exercise
-            includes a demo, target muscles, and instructions.
+            Pick a ready-made routine, add one exercise on its own, or start
+            from scratch. Every library exercise includes a demo, target
+            muscles, and instructions.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onBuildCustom}
-          disabled={busy}
-          className="gap-1.5 rounded-full"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Start from scratch
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            onClick={onAddExercise}
+            disabled={busy}
+            className="gap-1.5 rounded-full"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Add exercise
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onBuildCustom}
+            disabled={busy}
+            className="gap-1.5 rounded-full"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Build custom plan
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -79,6 +95,7 @@ export function ExercisePlansEmptyState({
         busyTemplateId={busyTemplateId}
         disabled={busy}
         onUse={(template) => void handleUse(template)}
+        onCustomize={onCustomizeTemplate}
         className="lg:grid-cols-3"
       />
     </div>

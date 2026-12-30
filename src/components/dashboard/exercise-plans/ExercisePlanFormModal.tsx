@@ -24,6 +24,7 @@ export interface ExercisePlanFormModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialPlan?: ExercisePlanView | null;
+  initialTemplate?: ExercisePlanTemplate | null;
   templates: ExercisePlanTemplate[];
   defaultDayOfWeek: number;
   initialMode?: "chooser" | "builder";
@@ -41,6 +42,7 @@ export function ExercisePlanFormModal({
   open,
   onOpenChange,
   initialPlan,
+  initialTemplate,
   templates,
   defaultDayOfWeek,
   initialMode = "chooser",
@@ -61,6 +63,7 @@ export function ExercisePlanFormModal({
         {open && (
           <ModalBody
             initialPlan={initialPlan ?? null}
+            initialTemplate={initialTemplate ?? null}
             templates={templates}
             defaultDayOfWeek={defaultDayOfWeek}
             initialMode={initialMode}
@@ -78,6 +81,7 @@ export function ExercisePlanFormModal({
 
 function ModalBody({
   initialPlan,
+  initialTemplate,
   templates,
   defaultDayOfWeek,
   initialMode,
@@ -88,6 +92,7 @@ function ModalBody({
   onCreateFromTemplate,
 }: {
   initialPlan: ExercisePlanView | null;
+  initialTemplate: ExercisePlanTemplate | null;
   templates: ExercisePlanTemplate[];
   defaultDayOfWeek: number;
   initialMode: "chooser" | "builder";
@@ -103,13 +108,16 @@ function ModalBody({
   ) => Promise<ExercisePlanView | null>;
 }) {
   const [mode, setMode] = useState<"chooser" | "builder">(
-    initialPlan ? "builder" : initialMode,
+    initialPlan || initialTemplate ? "builder" : initialMode,
   );
+  const [selectedTemplate, setSelectedTemplate] =
+    useState<ExercisePlanTemplate | null>(initialTemplate);
 
   if (mode === "builder") {
     return (
       <ExercisePlanBuilder
         initialPlan={initialPlan}
+        initialTemplate={initialPlan ? null : selectedTemplate}
         defaultDayOfWeek={defaultDayOfWeek}
         onClose={onClose}
         onBusyChange={(busy) => {
@@ -117,7 +125,14 @@ function ModalBody({
         }}
         onCreate={onCreate}
         onUpdate={onUpdate}
-        onBackToTemplates={initialPlan ? undefined : () => setMode("chooser")}
+        onBackToTemplates={
+          initialPlan
+            ? undefined
+            : () => {
+                setSelectedTemplate(null);
+                setMode("chooser");
+              }
+        }
       />
     );
   }
@@ -129,6 +144,10 @@ function ModalBody({
       onClose={onClose}
       onCreateFromTemplate={onCreateFromTemplate}
       onBuildCustom={() => setMode("builder")}
+      onCustomize={(template) => {
+        setSelectedTemplate(template);
+        setMode("builder");
+      }}
     />
   );
 }
@@ -139,6 +158,7 @@ function TemplateChooser({
   onClose,
   onCreateFromTemplate,
   onBuildCustom,
+  onCustomize,
 }: {
   templates: ExercisePlanTemplate[];
   busyRef: { current: boolean };
@@ -147,6 +167,7 @@ function TemplateChooser({
     template: ExercisePlanTemplate,
   ) => Promise<ExercisePlanView | null>;
   onBuildCustom: () => void;
+  onCustomize: (template: ExercisePlanTemplate) => void;
 }) {
   const [busyTemplateId, setBusyTemplateId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -194,6 +215,7 @@ function TemplateChooser({
             busyTemplateId={busyTemplateId}
             disabled={busy}
             onUse={(template) => void handleUse(template)}
+            onCustomize={onCustomize}
           />
         )}
         {error && (
@@ -207,10 +229,7 @@ function TemplateChooser({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border/60 px-6 py-4">
-        <p className="hidden text-xs text-muted-foreground sm:block">
-          You can change every exercise later.
-        </p>
+      <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border/60 px-6 py-4">
         <Button
           type="button"
           variant="outline"

@@ -45,7 +45,11 @@ export const MEAL_PLAN_SHORTCUT_GROUPS: KeyboardShortcutGroup[] = [
   },
   {
     title: "Navigation",
-    shortcuts: [{ keys: ["T"], label: "Jump to today" }],
+    shortcuts: [
+      { keys: ["T"], label: "Jump to today" },
+      { keys: ["mod", "ArrowLeft"], label: "Previous day or range" },
+      { keys: ["mod", "ArrowRight"], label: "Next day or range" },
+    ],
   },
   {
     title: "Actions",
@@ -78,7 +82,28 @@ export const EXERCISE_PLAN_SHORTCUT_GROUPS: KeyboardShortcutGroup[] = [
   },
   {
     title: "Navigation",
-    shortcuts: [{ keys: ["T"], label: "Jump to today" }],
+    shortcuts: [
+      { keys: ["T"], label: "Jump to today" },
+      { keys: ["mod", "ArrowLeft"], label: "Previous day or week" },
+      { keys: ["mod", "ArrowRight"], label: "Next day or week" },
+    ],
+  },
+  {
+    title: "Weekly board",
+    description: "with an exercise card selected",
+    shortcuts: [
+      { keys: ["mod", "C"], label: "Copy selected exercise" },
+      { keys: ["mod", "V"], label: "Paste copied exercise" },
+      { keys: ["mod", "D"], label: "Duplicate selected exercise" },
+      { keys: ["mod", "X"], label: "Cut selected exercise" },
+      {
+        keys: ["mod", "Delete"],
+        label: "Delete selected exercise",
+        hint: "Backspace works too",
+      },
+      { keys: ["mod", "Z"], label: "Undo last action" },
+      { keys: ["Escape"], label: "Clear card selection" },
+    ],
   },
 ];
 
@@ -94,7 +119,11 @@ export const GENERAL_SHORTCUT_GROUPS: KeyboardShortcutGroup[] = [
 export const DASHBOARD_SHORTCUT_GROUPS: KeyboardShortcutGroup[] = [
   {
     title: "Navigation",
-    shortcuts: [{ keys: ["T"], label: "Jump to today" }],
+    shortcuts: [
+      { keys: ["T"], label: "Jump to today" },
+      { keys: ["mod", "ArrowLeft"], label: "Previous day" },
+      { keys: ["mod", "ArrowRight"], label: "Next day" },
+    ],
   },
   { title: "General", shortcuts: GENERAL_SHORTCUT_ITEMS },
 ];

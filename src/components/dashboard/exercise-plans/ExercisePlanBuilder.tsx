@@ -31,6 +31,8 @@ import {
   formatExerciseLabel,
   inferExerciseCategory,
 } from "@/lib/exerciseLabels";
+import type { ExercisePlanTemplate } from "@/lib/exercisePlanTemplates";
+import { getTemplateExerciseImage } from "@/lib/exerciseTemplateMedia";
 import type { ExerciseSummary } from "@/lib/exerciseTypes";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +41,7 @@ import { ExerciseThumbnail } from "./ExerciseThumbnail";
 
 export interface ExercisePlanBuilderProps {
   initialPlan: ExercisePlanView | null;
+  initialTemplate?: ExercisePlanTemplate | null;
   defaultDayOfWeek: number;
   onClose: () => void;
   onBusyChange: (busy: boolean) => void;
@@ -155,6 +158,37 @@ function emptyForm(): PlanFormState {
     description: "",
     isActive: true,
     items: [],
+  };
+}
+
+function formFromTemplate(template: ExercisePlanTemplate): PlanFormState {
+  const sorted = [...template.items].sort(
+    (a, b) => a.dayOfWeek - b.dayOfWeek || a.order - b.order,
+  );
+  return {
+    name: template.name,
+    focus: toFocus(template.focus),
+    difficulty: toDifficulty(template.difficulty),
+    durationMinutes: String(template.durationMinutes),
+    frequencyPerWeek: String(template.frequencyPerWeek),
+    description: template.description ?? "",
+    isActive: true,
+    items: sorted.map((item) =>
+      emptyRow({
+        dayOfWeek: item.dayOfWeek,
+        exerciseId: item.exerciseId,
+        name: item.name,
+        image: getTemplateExerciseImage(item.exerciseId),
+        meta: item.muscleGroup ? formatExerciseLabel(item.muscleGroup) : null,
+        category: toCategory(item.category),
+        muscleGroup: item.muscleGroup ?? "",
+        sets: item.sets == null ? "" : String(item.sets),
+        reps: item.reps == null ? "" : String(item.reps),
+        durationMinutes:
+          item.durationMinutes == null ? "" : String(item.durationMinutes),
+        notes: item.notes ?? "",
+      }),
+    ),
   };
 }
 
@@ -313,6 +347,7 @@ const fieldSelectClass =
 
 export function ExercisePlanBuilder({
   initialPlan,
+  initialTemplate,
   defaultDayOfWeek,
   onClose,
   onBusyChange,
@@ -321,7 +356,11 @@ export function ExercisePlanBuilder({
   onBackToTemplates,
 }: ExercisePlanBuilderProps) {
   const [form, setForm] = useState<PlanFormState>(() =>
-    initialPlan ? formFromPlan(initialPlan) : emptyForm(),
+    initialPlan
+      ? formFromPlan(initialPlan)
+      : initialTemplate
+        ? formFromTemplate(initialTemplate)
+        : emptyForm(),
   );
   const [showPicker, setShowPicker] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -464,7 +503,11 @@ export function ExercisePlanBuilder({
             </Button>
           )}
           <DialogTitle className="font-heading text-lg font-semibold tracking-tight">
-            {initialPlan ? "Edit plan" : "New plan"}
+            {initialPlan
+              ? "Edit plan"
+              : initialTemplate
+                ? "Customize plan"
+                : "New plan"}
           </DialogTitle>
         </div>
         <DialogDescription className="sr-only">
@@ -620,6 +663,9 @@ export function ExercisePlanBuilder({
                       <ExerciseThumbnail
                         image={row.image}
                         alt=""
+                        name={row.name}
+                        category={row.category}
+                        muscleGroup={row.muscleGroup}
                         className="size-11 rounded-lg border border-border/50"
                       />
                       <div className="min-w-0 flex-1 space-y-2">

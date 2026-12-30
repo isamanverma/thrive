@@ -1,4 +1,13 @@
 import rawExercises from "../data/exercises.json";
+import { createExerciseNameMatcher } from "./exerciseNameMatch";
+import {
+  buildExerciseSearchDocument,
+  buildExerciseSemanticQuery,
+  exerciseMatchesSemanticEquipment,
+  exerciseMatchesSemanticRequirements,
+  scoreExerciseSemanticMatch,
+  type ExerciseSearchDocument,
+} from "./exerciseSemanticSearch";
 import type {
   ExerciseDetail,
   ExerciseFacets,
@@ -50,6 +59,20 @@ for (const record of catalog) {
 
 const sortedSummaries = [...summaries].sort((a, b) => a.name.localeCompare(b.name));
 
+const searchDocuments = new Map<string, ExerciseSearchDocument>();
+for (const record of catalog) {
+  searchDocuments.set(record.id, buildExerciseSearchDocument(record));
+}
+
+const matchExerciseName = createExerciseNameMatcher(sortedSummaries);
+
+/** Resolve a free-form exercise name to the closest catalog exercise. */
+export function findExerciseSummaryByName(
+  name: string,
+): ExerciseSummary | null {
+  return matchExerciseName(name);
+}
+
 function uniqueSorted(values: Iterable<string>): string[] {
   return [...new Set(values)].sort((a, b) => a.localeCompare(b));
 }
@@ -85,20 +108,11 @@ export function getExerciseFacets(): ExerciseFacets {
   return facets;
 }
 
-function matchesText(summary: ExerciseSummary, needle: string): boolean {
-  return (
-    summary.name.toLowerCase().includes(needle) ||
-    summary.bodyPart.toLowerCase().includes(needle) ||
-    summary.equipment.toLowerCase().includes(needle) ||
-    summary.target.toLowerCase().includes(needle) ||
-    summary.muscleGroup.toLowerCase().includes(needle)
-  );
-}
-
 export function searchExerciseLibrary(
   params: ExerciseSearchParams = {},
 ): ExerciseLibraryResponse {
-  const q = (params.q ?? "").trim().toLowerCase();
+  const rawQuery = (params.q ?? "").trim();
+  const q = rawQuery.toLowerCase();
   const bodyPart = (params.bodyPart ?? "").trim().toLowerCase();
   const equipment = (params.equipment ?? "").trim().toLowerCase();
   const target = (params.target ?? "").trim().toLowerCase();
@@ -111,17 +125,42 @@ export function searchExerciseLibrary(
   const rawOffset = params.offset ?? 0;
   const offset = Math.max(0, Number.isInteger(rawOffset) ? rawOffset : 0);
 
-  const filtered = sortedSummaries.filter((item) => {
-    if (q && !matchesText(item, q)) return false;
-    if (bodyPart && item.bodyPart.toLowerCase() !== bodyPart) return false;
-    if (equipment && item.equipment.toLowerCase() !== equipment) return false;
-    if (target && item.target.toLowerCase() !== target) return false;
-    return true;
-  });
+  const semanticQuery = buildExerciseSemanticQuery(rawQuery);
+  const useSemanticQuery = Boolean(q && semanticQuery.hasCriteria);
+  const scored: Array<{ item: ExerciseSummary; score: number }> = [];
+
+  for (const item of sortedSummaries) {
+    if (bodyPart && item.bodyPart.toLowerCase() !== bodyPart) continue;
+    if (equipment && item.equipment.toLowerCase() !== equipment) continue;
+    if (target && item.target.toLowerCase() !== target) continue;
+
+    if (!useSemanticQuery) {
+      scored.push({ item, score: 0 });
+      continue;
+    }
+
+    const document = searchDocuments.get(item.id);
+    if (!document) continue;
+    if (!exerciseMatchesSemanticEquipment(document.equipmentLower, semanticQuery)) {
+      continue;
+    }
+    if (!exerciseMatchesSemanticRequirements(document, semanticQuery)) {
+      continue;
+    }
+    const score = scoreExerciseSemanticMatch(document, semanticQuery);
+    scored.push({ item, score });
+  }
+
+  if (useSemanticQuery) {
+    scored.sort(
+      (a, b) =>
+        b.score - a.score || a.item.name.localeCompare(b.item.name),
+    );
+  }
 
   return {
-    exercises: filtered.slice(offset, offset + limit),
-    total: filtered.length,
+    exercises: scored.slice(offset, offset + limit).map((entry) => entry.item),
+    total: scored.length,
     limit,
     offset,
     facets,

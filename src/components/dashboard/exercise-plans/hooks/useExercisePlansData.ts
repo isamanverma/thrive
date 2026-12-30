@@ -7,20 +7,26 @@ import { logger } from "@/lib/logger";
 import { exerciseWeekKeys, normalizeExerciseDay } from "@/lib/exercisePlans";
 import { addDays } from "@/lib/mealDate";
 import {
+  addExercisePlanItem,
   createExercisePlan,
   createExercisePlanFromTemplate,
   deleteExercisePlan,
+  deleteExercisePlanItem,
   fetchExercisePlans,
   peekCachedExercisePlans,
   setCachedExercisePlans,
   toggleExercisePlanItem,
   updateExercisePlan,
+  updateExercisePlanItem,
   updateExerciseSchedule,
 } from "@/lib/exercisePlansClient";
 
 import { computeExerciseScheduleMove } from "../exerciseScheduleMove";
 import type {
   ExercisePlanDraft,
+  ExercisePlanItemDraft,
+  ExercisePlanItemPatch,
+  ExercisePlanItemView,
   ExercisePlanPatch,
   ExercisePlanTemplate,
   ExercisePlanView,
@@ -39,6 +45,19 @@ function sortPlans(plans: ExercisePlanView[]): ExercisePlanView[] {
     if (byCreatedAt !== 0) return byCreatedAt;
     return a.id.localeCompare(b.id);
   });
+}
+
+function replacePlan(
+  plans: ExercisePlanView[],
+  updated: ExercisePlanView,
+): ExercisePlanView[] {
+  let found = false;
+  const next = plans.map((plan) => {
+    if (plan.id !== updated.id) return plan;
+    found = true;
+    return updated;
+  });
+  return found ? next : [...next, updated];
 }
 
 function upsertPlan(
@@ -542,6 +561,137 @@ export function useExercisePlansData(referenceDateKey?: string) {
     [commitPlans, referenceDateKey],
   );
 
+  const addItem = useCallback(
+    async (
+      planId: string,
+      draft: ExercisePlanItemDraft,
+    ): Promise<{ planId: string; itemId: string } | null> => {
+      try {
+        const result = await addExercisePlanItem(
+          planId,
+          draft,
+          referenceDateKey ? { date: referenceDateKey } : undefined,
+        );
+        if (mountedRef.current) {
+          commitPlans(sortPlans(result.plans), referenceDateKey);
+          setError(null);
+        }
+        if (referenceDateKey) prefetchNeighborWeeks(referenceDateKey);
+        return result.itemId
+          ? { planId, itemId: result.itemId }
+          : null;
+      } catch (err) {
+        logger.warn("exercise-plans", "Failed to add exercise item", err);
+        if (mountedRef.current) {
+          setError(toErrorMessage(err, "Failed to add exercise."));
+        }
+        return null;
+      }
+    },
+    [commitPlans, referenceDateKey],
+  );
+
+  const deleteItem = useCallback(
+    async (planId: string, itemId: string): Promise<boolean> => {
+      const previous = plansRef.current;
+      const targetPlan = previous.find((plan) => plan.id === planId);
+      if (!targetPlan?.items.some((item) => item.id === itemId)) return false;
+
+      commitPlans(
+        previous.map((plan) =>
+          plan.id === planId
+            ? {
+                ...plan,
+                items: plan.items.filter((item) => item.id !== itemId),
+              }
+            : plan,
+        ),
+        referenceDateKey,
+      );
+
+      try {
+        const result = await deleteExercisePlanItem(
+          planId,
+          itemId,
+          referenceDateKey ? { date: referenceDateKey } : undefined,
+        );
+        commitPlans(sortPlans(result.plans), referenceDateKey);
+        setError(null);
+        if (referenceDateKey) prefetchNeighborWeeks(referenceDateKey);
+        return true;
+      } catch (err) {
+        logger.warn("exercise-plans", "Failed to delete exercise item", err);
+        commitPlans(previous, referenceDateKey);
+        setError(toErrorMessage(err, "Failed to delete exercise."));
+        return false;
+      }
+    },
+    [commitPlans, referenceDateKey],
+  );
+
+  const updateItem = useCallback(
+    async (
+      planId: string,
+      itemId: string,
+      patch: ExercisePlanItemPatch,
+    ): Promise<boolean> => {
+      const previous = plansRef.current;
+      const optimisticPatch: Partial<ExercisePlanItemView> = {};
+      if (patch.name !== undefined) optimisticPatch.name = patch.name;
+      if (patch.sets !== undefined) optimisticPatch.sets = patch.sets;
+      if (patch.reps !== undefined) optimisticPatch.reps = patch.reps;
+      if (patch.durationMinutes !== undefined) {
+        optimisticPatch.durationMinutes = patch.durationMinutes;
+      }
+      if (patch.notes !== undefined) optimisticPatch.notes = patch.notes;
+      if (patch.dayOfWeek !== undefined) {
+        optimisticPatch.dayOfWeek = patch.dayOfWeek;
+      }
+      if (patch.order !== undefined) optimisticPatch.order = patch.order;
+
+      commitPlans(
+        previous.map((plan) =>
+          plan.id === planId
+            ? {
+                ...plan,
+                items: plan.items.map((item) =>
+                  item.id === itemId
+                    ? { ...item, ...optimisticPatch }
+                    : item,
+                ),
+              }
+            : plan,
+        ),
+        referenceDateKey,
+      );
+
+      try {
+        const updated = await updateExercisePlanItem(
+          planId,
+          itemId,
+          {
+            ...patch,
+            ...(referenceDateKey ? { date: referenceDateKey } : {}),
+          },
+          { invalidateCache: false },
+        );
+        commitPlans(
+          replacePlan(plansRef.current, updated),
+          referenceDateKey,
+        );
+        setError(null);
+        if (referenceDateKey) prefetchNeighborWeeks(referenceDateKey);
+        return true;
+      } catch (err) {
+        logger.warn("exercise-plans", "Failed to update exercise item", err);
+        commitPlans(previous, referenceDateKey);
+        setError(toErrorMessage(err, "Failed to update exercise."));
+        return false;
+      }
+    },
+    [commitPlans, referenceDateKey],
+  );
+
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -556,6 +706,9 @@ export function useExercisePlansData(referenceDateKey?: string) {
     createFromTemplate,
     updatePlan,
     deletePlan,
+    addItem,
+    deleteItem,
+    updateItem,
     toggleItem,
     setActivePlan,
     markCompleted,

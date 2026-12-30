@@ -5,6 +5,9 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Dumbbell,
+  FileJson,
+  ListPlus,
   Pencil,
   Plus,
 } from "lucide-react";
@@ -14,6 +17,12 @@ import { motion, useReducedMotion } from "motion/react";
 import { DesktopHeaderNotifications } from "@/components/dashboard/HeaderNotifications";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useTodayShortcut } from "@/hooks/useTodayShortcut";
 import { toLocalDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
@@ -29,8 +38,11 @@ export interface ExercisePlansHeaderProps {
   todayKey: string;
   onViewModeChange: (mode: ExerciseViewMode) => void;
   onNavigate: (direction: "prev" | "next" | "today" | "date", date?: Date) => void;
+  onAddExercise: () => void;
   onNewPlan: () => void;
   onEditPlans: () => void;
+  onImport: () => void;
+  importDisabled?: boolean;
 }
 
 export function ExercisePlansHeader({
@@ -42,8 +54,11 @@ export function ExercisePlansHeader({
   todayKey,
   onViewModeChange,
   onNavigate,
+  onAddExercise,
   onNewPlan,
   onEditPlans,
+  onImport,
+  importDisabled = false,
 }: ExercisePlansHeaderProps) {
   const prefersReducedMotion = useReducedMotion();
   useTodayShortcut(() => onNavigate("today"));
@@ -52,6 +67,17 @@ export function ExercisePlansHeader({
     return (
       <div className="mb-2.5 flex shrink-0 items-center justify-end gap-2 border-b border-border/60 pb-3">
         <h1 className="sr-only">Exercise Plans</h1>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onImport}
+          disabled={importDisabled}
+          className="h-9 gap-1.5 rounded-full px-3 text-xs font-semibold"
+        >
+          <FileJson className="size-3.5" aria-hidden="true" />
+          Import
+        </Button>
         <DesktopHeaderNotifications />
       </div>
     );
@@ -184,17 +210,35 @@ export function ExercisePlansHeader({
           </button>
         </div>
 
-        <div className="flex items-center justify-center gap-2 xl:col-start-3 xl:row-start-1 xl:justify-self-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onNewPlan}
-            className="h-9 gap-1.5 rounded-full px-3 text-xs font-semibold"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            New plan
-          </Button>
+        <div className="flex flex-wrap items-center justify-center gap-2 xl:col-start-3 xl:row-start-1 xl:justify-self-end">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                title="Add an exercise or create a new plan"
+                className="h-9 gap-1.5 rounded-full px-3 text-xs font-semibold"
+              >
+                <Plus className="size-3.5" aria-hidden="true" />
+                Add
+                <ChevronDown
+                  className="size-3 opacity-60"
+                  aria-hidden="true"
+                />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+              <DropdownMenuItem onSelect={onAddExercise}>
+                <Dumbbell className="size-3.5" aria-hidden="true" />
+                Add exercise
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onNewPlan}>
+                <ListPlus className="size-3.5" aria-hidden="true" />
+                New plan
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button
             type="button"
             size="sm"
@@ -203,6 +247,17 @@ export function ExercisePlansHeader({
           >
             <Pencil className="size-3.5" aria-hidden="true" />
             Manage plans
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onImport}
+            disabled={importDisabled}
+            className="h-9 gap-1.5 rounded-full px-3 text-xs font-semibold"
+          >
+            <FileJson className="size-3.5" aria-hidden="true" />
+            Import
           </Button>
             <DesktopHeaderNotifications />
         </div>

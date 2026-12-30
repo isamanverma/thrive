@@ -1,10 +1,10 @@
 "use client";
 
+import { useRef } from "react";
 import { CheckCircle2, Dumbbell, Moon } from "lucide-react";
 
 import { DAY_LABELS } from "@/lib/exercisePlans";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
-import type { ExerciseSummary } from "@/lib/exerciseTypes";
 import { parseDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 
@@ -23,8 +23,13 @@ export interface ExerciseDayViewProps {
     completed: boolean,
     dateKey: string,
   ) => void;
-  onOpenExercise: (exercise: ExerciseSummary) => void;
+  onOpenExercise: (item: ExercisePlanItemView) => void;
+  onDeleteItem?: (item: ExercisePlanItemView) => void;
+  onNavigateDay?: (direction: "prev" | "next") => void;
 }
+
+const SWIPE_MIN_DISTANCE = 56;
+const SWIPE_MAX_DURATION_MS = 800;
 
 export function ExerciseDayView({
   items: allItems,
@@ -35,14 +40,46 @@ export function ExerciseDayView({
   busyItemId,
   onToggleItem,
   onOpenExercise,
+  onDeleteItem,
+  onNavigateDay,
 }: ExerciseDayViewProps) {
+  const touchStartRef = useRef<{ x: number; y: number; t: number } | null>(null);
+
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (!onNavigateDay || event.touches.length !== 1) {
+      touchStartRef.current = null;
+      return;
+    }
+    const touch = event.touches[0];
+    touchStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      t: Date.now(),
+    };
+  };
+
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || !onNavigateDay || event.changedTouches.length === 0) {
+      return;
+    }
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    const elapsed = Date.now() - start.t;
+    if (
+      Math.abs(dx) < SWIPE_MIN_DISTANCE ||
+      Math.abs(dx) <= Math.abs(dy) * 1.5 ||
+      elapsed > SWIPE_MAX_DURATION_MS
+    ) {
+      return;
+    }
+    onNavigateDay(dx < 0 ? "next" : "prev");
+  };
   const items = allItems
     .filter((item) => item.dayOfWeek === dayOfWeek)
     .sort((a, b) => a.order - b.order);
-  const rows: ExercisePlanItemView[][] = [];
-  for (let index = 0; index < items.length; index += 2) {
-    rows.push(items.slice(index, index + 2));
-  }
   const isDone = (item: ExercisePlanItemView) =>
     item.completedDates?.includes(dateKey) ?? false;
   const done = items.filter(isDone).length;
@@ -53,7 +90,15 @@ export function ExerciseDayView({
     : date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-5">
+    <div
+      className="mx-auto flex w-full min-w-0 max-w-3xl flex-1 flex-col gap-5"
+      style={onNavigateDay ? { touchAction: "pan-y" } : undefined}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => {
+        touchStartRef.current = null;
+      }}
+    >
       <section aria-label="Selected day workout" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -99,52 +144,36 @@ export function ExerciseDayView({
           </div>
         ) : (
           <div className="@container">
-            <div className="flex flex-col gap-4">
-              {rows.map((row, rowIndex) => (
-                <div
-                  key={`row-${rowIndex}`}
-                  className={cn(
-                    "flex flex-col gap-4 @3xl:flex-row",
-                    rowIndex % 2 === 1 && "@3xl:flex-row-reverse",
-                  )}
-                >
-                  {row.map((item, itemIndex) => {
-                    const completed = isDone(item);
-                    return (
-                      <div
-                        key={item.id}
-                        className={cn(
-                          "min-w-0 @3xl:flex-1",
-                          row.length === 1 && "@3xl:max-w-[calc(50%-0.5rem)]",
-                        )}
-                      >
-                        <ExerciseItemCard
-                          item={item}
-                          dateKey={dateKey}
-                          completed={completed}
-                          planName={planNames?.[item.planId]}
-                          step={rowIndex * 2 + itemIndex + 1}
-                          busy={busyItemId === item.id}
-                          onToggle={() =>
-                            onToggleItem(
-                              item.planId,
-                              item.id,
-                              !completed,
-                              dateKey,
-                            )
-                          }
-                          onOpen={onOpenExercise}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
+            <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
+              {items.map((item, index) => {
+                const completed = isDone(item);
+                return (
+                  <div key={item.id} className="h-full min-w-0">
+                    <ExerciseItemCard
+                      item={item}
+                      dateKey={dateKey}
+                      completed={completed}
+                      planName={planNames?.[item.planId]}
+                      step={index + 1}
+                      busy={busyItemId === item.id}
+                      onToggle={() =>
+                        onToggleItem(
+                          item.planId,
+                          item.id,
+                          !completed,
+                          dateKey,
+                        )
+                      }
+                      onOpen={onOpenExercise}
+                      onDelete={onDeleteItem}
+                    />
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
       </section>
-
     </div>
   );
 }

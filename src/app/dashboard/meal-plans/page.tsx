@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { useMealMutations } from "@/hooks/useMealMutations";
+import { usePlanDateNavigation } from "@/hooks/usePlanDateNavigation";
 import { usePlanViewShortcuts } from "@/hooks/usePlanViewShortcuts";
 import { formatMediumDate } from "@/lib/format";
 import { logger } from "@/lib/logger";
@@ -342,6 +343,44 @@ export default function MealPlansPage() {
     onViewChange: (mode) =>
       handleViewModeChange(mode === "day" ? "daily" : "weekly"),
   });
+
+  usePlanDateNavigation({
+    enabled: !isLoading,
+    onNavigate: (direction) => handleNavigate(direction),
+  });
+
+  const dailySwipeStartRef = useRef<{ x: number; y: number; t: number } | null>(
+    null,
+  );
+  const handleDailyTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length !== 1) {
+      dailySwipeStartRef.current = null;
+      return;
+    }
+    const touch = event.touches[0];
+    dailySwipeStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      t: Date.now(),
+    };
+  };
+  const handleDailyTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = dailySwipeStartRef.current;
+    dailySwipeStartRef.current = null;
+    if (!start || event.changedTouches.length === 0) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    const elapsed = Date.now() - start.t;
+    if (
+      Math.abs(dx) < 56 ||
+      Math.abs(dx) <= Math.abs(dy) * 1.5 ||
+      elapsed > 800
+    ) {
+      return;
+    }
+    handleNavigate(dx < 0 ? "next" : "prev");
+  };
 
   const handleCopyDay = (dayIndex: number) => {
     const result = planning.copyDay(dayIndex);
@@ -799,7 +838,15 @@ export default function MealPlansPage() {
           )}
         </div>
       ) : (
-        <div className="relative flex min-h-0 flex-1 gap-6">
+        <div
+          className="relative flex min-h-0 flex-1 gap-6"
+          style={{ touchAction: "pan-y" }}
+          onTouchStart={handleDailyTouchStart}
+          onTouchEnd={handleDailyTouchEnd}
+          onTouchCancel={() => {
+            dailySwipeStartRef.current = null;
+          }}
+        >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-4 pr-1">
             <div className="mb-3 shrink-0 lg:hidden">
               <DailyStatsCard stats={dailyStats} />

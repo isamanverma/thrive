@@ -1,5 +1,6 @@
 export { ExercisePlansHeader } from "./ExercisePlansHeader";
 export type { ExerciseViewMode } from "./ExercisePlansHeader";
+export { AddExerciseDialog } from "./AddExerciseDialog";
 export { ExerciseStatsStrip } from "./ExerciseStatsStrip";
 export { ExerciseWeekBoard } from "./ExerciseWeekBoard";
 export { ExerciseDayView } from "./ExerciseDayView";

@@ -1,23 +1,36 @@
 "use client";
 
-import { EXERCISE_MEDIA_ATTRIBUTION } from "@/lib/exerciseTypes";
+import {
+  CalendarCheck,
+  CheckCircle2,
+  Clock3,
+  Moon,
+  type LucideIcon,
+} from "lucide-react";
+
 import { cn } from "@/lib/utils";
 
 import type { ExerciseWeekStats } from "./exerciseWeekStats";
 
+const DAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"] as const;
+
 function ProgressRing({ value }: { value: number }) {
-  const radius = 48;
+  const radius = 46;
   const circumference = 2 * Math.PI * radius;
   const pct = Math.max(0, Math.min(100, value));
-  const toneClass =
-    pct >= 100
-      ? "stroke-emerald-500 text-emerald-600 dark:text-emerald-400"
-      : pct > 0
-        ? "stroke-primary text-primary"
-        : "stroke-muted text-muted-foreground";
+  const complete = pct >= 100;
+  const inProgress = pct > 0 && !complete;
+  const toneClass = complete ? "stroke-emerald-500" : "stroke-primary";
   return (
     <div
-      className="relative size-[68px] shrink-0"
+      className={cn(
+        "relative flex size-16 shrink-0 items-center justify-center rounded-full",
+        complete
+          ? "bg-emerald-500/10"
+          : inProgress
+            ? "bg-primary/10"
+            : "bg-muted/40",
+      )}
       role="img"
       aria-label={`Weekly plan ${pct}% complete`}
     >
@@ -27,36 +40,40 @@ function ProgressRing({ value }: { value: number }) {
           cy="60"
           r={radius}
           fill="none"
-          strokeWidth="8"
-          className="stroke-muted/80"
+          strokeWidth="9"
+          className="stroke-muted/70"
         />
-        <circle
-          cx="60"
-          cy="60"
-          r={radius}
-          fill="none"
-          strokeWidth="8"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - pct / 100)}
-          className={cn(
-            "transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none",
-            toneClass,
-          )}
-        />
+        {pct > 0 && (
+          <circle
+            cx="60"
+            cy="60"
+            r={radius}
+            fill="none"
+            strokeWidth="9"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={circumference * (1 - pct / 100)}
+            className={cn(
+              "transition-[stroke-dashoffset] duration-700 ease-out motion-reduce:transition-none",
+              toneClass,
+            )}
+          />
+        )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span
           className={cn(
-            "text-base font-bold leading-none tabular-nums",
-            pct >= 100
+            "text-[15px] font-bold leading-none tabular-nums",
+            complete
               ? "text-emerald-600 dark:text-emerald-400"
               : "text-foreground",
           )}
         >
           {pct}%
         </span>
-        <span className="mt-0.5 text-[9px] text-muted-foreground">week</span>
+        <span className="mt-0.5 text-[8px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+          week
+        </span>
       </div>
     </div>
   );
@@ -92,60 +109,153 @@ export function ExercisePlanSummary({
           ? "text-primary"
           : "text-foreground";
 
-  const statItems = [
-    { label: "Exercises", value: `${stats.doneExercises} / ${stats.totalExercises}` },
-    { label: "Sessions", value: `${stats.sessionsDone} / ${stats.sessionsPlanned}` },
-    { label: "Planned time", value: `${stats.plannedMinutes} min` },
+  const subline =
+    stats.totalExercises === 0
+      ? "Add exercises to get started"
+      : remaining === 0
+        ? "Every exercise done"
+        : `${remaining} ${remaining === 1 ? "exercise" : "exercises"} left this week`;
+
+  const statItems: Array<{
+    label: string;
+    value: string;
+    unit?: string;
+    icon: LucideIcon;
+    iconClass: string;
+  }> = [
+    {
+      label: "Exercises",
+      value: `${stats.doneExercises} / ${stats.totalExercises}`,
+      icon: CheckCircle2,
+      iconClass: "text-emerald-600 dark:text-emerald-400",
+    },
+    {
+      label: "Sessions",
+      value: `${stats.sessionsDone} / ${stats.sessionsPlanned}`,
+      icon: CalendarCheck,
+      iconClass: "text-primary",
+    },
+    {
+      label: "Planned time",
+      value: `${stats.plannedMinutes}`,
+      unit: "min",
+      icon: Clock3,
+      iconClass: "text-sky-600 dark:text-sky-400",
+    },
     {
       label: "Rest days",
-      value: `${stats.restDays} ${stats.restDays === 1 ? "day" : "days"}`,
+      value: `${stats.restDays}`,
+      unit: stats.restDays === 1 ? "day" : "days",
+      icon: Moon,
+      iconClass: "text-amber-600 dark:text-amber-400",
     },
   ];
 
   return (
     <aside
       className={cn(
-        "rounded-2xl border border-border/60 bg-card p-4 sm:p-5",
+        "rounded-2xl border border-border/60 bg-card p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:p-5",
         !compact && "sticky top-4",
       )}
     >
-      <div className="mb-4 flex items-center gap-3">
+      <div className="flex items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <p className={cn("text-sm font-semibold tracking-tight", headlineClass)}>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            Weekly progress
+          </p>
+          <p
+            className={cn(
+              "mt-1.5 text-base font-semibold tracking-tight",
+              headlineClass,
+            )}
+          >
             {headline}
           </p>
-          <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
-            {stats.totalExercises === 0 ? (
-              "Add exercises in Edit plan"
-            ) : remaining === 0 ? (
-              "Every exercise done"
-            ) : (
-              <>
-                <span className="font-medium text-foreground/80">
-                  {remaining}
-                </span>{" "}
-                {remaining === 1 ? "exercise" : "exercises"} left this week
-              </>
-            )}
+          <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+            {subline}
           </p>
         </div>
         <ProgressRing value={stats.progress} />
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-border/40 py-3">
-        {statItems.map((item) => (
-          <div key={item.label} className="min-w-0">
-            <dt className="text-[11px] text-muted-foreground">{item.label}</dt>
-            <dd className="mt-0.5 text-sm font-semibold tabular-nums tracking-tight">
-              {item.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <div className="mt-5 grid grid-cols-7 gap-1.5">
+        {stats.days.map((day) => {
+          const hasItems = day.count > 0;
+          const done = hasItems && day.done === day.count;
+          const started = day.done > 0 && !done;
+          return (
+            <div
+              key={day.dateKey}
+              className={cn(
+                "flex flex-col items-center gap-1.5 rounded-xl py-2",
+                done
+                  ? "bg-emerald-500/10"
+                  : hasItems
+                    ? "bg-muted/40"
+                    : "bg-transparent",
+              )}
+              title={
+                hasItems
+                  ? `${day.done} of ${day.count} done`
+                  : "Rest day"
+              }
+            >
+              <span
+                className={cn(
+                  "text-[9px] font-semibold uppercase tracking-[0.1em]",
+                  done
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-muted-foreground/80",
+                )}
+              >
+                {DAY_INITIALS[day.dayOfWeek] ?? ""}
+              </span>
+              <span
+                className={cn(
+                  "flex h-6 min-w-8 items-center justify-center rounded-full px-1 text-[10px] font-semibold tabular-nums leading-none",
+                  done
+                    ? "bg-emerald-500 text-white"
+                    : started
+                      ? "bg-primary/15 text-primary"
+                      : hasItems
+                        ? "bg-background text-foreground ring-1 ring-inset ring-border/70"
+                        : "text-muted-foreground/45",
+                )}
+              >
+                {hasItems ? `${day.done}/${day.count}` : "–"}
+              </span>
+            </div>
+          );
+        })}
+      </div>
 
-      <p className="mt-4 border-t border-border/40 pt-3 text-[10px] leading-relaxed text-muted-foreground">
-        Exercise media {EXERCISE_MEDIA_ATTRIBUTION}.
-      </p>
+      <dl className="mt-4 grid grid-cols-2 gap-2">
+        {statItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.label}
+              className="rounded-xl border border-border/50 bg-muted/20 px-3 py-2.5"
+            >
+              <dt className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                <Icon
+                  className={cn("size-3.5 shrink-0", item.iconClass)}
+                  aria-hidden="true"
+                />
+                {item.label}
+              </dt>
+              <dd className="mt-1.5 flex items-baseline gap-1 text-base font-bold leading-none tabular-nums tracking-tight">
+                {item.value}
+                {item.unit && (
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    {item.unit}
+                  </span>
+                )}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
     </aside>
   );
 }

@@ -1,5 +1,6 @@
 import {
   EXERCISE_ID_PATTERN,
+  findExerciseSummaryByName,
   getExerciseSummary,
 } from "./exerciseCatalog";
 import {
@@ -13,7 +14,9 @@ import type { ExerciseSummary } from "./exerciseTypes";
 export function enrichExercisePlanItem<T extends ExercisePlanItemView>(
   item: T,
 ): T {
-  const exercise: ExerciseSummary | null = getExerciseSummary(item.exerciseId);
+  const exercise: ExerciseSummary | null =
+    getExerciseSummary(item.exerciseId) ??
+    findExerciseSummaryByName(item.name);
   return { ...item, exercise };
 }
 

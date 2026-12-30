@@ -82,6 +82,7 @@ function DragCalendar({
   const [limitErrorNonce, setLimitErrorNonce] = React.useState(0);
   const lastTouchAtRef = React.useRef(-1_000_000);
   const handledOnDayRef = React.useRef(false);
+  const lastValueFromTimeRef = React.useRef(value.from.getTime());
   const showLimitError = limitErrorNonce > 0;
 
   const flagLimitError = React.useCallback(() => {
@@ -117,10 +118,11 @@ function DragCalendar({
   }, [limitErrorNonce, showLimitError]);
 
   React.useEffect(() => {
-    if (!isSameMonth(displayMonth, value.from)) {
-      setDisplayMonth(new Date(value.from));
-    }
-  }, [value.from, displayMonth]);
+    const nextValueFromTime = value.from.getTime();
+    if (nextValueFromTime === lastValueFromTimeRef.current) return;
+    lastValueFromTimeRef.current = nextValueFromTime;
+    setDisplayMonth(new Date(value.from));
+  }, [value.from]);
 
   React.useEffect(() => {
     if (!isDragging) return;
@@ -260,6 +262,7 @@ function DragCalendar({
         <button
           type="button"
           onClick={() => setDisplayMonth(addMonths(displayMonth, -1))}
+          aria-label="Previous month"
           className="inline-flex items-center justify-center rounded-md w-8 h-8 hover:bg-accent hover:text-accent-foreground transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -270,6 +273,7 @@ function DragCalendar({
         <button
           type="button"
           onClick={() => setDisplayMonth(addMonths(displayMonth, 1))}
+          aria-label="Next month"
           className="inline-flex items-center justify-center rounded-md w-8 h-8 hover:bg-accent hover:text-accent-foreground transition-colors"
         >
           <ChevronRight className="w-4 h-4" />

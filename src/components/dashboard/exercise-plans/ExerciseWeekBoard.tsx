@@ -2,14 +2,23 @@
 
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CheckCircle2 } from "lucide-react";
+import {
+  CheckCircle2,
+  Copy,
+  CopyPlus,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 
-import type { ExercisePlanItemView } from "@/lib/exercisePlans";
 import {
-  EXERCISE_MEDIA_ATTRIBUTION,
-  type ExerciseSummary,
-} from "@/lib/exerciseTypes";
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from "@/components/ui/context-menu";
+import type { ExercisePlanItemView } from "@/lib/exercisePlans";
 import { parseDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 
@@ -28,13 +37,18 @@ export interface ExerciseWeekBoardProps {
     completed: boolean,
     dateKey: string,
   ) => void;
-  onOpenExercise: (exercise: ExerciseSummary) => void;
+  onOpenExercise: (item: ExercisePlanItemView) => void;
   onOpenDay: (dateKey: string) => void;
   onMoveItem: (
     item: ExercisePlanItemView,
     targetDayOfWeek: number,
     targetIndex: number,
   ) => void;
+  selectedItemId?: string | null;
+  onSelectItem?: (item: ExercisePlanItemView) => void;
+  onDeleteItem?: (item: ExercisePlanItemView) => void;
+  onDuplicateItem?: (item: ExercisePlanItemView) => void;
+  onCopyItem?: (item: ExercisePlanItemView) => void;
 }
 
 interface DragState {
@@ -101,6 +115,11 @@ export function ExerciseWeekBoard({
   onOpenExercise,
   onOpenDay,
   onMoveItem,
+  selectedItemId = null,
+  onSelectItem,
+  onDeleteItem,
+  onDuplicateItem,
+  onCopyItem,
 }: ExerciseWeekBoardProps) {
   const prefersReducedMotion = useReducedMotion();
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -225,7 +244,7 @@ export function ExerciseWeekBoard({
           drag && "cursor-grabbing select-none",
         )}
       >
-        <div className="min-h-0 flex-1 overflow-auto overscroll-contain pb-4 [scrollbar-width:thin]">
+        <div className="thin-scrollbar min-h-0 flex-1 overflow-auto overscroll-contain pb-4 pl-2 pr-4 pt-2 [scrollbar-gutter:stable]">
           <div
             className="grid min-h-full items-stretch gap-3"
             style={{
@@ -312,43 +331,116 @@ export function ExerciseWeekBoard({
                             {isDropColumn && targetIndex === itemIndex && (
                               <DropIndicator />
                             )}
-                            <motion.div
-                              layout={!prefersReducedMotion}
-                              layoutId={item.id}
-                              transition={layoutTransition}
-                              data-week-item-id={item.id}
-                              className={cn(
-                                "relative min-w-0",
-                                isDragged && "rounded-2xl opacity-35",
-                              )}
-                            >
-                              <ExerciseItemCard
-                                variant="week"
-                                item={item}
-                                dateKey={day.dateKey}
-                                completed={completed}
-                                planName={planNames?.[item.planId]}
-                                step={itemIndex + 1}
-                                busy={busyItemId === item.id}
-                                onDragHandlePointerDown={(event) =>
-                                  handleDragHandlePointerDown(
-                                    event,
-                                    item,
-                                    day,
-                                    itemIndex,
-                                  )
-                                }
-                                onToggle={() =>
-                                  onToggleItem(
-                                    item.planId,
-                                    item.id,
-                                    !completed,
-                                    day.dateKey,
-                                  )
-                                }
-                                onOpen={onOpenExercise}
-                              />
-                            </motion.div>
+                            <ContextMenu key={item.id}>
+                              <ContextMenuTrigger asChild>
+                                <motion.div
+                                  layout={!prefersReducedMotion}
+                                  layoutId={item.id}
+                                  transition={layoutTransition}
+                                  data-week-item-id={item.id}
+                                  onPointerDownCapture={(event) => {
+                                    if (event.button !== 0) return;
+                                    const target = event.target;
+                                    if (
+                                      target instanceof Element &&
+                                      target.closest("[data-card-action]")
+                                    ) {
+                                      return;
+                                    }
+                                    onSelectItem?.(item);
+                                  }}
+                                  onFocusCapture={(event) => {
+                                    const target = event.target;
+                                    if (
+                                      target instanceof Element &&
+                                      target.closest("[data-card-action]")
+                                    ) {
+                                      return;
+                                    }
+                                    onSelectItem?.(item);
+                                  }}
+                                  className={cn(
+                                    "relative min-w-0 rounded-2xl",
+                                    selectedItemId === item.id &&
+                                      "ring-2 ring-primary ring-offset-2 ring-offset-background",
+                                    isDragged && "opacity-35",
+                                  )}
+                                >
+                                  <ExerciseItemCard
+                                    variant="week"
+                                    item={item}
+                                    dateKey={day.dateKey}
+                                    completed={completed}
+                                    planName={planNames?.[item.planId]}
+                                    step={itemIndex + 1}
+                                    busy={busyItemId === item.id}
+                                    onDragHandlePointerDown={(event) =>
+                                      handleDragHandlePointerDown(
+                                        event,
+                                        item,
+                                        day,
+                                        itemIndex,
+                                      )
+                                    }
+                                    onToggle={() =>
+                                      onToggleItem(
+                                        item.planId,
+                                        item.id,
+                                        !completed,
+                                        day.dateKey,
+                                      )
+                                    }
+                                    onOpen={onOpenExercise}
+                                    onDelete={onDeleteItem}
+                                  />
+                                </motion.div>
+                              </ContextMenuTrigger>
+                              <ContextMenuContent className="min-w-40">
+                                <ContextMenuItem
+                                  onSelect={() => onOpenExercise(item)}
+                                >
+                                  <Pencil className="size-3.5" aria-hidden="true" />
+                                  Edit
+                                </ContextMenuItem>
+                                {onDuplicateItem && (
+                                  <ContextMenuItem
+                                    onSelect={() => onDuplicateItem(item)}
+                                  >
+                                    <CopyPlus
+                                      className="size-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    Duplicate
+                                  </ContextMenuItem>
+                                )}
+                                {onCopyItem && (
+                                  <ContextMenuItem
+                                    onSelect={() => onCopyItem(item)}
+                                  >
+                                    <Copy
+                                      className="size-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    Copy
+                                  </ContextMenuItem>
+                                )}
+                                {onDeleteItem && (
+                                  <>
+                                    <ContextMenuSeparator />
+                                    <ContextMenuItem
+                                      variant="destructive"
+                                      onSelect={() => onDeleteItem(item)}
+                                    >
+                                      <Trash2
+                                        className="size-3.5"
+                                        aria-hidden="true"
+                                      />
+                                      Delete
+                                    </ContextMenuItem>
+                                  </>
+                                )}
+                              </ContextMenuContent>
+                            </ContextMenu>
                           </Fragment>
                         );
                       })
@@ -362,11 +454,6 @@ export function ExerciseWeekBoard({
             })}
           </div>
         </div>
-
-        <p className="shrink-0 pt-2 text-[10px] leading-relaxed text-muted-foreground">
-          Drag the grip on a card to reschedule it. Click a date to open its
-          day. Exercise media {EXERCISE_MEDIA_ATTRIBUTION}.
-        </p>
       </div>
 
       {drag &&

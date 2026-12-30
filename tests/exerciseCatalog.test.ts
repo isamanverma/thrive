@@ -3,6 +3,7 @@ import path from "path";
 
 import {
   EXERCISE_LIBRARY_TOTAL,
+  findExerciseSummaryByName,
   getExerciseById,
   getExerciseFacets,
   getExerciseSummary,
@@ -76,6 +77,54 @@ describe("exercise catalog", () => {
     expect(empty.exercises).toEqual([]);
   });
 
+  it("supports natural-language semantic search with strict ranking", () => {
+    const legPress45 = searchExerciseLibrary({ q: "leg press 45", limit: 60 });
+    expect(legPress45.total).toBeGreaterThan(0);
+    expect(legPress45.total).toBeLessThan(20);
+    expect(legPress45.exercises[0]?.name).toMatch(/45/);
+    expect(legPress45.exercises[0]?.name).toMatch(/leg/i);
+    expect(legPress45.exercises[0]?.name).toMatch(/press/i);
+
+    const bodyweightLegs = searchExerciseLibrary({
+      q: "legs without equipment",
+      limit: 60,
+    });
+    expect(bodyweightLegs.total).toBeGreaterThan(0);
+    expect(
+      bodyweightLegs.exercises.every((item) => item.equipment === "body weight"),
+    ).toBe(true);
+
+    const homeAbs = searchExerciseLibrary({ q: "abs at home", limit: 60 });
+    expect(homeAbs.total).toBeGreaterThan(0);
+    expect(homeAbs.exercises.every((item) => item.equipment === "body weight")).toBe(
+      true,
+    );
+
+    const dumbbellChest = searchExerciseLibrary({
+      q: "dumbbell chest",
+      limit: 60,
+    });
+    expect(dumbbellChest.total).toBeGreaterThan(0);
+    expect(dumbbellChest.exercises.every((item) => item.equipment === "dumbbell")).toBe(
+      true,
+    );
+    expect(dumbbellChest.exercises.every((item) => item.bodyPart === "chest")).toBe(
+      true,
+    );
+
+    const hamstringStretch = searchExerciseLibrary({
+      q: "stretch hamstrings",
+      limit: 10,
+    });
+    expect(hamstringStretch.total).toBeGreaterThan(0);
+    expect(hamstringStretch.exercises[0]?.name).toMatch(/hamstring/i);
+    expect(hamstringStretch.exercises[0]?.name).toMatch(/stretch/i);
+
+    const benchPress = searchExerciseLibrary({ q: "bench press", limit: 60 });
+    expect(benchPress.exercises.some((item) => item.id === "0025")).toBe(true);
+    expect(benchPress.total).toBeLessThan(80);
+  });
+
   it("paginates results with limit and offset", () => {
     const first = searchExerciseLibrary({ limit: 10, offset: 0 });
     const second = searchExerciseLibrary({ limit: 10, offset: 10 });
@@ -111,6 +160,41 @@ describe("exercise catalog", () => {
         expect(fs.existsSync(path.join(imageRoot, summary!.image))).toBe(true);
       }
     }
+  });
+
+  it("resolves free-form exercise names to catalog visuals", () => {
+    expect(findExerciseSummaryByName("Flat Dumbbell Bench Press")?.name).toBe(
+      "Dumbbell Bench Press",
+    );
+    expect(findExerciseSummaryByName("Bench Press")?.name).toBe(
+      "Barbell Bench Press",
+    );
+    expect(findExerciseSummaryByName("Lying Leg Curl Machine")?.name).toBe(
+      "Lever Lying Leg Curl",
+    );
+    expect(findExerciseSummaryByName("Leg Press Machine (High & Wide Stance)")?.name).toMatch(
+      /Leg Wide Press$/,
+    );
+    expect(findExerciseSummaryByName("Dynamic Upper-Body Warm-Up")).toBeNull();
+  });
+
+  it("maps ambiguous exercise aliases to faithful catalog matches", () => {
+    expect(findExerciseSummaryByName("Lat Pulldown Machine")?.id).toBe("0198");
+    expect(findExerciseSummaryByName("Wide Grip Lat Pulldown")?.id).toBe("0150");
+    expect(findExerciseSummaryByName("Tricep Pushdown")?.id).toBe("0241");
+    expect(findExerciseSummaryByName("Overhead Triceps Extension")?.id).toBe("0194");
+    expect(findExerciseSummaryByName("Leg Press")?.id).toBe("0739");
+    expect(findExerciseSummaryByName("Hack Squat")?.id).toBe("0743");
+    expect(findExerciseSummaryByName("Pec Deck")?.id).toBe("0596");
+    expect(findExerciseSummaryByName("Calf Raise")?.id).toBe("1372");
+    expect(findExerciseSummaryByName("Squat")?.id).toBe("0043");
+    expect(findExerciseSummaryByName("Crunch")?.id).toBe("0274");
+    expect(findExerciseSummaryByName("Barbell Shoulder Press")?.id).toBe("0091");
+    expect(findExerciseSummaryByName("Chest-Supported Machine Row")?.id).toBe("1350");
+    expect(findExerciseSummaryByName("Dumbbell Flye")?.id).toBe("0308");
+    expect(findExerciseSummaryByName("Pull Up (Neutral Grip)")?.id).toBe("0651");
+    expect(findExerciseSummaryByName("Bodyweight Squat")).toBeNull();
+    expect(findExerciseSummaryByName("Jumping Jacks")).toBeNull();
   });
 });
 
@@ -176,6 +260,18 @@ describe("exercise plan catalog linkage", () => {
       name: "Custom Move",
     });
     expect(enrichExercisePlanItem(view).exercise).toBeNull();
+  });
+
+  it("enriches imported items by name when no exerciseId is set", () => {
+    const view = toExercisePlanItemView({
+      ...baseItem,
+      exerciseId: null,
+      name: "Flat Dumbbell Bench Press",
+    });
+    expect(view.exercise).toBeNull();
+    expect(enrichExercisePlanItem(view).exercise).toMatchObject({
+      name: "Dumbbell Bench Press",
+    });
   });
 
   it("validates exerciseId format and catalog membership", () => {

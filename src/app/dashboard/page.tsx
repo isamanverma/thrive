@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,7 +12,7 @@ import {
   Cookie,
   Plus,
 } from "lucide-react";
-import { isToday as isTodayFn } from "date-fns";
+import { addDays, isToday as isTodayFn } from "date-fns";
 
 import { DashboardDateNav } from "@/components/dashboard/DashboardDateNav";
 import { MealCard } from "@/components/dashboard/MealCard";
@@ -25,11 +25,11 @@ import { DesktopHeaderNotifications } from "@/components/dashboard/HeaderNotific
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { useDashboardData } from "@/hooks/useDashboardData";
+import { usePlanDateNavigation } from "@/hooks/usePlanDateNavigation";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { toLocalDateKey } from "@/lib/mealDate";
 import type { MealEntryView, Slot } from "@/lib/mealEntry";
 import { MEAL_SLOT_OPTIONS } from "@/lib/profileOptions";
-import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 
 // Canonical order everywhere: breakfast, lunch, snack, dinner.
@@ -51,6 +51,12 @@ function inferSlot(date: Date): Slot {
 
 export default function DashboardPage() {
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const navigateDay = useCallback((direction: "prev" | "next") => {
+    setSelectedDate((previous) =>
+      addDays(previous, direction === "next" ? 1 : -1),
+    );
+  }, []);
+
   const {
     data,
     loading,
@@ -62,6 +68,45 @@ export default function DashboardPage() {
     applySavedMeal,
     busyExerciseIds,
   } = useDashboardData(selectedDate);
+
+  usePlanDateNavigation({
+    enabled: !loading,
+    onNavigate: navigateDay,
+  });
+
+  const swipeStartRef = useRef<{ x: number; y: number; t: number } | null>(
+    null,
+  );
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (event.touches.length !== 1) {
+      swipeStartRef.current = null;
+      return;
+    }
+    const touch = event.touches[0];
+    swipeStartRef.current = {
+      x: touch.clientX,
+      y: touch.clientY,
+      t: Date.now(),
+    };
+  };
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || event.changedTouches.length === 0) return;
+    const touch = event.changedTouches[0];
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    const elapsed = Date.now() - start.t;
+    if (
+      Math.abs(dx) < 56 ||
+      Math.abs(dx) <= Math.abs(dy) * 1.5 ||
+      elapsed > 800
+    ) {
+      return;
+    }
+    navigateDay(dx < 0 ? "next" : "prev");
+  };
+
   const { preferences, isLoading: preferencesLoading } = useUserPreferences();
   const enabledMealSlots = useMemo(() => {
     const active = preferencesLoading
@@ -164,7 +209,15 @@ export default function DashboardPage() {
   const mealsCompleted = mealData.filter((meal) => meal.completed).length;
 
   const renderShell = (content: ReactNode) => (
-    <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+    <div
+      className="flex min-h-0 w-full flex-1 flex-col overflow-hidden"
+      style={{ touchAction: "pan-y" }}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => {
+        swipeStartRef.current = null;
+      }}
+    >
       <div
         data-skeleton-root="dashboard"
         className="mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col gap-3 overflow-y-auto px-0 pb-28 sm:gap-4 lg:pb-0 xl:overflow-hidden"
