@@ -23,6 +23,7 @@ export async function GET() {
       progress,
       mealEntries,
       exercisePlans,
+      exerciseActivities,
       notifications,
       emailLogs,
     ] = await Promise.all([
@@ -46,6 +47,10 @@ export async function GET() {
           },
         },
         orderBy: { createdAt: "asc" },
+      }),
+      prisma.exerciseActivity.findMany({
+        where: { userId: user.id },
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       }),
       prisma.notification.findMany({
         where: { userId: user.id },
@@ -138,6 +143,16 @@ export async function GET() {
           })),
         })),
       })),
+      exerciseActivities: exerciseActivities.map((activity) => ({
+        date: activity.date,
+        title: activity.title,
+        durationMinutes: activity.durationMinutes,
+        intensity: activity.intensity,
+        replacesPlan: activity.replacesPlan,
+        visualDataUrl: activity.visualDataUrl,
+        createdAt: activity.createdAt,
+        updatedAt: activity.updatedAt,
+      })),
       mealEntries: mealEntries.map((entry) => ({
         date: entry.date,
         timestamp: entry.timestamp,
@@ -177,6 +192,7 @@ export async function GET() {
         meals: mealEntries.length,
         weights: progress.length,
         plans: exercisePlans.length,
+        activities: exerciseActivities.length,
         notifications: notifications.length,
         emailLogs: emailLogs.length,
       },

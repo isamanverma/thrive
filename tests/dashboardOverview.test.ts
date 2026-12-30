@@ -5,6 +5,7 @@ const mockPrisma: Record<string, any> = {
   mealEntry: { findMany: jest.fn() },
   progress: { findMany: jest.fn(), findFirst: jest.fn() },
   exercisePlan: { findMany: jest.fn() },
+  exerciseActivity: { findMany: jest.fn() },
 };
 
 jest.mock("../src/lib/prisma", () => ({ prisma: mockPrisma }));
@@ -73,6 +74,7 @@ describe("GET /api/dashboard/overview", () => {
     mockPrisma.progress.findMany.mockResolvedValue([]);
     mockPrisma.progress.findFirst.mockResolvedValue(null);
     mockPrisma.exercisePlan.findMany.mockResolvedValue([]);
+    mockPrisma.exerciseActivity.findMany.mockResolvedValue([]);
     mockRedis.get.mockResolvedValue(null);
     mockRedis.set.mockResolvedValue("OK");
     mockGetUserCacheVersion.mockResolvedValue(0);
@@ -200,6 +202,7 @@ describe("GET /api/dashboard/overview", () => {
       planId: null,
       planName: null,
       planProgress: 0,
+      activities: [],
       items: [],
     });
     expect(mockRedis.set).toHaveBeenCalledWith(
@@ -333,6 +336,49 @@ describe("GET /api/dashboard/overview", () => {
       completedAt: "2026-12-26T09:00:00.000Z",
       completedDates: ["2026-12-26"],
     });
+  });
+
+  it("returns logged activities for the selected day", async () => {
+    mockPrisma.exerciseActivity.findMany.mockResolvedValueOnce([
+      {
+        id: "activity-1",
+        userId: "user-1",
+        date: "2026-12-26",
+        title: "Morning Run",
+        durationMinutes: 35,
+        intensity: "moderate",
+        replacesPlan: true,
+        visualDataUrl: "data:image/jpeg;base64,AQID",
+        createdAt: new Date("2026-12-26T07:30:00.000Z"),
+        updatedAt: new Date("2026-12-26T07:30:00.000Z"),
+      },
+    ]);
+
+    const res = await getOverview(
+      new Request(
+        "http://localhost/api/dashboard/overview?date=2026-12-26",
+      ) as any,
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+
+    expect(mockPrisma.exerciseActivity.findMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", date: "2026-12-26" },
+      orderBy: [{ createdAt: "asc" }],
+    });
+    expect(json.exercise.activities).toEqual([
+      {
+        id: "activity-1",
+        date: "2026-12-26",
+        title: "Morning Run",
+        durationMinutes: 35,
+        intensity: "moderate",
+        replacesPlan: true,
+        visualDataUrl: "data:image/jpeg;base64,AQID",
+        createdAt: "2026-12-26T07:30:00.000Z",
+        updatedAt: "2026-12-26T07:30:00.000Z",
+      },
+    ]);
   });
 
   it("merges items from inactive plans into the selected day and combined progress", async () => {

@@ -19,6 +19,7 @@ import {
   toExercisePlanItemView,
 } from "@/lib/exercisePlans";
 import { enrichExercisePlanItem } from "@/lib/exercisePlanCatalog";
+import { toExerciseActivityView } from "@/lib/exerciseActivities";
 import {
   toMealEntryView,
   type MealEntryView,
@@ -36,7 +37,7 @@ export const dynamic = "force-dynamic";
 
 // Bump when the overview payload shape or exercise aggregation changes so
 // existing Redis cache entries are bypassed immediately after deploy.
-const OVERVIEW_CACHE_SCHEMA = 2;
+const OVERVIEW_CACHE_SCHEMA = 3;
 
 const SLOT_LABELS: Record<string, "Breakfast" | "Lunch" | "Snack" | "Dinner"> =
   {
@@ -111,6 +112,7 @@ export async function GET(request: NextRequest) {
       progressRows,
       completedRows,
       exercisePlans,
+      activityRows,
       latestWeightLog,
     ] = await Promise.all([
       prisma.mealEntry.findMany({
@@ -164,6 +166,10 @@ export async function GET(request: NextRequest) {
           },
         },
         orderBy: exercisePlansOrderBy,
+      }),
+      prisma.exerciseActivity.findMany({
+        where: { userId: user.id, date: targetDateKey },
+        orderBy: [{ createdAt: "asc" }],
       }),
       prisma.progress
         .findFirst({
@@ -301,6 +307,7 @@ export async function GET(request: NextRequest) {
           exerciseWeek.weekStartKey,
         ).progress,
         items: dayExerciseItems,
+        activities: activityRows.map(toExerciseActivityView),
       },
       weeklyData,
       stats: {

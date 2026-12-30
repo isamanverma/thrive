@@ -19,14 +19,17 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
+import type { ExerciseActivityView } from "@/lib/exerciseActivities";
 import { parseDateKey } from "@/lib/mealDate";
 import { cn } from "@/lib/utils";
 
+import { ExerciseActivityCard } from "@/components/dashboard/ExerciseActivityCard";
 import type { ExerciseWeekStats } from "./exerciseWeekStats";
 import { ExerciseItemCard } from "./ExerciseItemCard";
 
 export interface ExerciseWeekBoardProps {
   stats: ExerciseWeekStats;
+  activitiesByDate?: Record<string, ExerciseActivityView[]>;
   planNames?: Record<string, string>;
   todayKey: string;
   selectedDateKey: string;
@@ -107,6 +110,7 @@ function DropIndicator() {
 
 export function ExerciseWeekBoard({
   stats,
+  activitiesByDate = {},
   planNames,
   todayKey,
   selectedDateKey,
@@ -260,7 +264,12 @@ export function ExerciseWeekBoard({
                 weekday: "short",
                 timeZone: "UTC",
               });
-              const allDone = day.count > 0 && day.done === day.count;
+              const dayActivities = activitiesByDate[day.dateKey] ?? [];
+              const hasReplacement = dayActivities.some(
+                (activity) => activity.replacesPlan,
+              );
+              const allDone =
+                day.required > 0 && day.completed === day.required;
               const isDropColumn = targetDay === day.dayOfWeek;
               return (
                 <section
@@ -302,13 +311,26 @@ export function ExerciseWeekBoard({
                       {allDone && (
                         <CheckCircle2 className="size-3" aria-hidden="true" />
                       )}
-                      {day.count > 0
-                        ? `${day.done} of ${day.count} done`
-                        : "Rest day"}
+                      {day.required > 0
+                        ? `${day.completed} of ${day.required} done`
+                        : dayActivities.length > 0
+                          ? `${dayActivities.length} ${dayActivities.length === 1 ? "activity" : "activities"}`
+                          : "Rest day"}
                     </div>
                   </button>
 
                   <div className="flex flex-col gap-2">
+                    {dayActivities.length > 0 && (
+                      <div className="flex flex-col gap-1.5">
+                        {dayActivities.map((activity) => (
+                          <ExerciseActivityCard
+                            key={activity.id}
+                            activity={activity}
+                            compact
+                          />
+                        ))}
+                      </div>
+                    )}
                     {day.items.length === 0 ? (
                       <>
                         {isDropColumn && <DropIndicator />}
@@ -319,7 +341,11 @@ export function ExerciseWeekBoard({
                               "border-primary/60 bg-primary/[0.04] text-primary",
                           )}
                         >
-                          {isDropColumn ? "Drop here" : "Rest day"}
+                          {isDropColumn
+                            ? "Drop here"
+                            : dayActivities.length > 0
+                              ? "Rest day · activity logged"
+                              : "Rest day"}
                         </div>
                       </>
                     ) : (
@@ -371,6 +397,9 @@ export function ExerciseWeekBoard({
                                     item={item}
                                     dateKey={day.dateKey}
                                     completed={completed}
+                                    skipped={
+                                      hasReplacement && !completed
+                                    }
                                     planName={planNames?.[item.planId]}
                                     step={itemIndex + 1}
                                     busy={busyItemId === item.id}

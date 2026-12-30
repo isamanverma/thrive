@@ -136,7 +136,7 @@ export function ExercisePlanSummary({
       iconClass: "text-primary",
     },
     {
-      label: "Planned time",
+      label: "Active time",
       value: `${stats.plannedMinutes}`,
       unit: "min",
       icon: Clock3,
@@ -180,30 +180,36 @@ export function ExercisePlanSummary({
 
       <div className="mt-5 grid grid-cols-7 gap-1.5">
         {stats.days.map((day) => {
-          const hasItems = day.count > 0;
-          const done = hasItems && day.done === day.count;
-          const started = day.done > 0 && !done;
+          const hasItems =
+            day.required > 0 || day.activities.length > 0;
+          const done = day.required > 0 && day.completed === day.required;
+          const started = day.completed > 0 && !done;
+          const loggedOnly = day.required === 0 && day.activities.length > 0;
           return (
             <div
               key={day.dateKey}
               className={cn(
                 "flex flex-col items-center gap-1.5 rounded-xl py-2",
-                done
+                done || loggedOnly
                   ? "bg-emerald-500/10"
                   : hasItems
                     ? "bg-muted/40"
                     : "bg-transparent",
               )}
               title={
-                hasItems
-                  ? `${day.done} of ${day.count} done`
-                  : "Rest day"
+                day.required > 0
+                  ? `${day.completed} of ${day.required} done${
+                      day.skipped > 0 ? ` · ${day.skipped} skipped` : ""
+                    }`
+                  : day.activities.length > 0
+                    ? `${day.activities.length} ${day.activities.length === 1 ? "activity" : "activities"} logged`
+                    : "Rest day"
               }
             >
               <span
                 className={cn(
                   "text-[9px] font-semibold uppercase tracking-[0.1em]",
-                  done
+                  done || loggedOnly
                     ? "text-emerald-600 dark:text-emerald-400"
                     : "text-muted-foreground/80",
                 )}
@@ -217,12 +223,18 @@ export function ExercisePlanSummary({
                     ? "bg-emerald-500 text-white"
                     : started
                       ? "bg-primary/15 text-primary"
-                      : hasItems
-                        ? "bg-background text-foreground ring-1 ring-inset ring-border/70"
-                        : "text-muted-foreground/45",
+                      : loggedOnly
+                        ? "bg-emerald-500 text-white"
+                        : hasItems
+                          ? "bg-background text-foreground ring-1 ring-inset ring-border/70"
+                          : "text-muted-foreground/45",
                 )}
               >
-                {hasItems ? `${day.done}/${day.count}` : "–"}
+                {day.required > 0
+                  ? `${day.completed}/${day.required}`
+                  : day.activities.length > 0
+                    ? "✓"
+                    : "–"}
               </span>
             </div>
           );

@@ -5,9 +5,35 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isLocalSlotAnchor, toLocalDateKey } from "@/lib/mealDate";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
+import type {
+  ExerciseActivityPatch,
+  ExerciseActivityView,
+} from "@/lib/exerciseActivities";
 import type { MealEntryView, MacroTargets } from "@/lib/mealsClient";
 import { updateExercisePlanItem } from "@/lib/exercisePlansClient";
+import {
+  createExerciseActivity,
+  deleteExerciseActivity,
+  updateExerciseActivity,
+  type CreateExerciseActivityInput,
+} from "@/lib/exerciseActivitiesClient";
 import { useMealMutations } from "@/hooks/useMealMutations";
+
+let dashboardExerciseToggleQueue: Promise<void> = Promise.resolve();
+
+/**
+ * Serialize exercise check-off PATCHes from the dashboard. Rapid optimistic
+ * toggles on different rows otherwise open overlapping Serializable
+ * transactions and can fail with Prisma P2034 (write conflict / deadlock).
+ */
+function enqueueDashboardExerciseToggle<T>(task: () => Promise<T>): Promise<T> {
+  const run = dashboardExerciseToggleQueue.then(task, task);
+  dashboardExerciseToggleQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
 
 export interface DashboardMeal extends MealEntryView {
   name: string;
@@ -38,6 +64,7 @@ export interface DashboardExercise {
   planName: string | null;
   planProgress: number;
   items: ExercisePlanItemView[];
+  activities: ExerciseActivityView[];
 }
 
 export interface DashboardData {
@@ -72,6 +99,7 @@ const EMPTY_EXERCISE: DashboardExercise = {
   planName: null,
   planProgress: 0,
   items: [],
+  activities: [],
 };
 
 const overviewInFlight = new Map<string, Promise<DashboardData>>();
@@ -185,7 +213,14 @@ async function fetchOverviewData(
       throw new Error(`Failed to fetch dashboard data (${response.status})`);
     }
     const json = (await response.json()) as DashboardData;
-    return { ...json, exercise: json.exercise ?? EMPTY_EXERCISE };
+    return {
+      ...json,
+      exercise: {
+        ...(json.exercise ?? EMPTY_EXERCISE),
+        items: json.exercise?.items ?? [],
+        activities: json.exercise?.activities ?? [],
+      },
+    };
   })().finally(() => {
     if (overviewInFlight.get(dateKey) === holder.request) {
       overviewInFlight.delete(dateKey);
@@ -403,10 +438,12 @@ export function useDashboardData(date: Date) {
       }));
 
       try {
-        await updateExercisePlanItem(planId, itemId, {
-          completed,
-          date: dateKey,
-        });
+        await enqueueDashboardExerciseToggle(() =>
+          updateExercisePlanItem(planId, itemId, {
+            completed,
+            date: dateKey,
+          }),
+        );
       } catch (err) {
         logger.warn("dashboard", "Failed to toggle exercise item", err);
         const message =
@@ -430,6 +467,88 @@ export function useDashboardData(date: Date) {
     [setExerciseBusy, dateKey, updateOptimistically],
   );
 
+  const saveActivity = useCallback(
+    async (
+      input: CreateExerciseActivityInput,
+      activityId?: string,
+    ): Promise<ExerciseActivityView> => {
+      let saved: ExerciseActivityView;
+      if (activityId) {
+        const patch: ExerciseActivityPatch = {
+          title: input.title,
+          durationMinutes: input.durationMinutes,
+          intensity: input.intensity ?? null,
+          replacesPlan: input.replacesPlan,
+        };
+        saved = await updateExerciseActivity(activityId, patch);
+      } else {
+        saved = await createExerciseActivity(input);
+      }
+      updateOptimistically((current) => {
+        const existing = current.exercise.activities ?? [];
+        const nextActivities = existing.some((item) => item.id === saved.id)
+          ? existing.map((item) => (item.id === saved.id ? saved : item))
+          : [...existing, saved];
+        return {
+          ...current,
+          exercise: { ...current.exercise, activities: nextActivities },
+        };
+      });
+      return saved;
+    },
+    [updateOptimistically],
+  );
+
+  const removeActivity = useCallback(
+    async (activityId: string): Promise<boolean> => {
+      const previous =
+        dataRef.current?.exercise.activities?.find(
+          (item) => item.id === activityId,
+        ) ?? null;
+      updateOptimistically((current) => ({
+        ...current,
+        exercise: {
+          ...current.exercise,
+          activities: (current.exercise.activities ?? []).filter(
+            (item) => item.id !== activityId,
+          ),
+        },
+      }));
+      try {
+        await deleteExerciseActivity(activityId);
+        return true;
+      } catch (err) {
+        logger.warn("dashboard", "Failed to delete activity", err);
+        if (previous) {
+          updateOptimistically((current) => {
+            if (
+              (current.exercise.activities ?? []).some(
+                (item) => item.id === previous.id,
+              )
+            ) {
+              return current;
+            }
+            return {
+              ...current,
+              exercise: {
+                ...current.exercise,
+                activities: [
+                  ...(current.exercise.activities ?? []),
+                  previous,
+                ],
+              },
+            };
+          });
+        }
+        setError(
+          err instanceof Error ? err.message : "Failed to delete activity",
+        );
+        return false;
+      }
+    },
+    [updateOptimistically],
+  );
+
   // Avoid one frame of the previous date's data when navigating dates before
   // the fetch effect commits the new state.
   const dateMatches = dataDateKeyRef.current === dateKey;
@@ -446,6 +565,8 @@ export function useDashboardData(date: Date) {
     toggleMeal,
     removeMeal,
     toggleExercise,
+    saveActivity,
+    removeActivity,
     applySavedMeal,
     busyExerciseIds,
   };

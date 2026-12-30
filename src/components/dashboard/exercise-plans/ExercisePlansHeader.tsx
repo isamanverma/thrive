@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Activity,
   Calendar as CalendarIcon,
   ChevronDown,
   ChevronLeft,
@@ -39,6 +40,7 @@ export interface ExercisePlansHeaderProps {
   onViewModeChange: (mode: ExerciseViewMode) => void;
   onNavigate: (direction: "prev" | "next" | "today" | "date", date?: Date) => void;
   onAddExercise: () => void;
+  onLogActivity?: () => void;
   onNewPlan: () => void;
   onEditPlans: () => void;
   onImport: () => void;
@@ -55,6 +57,7 @@ export function ExercisePlansHeader({
   onViewModeChange,
   onNavigate,
   onAddExercise,
+  onLogActivity,
   onNewPlan,
   onEditPlans,
   onImport,
@@ -67,6 +70,18 @@ export function ExercisePlansHeader({
     return (
       <div className="mb-2.5 flex shrink-0 items-center justify-end gap-2 border-b border-border/60 pb-3">
         <h1 className="sr-only">Exercise Plans</h1>
+        {onLogActivity && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onLogActivity}
+            className="h-9 gap-1.5 rounded-full px-3 text-xs font-semibold"
+          >
+            <Activity className="size-3.5" aria-hidden="true" />
+            Log activity
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"
@@ -211,34 +226,50 @@ export function ExercisePlansHeader({
         </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2 xl:col-start-3 xl:row-start-1 xl:justify-self-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                title="Add an exercise or create a new plan"
-                className="h-9 gap-1.5 rounded-full px-3 text-xs font-semibold"
-              >
-                <Plus className="size-3.5" aria-hidden="true" />
-                Add
-                <ChevronDown
-                  className="size-3 opacity-60"
+          <div className="inline-flex h-9 shrink-0 items-stretch overflow-hidden rounded-full border border-border/70 bg-background shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            {onLogActivity && (
+              <>
+                <button
+                  type="button"
+                  onClick={onLogActivity}
+                  className="inline-flex items-center gap-1.5 bg-primary/[0.08] px-3 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+                >
+                  <Activity className="size-3.5" aria-hidden="true" />
+                  Log activity
+                </button>
+                <span
                   aria-hidden="true"
+                  className="my-2 w-px shrink-0 self-center bg-border"
                 />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
-              <DropdownMenuItem onSelect={onAddExercise}>
-                <Dumbbell className="size-3.5" aria-hidden="true" />
-                Add exercise
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onNewPlan}>
-                <ListPlus className="size-3.5" aria-hidden="true" />
-                New plan
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  title="Add an exercise or create a new plan"
+                  className="inline-flex items-center gap-1 px-3 text-xs font-semibold text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40"
+                >
+                  <Plus className="size-3.5" aria-hidden="true" />
+                  Add
+                  <ChevronDown
+                    className="size-3 shrink-0 translate-y-px opacity-60"
+                    aria-hidden="true"
+                  />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-44">
+                <DropdownMenuItem onSelect={onAddExercise}>
+                  <Dumbbell className="size-3.5" aria-hidden="true" />
+                  Add exercise
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={onNewPlan}>
+                  <ListPlus className="size-3.5" aria-hidden="true" />
+                  New plan
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
           <Button
             type="button"
             size="sm"

@@ -38,6 +38,12 @@ export function HabitsAndMilestones({
   workouts,
   milestones,
 }: HabitsAndMilestonesProps) {
+  const exerciseUnit =
+    workouts.todayTotal > 0
+      ? workouts.todayActivities > 0
+        ? "sessions"
+        : "exercises"
+      : "rest day";
   const habits = [
     {
       id: "meals",
@@ -54,10 +60,16 @@ export function HabitsAndMilestones({
       label: "Exercise today",
       value: workouts.todayCompleted,
       target: workouts.todayTotal,
-      unit: workouts.todayTotal > 0 ? "exercises" : "rest day",
+      unit: exerciseUnit,
       icon: Dumbbell,
       iconClass: MACRO_COLORS.protein.text,
       dotClass: MACRO_COLORS.protein.bg,
+      note:
+        workouts.todayActivities > 0 || workouts.todaySkipped > 0
+          ? workouts.todayActivities > 0
+            ? `${workouts.todayActivities} ${workouts.todayActivities === 1 ? "activity" : "activities"} logged${workouts.todaySkipped > 0 ? ` · ${workouts.todaySkipped} skipped` : ""}`
+            : `${workouts.todaySkipped} skipped`
+          : undefined,
     },
   ];
 
@@ -108,6 +120,11 @@ export function HabitsAndMilestones({
                 ) : (
                   <p className="mt-1.5 text-[11px] text-muted-foreground">
                     Nothing scheduled today — enjoy the recovery.
+                  </p>
+                )}
+                {"note" in habit && habit.note && (
+                  <p className="mt-1.5 text-[11px] text-muted-foreground">
+                    {habit.note}
                   </p>
                 )}
               </div>

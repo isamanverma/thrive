@@ -9,6 +9,7 @@ const mockPrisma: Record<string, any> = {
   },
   mealEntry: { findMany: jest.fn() },
   exercisePlan: { findFirst: jest.fn() },
+  exerciseActivity: { findMany: jest.fn() },
   $transaction: jest.fn(async (arg: unknown) =>
     typeof arg === "function"
       ? await (arg as (tx: typeof mockPrisma) => unknown)(mockPrisma)
@@ -163,6 +164,7 @@ describe("/api/progress GET", () => {
       },
     ]);
     mockPrisma.exercisePlan.findFirst.mockResolvedValue(planRow());
+    mockPrisma.exerciseActivity.findMany.mockResolvedValue([]);
     mockPrisma.progress.findFirst.mockResolvedValue({ weight: 70.4 });
     mockRedis.get.mockResolvedValue(null);
     mockRedis.set.mockResolvedValue("OK");
@@ -303,10 +305,10 @@ describe("/api/progress GET", () => {
     });
     expect(mockGetUserCacheVersion).toHaveBeenCalledWith("user-1");
     expect(mockRedis.get).toHaveBeenCalledWith(
-      "progress:overview:user-1:2026-12-26:56:v0",
+      "progress:overview:user-1:2026-12-26:56:v0:s2",
     );
     expect(mockRedis.set).toHaveBeenCalledWith(
-      "progress:overview:user-1:2026-12-26:56:v0",
+      "progress:overview:user-1:2026-12-26:56:v0:s2",
       json,
       { ex: 60 * 60 },
     );
@@ -328,7 +330,7 @@ describe("/api/progress GET", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(cached);
     expect(mockRedis.get).toHaveBeenCalledWith(
-      "progress:overview:user-1:2026-12-26:56:v4",
+      "progress:overview:user-1:2026-12-26:56:v4:s2",
     );
     expect(mockPrisma.progress.findMany).not.toHaveBeenCalled();
     expect(mockRedis.set).not.toHaveBeenCalled();

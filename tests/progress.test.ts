@@ -25,6 +25,7 @@ import {
 } from "../src/lib/progress";
 import { computeMealStreak } from "../src/lib/streak";
 import { addDays } from "../src/lib/mealDate";
+import type { ExerciseActivityView } from "../src/lib/exerciseActivities";
 
 type CompletionFixture = {
   date: string;
@@ -115,6 +116,21 @@ const mealEntry = (
   date,
   completed,
   macros,
+});
+
+const exerciseActivity = (
+  overrides: Partial<ExerciseActivityView> = {},
+): ExerciseActivityView => ({
+  id: "activity-1",
+  date: "2026-12-26",
+  title: "Morning run",
+  durationMinutes: 30,
+  intensity: "moderate",
+  replacesPlan: false,
+  visualDataUrl: null,
+  createdAt: "2026-12-26T07:00:00.000Z",
+  updatedAt: "2026-12-26T07:00:00.000Z",
+  ...overrides,
 });
 
 describe("parseWeightEntryInput", () => {
@@ -608,7 +624,7 @@ describe("summarizeWorkouts", () => {
       exerciseItem({ id: "i4", dayOfWeek: 6 }),
     ]);
 
-    expect(summarizeWorkouts(plan, "2026-12-26")).toEqual({
+    expect(summarizeWorkouts(plan, "2026-12-26")).toMatchObject({
       planId: "plan-1",
       planName: "Full Body",
       completed: 2,
@@ -637,7 +653,7 @@ describe("summarizeWorkouts", () => {
     ]);
 
     const monday = summarizeWorkouts(plan, "2026-12-28");
-    expect(monday).toEqual({
+    expect(monday).toMatchObject({
       planId: "plan-1",
       planName: "Full Body",
       completed: 2,
@@ -650,7 +666,7 @@ describe("summarizeWorkouts", () => {
     });
 
     // 2026-12-27 is a Sunday: Monday-based dayOfWeek = 6.
-    expect(summarizeWorkouts(plan, "2026-12-27")).toEqual({
+    expect(summarizeWorkouts(plan, "2026-12-27")).toMatchObject({
       planId: "plan-1",
       planName: "Full Body",
       completed: 1,
@@ -664,7 +680,7 @@ describe("summarizeWorkouts", () => {
   });
 
   it("returns zeros when there is no active plan", () => {
-    expect(summarizeWorkouts(null, "2026-12-26")).toEqual({
+    expect(summarizeWorkouts(null, "2026-12-26")).toMatchObject({
       planId: null,
       planName: null,
       completed: 0,
@@ -674,6 +690,112 @@ describe("summarizeWorkouts", () => {
       todayDayOfWeek: 5,
       todayCompleted: 0,
       todayTotal: 0,
+    });
+  });
+
+  it("treats a replacement activity as completing the scheduled day and skips incomplete items", () => {
+    const plan = exercisePlan([
+      exerciseItem({
+        id: "i1",
+        dayOfWeek: 5,
+        durationMinutes: 20,
+        completions: [{ date: "2026-12-26" }],
+      }),
+      exerciseItem({ id: "i2", dayOfWeek: 5, durationMinutes: 15 }),
+    ]);
+
+    expect(
+      summarizeWorkouts(plan, "2026-12-26", "2026-12-20", [
+        exerciseActivity({
+          id: "replace-1",
+          date: "2026-12-26",
+          durationMinutes: 40,
+          replacesPlan: true,
+        }),
+      ]),
+    ).toMatchObject({
+      completed: 2,
+      total: 2,
+      remaining: 0,
+      progress: 100,
+      skipped: 1,
+      activitiesLogged: 1,
+      activityMinutes: 40,
+      todayCompleted: 2,
+      todayTotal: 2,
+      todaySkipped: 1,
+      todayActivities: 1,
+      todayActivityMinutes: 40,
+    });
+  });
+
+  it("logs extra activity minutes without counting extra activities toward plan completion", () => {
+    const plan = exercisePlan([
+      exerciseItem({
+        id: "i1",
+        dayOfWeek: 5,
+        durationMinutes: 20,
+        completions: [{ date: "2026-12-26" }],
+      }),
+      exerciseItem({ id: "i2", dayOfWeek: 5, durationMinutes: 15 }),
+    ]);
+
+    expect(
+      summarizeWorkouts(plan, "2026-12-26", "2026-12-20", [
+        exerciseActivity({
+          id: "extra-1",
+          date: "2026-12-26",
+          durationMinutes: 30,
+          replacesPlan: false,
+        }),
+      ]),
+    ).toMatchObject({
+      completed: 1,
+      total: 2,
+      remaining: 1,
+      progress: 50,
+      skipped: 0,
+      activitiesLogged: 1,
+      activityMinutes: 30,
+      todayCompleted: 1,
+      todayTotal: 2,
+      todaySkipped: 0,
+      todayActivities: 1,
+      todayActivityMinutes: 30,
+    });
+  });
+
+  it("counts extra activities on rest days as movement", () => {
+    const activities = [
+      exerciseActivity({
+        id: "extra-1",
+        date: "2026-12-25",
+        durationMinutes: 25,
+        replacesPlan: false,
+      }),
+      exerciseActivity({
+        id: "extra-2",
+        date: "2026-12-26",
+        durationMinutes: 15,
+        replacesPlan: false,
+      }),
+    ];
+
+    expect(
+      summarizeWorkouts(null, "2026-12-26", "2026-12-20", activities),
+    ).toMatchObject({
+      completed: 2,
+      total: 2,
+      remaining: 0,
+      progress: 100,
+      skipped: 0,
+      activitiesLogged: 2,
+      activityMinutes: 40,
+      todayCompleted: 1,
+      todayTotal: 1,
+      todaySkipped: 0,
+      todayActivities: 1,
+      todayActivityMinutes: 15,
     });
   });
 });
@@ -961,7 +1083,7 @@ describe("buildProgressOverview", () => {
     expect(activeByDate["2026-12-26"]).toBe(true);
     expect(overview.consistency.days[29].date).toBe(todayKey);
 
-    expect(overview.workouts).toEqual({
+    expect(overview.workouts).toMatchObject({
       planId: "plan-1",
       planName: "Full Body",
       completed: 2,
@@ -992,6 +1114,90 @@ describe("buildProgressOverview", () => {
         description: "2 of 5 weigh-ins logged.",
         earned: false,
       },
+    ]);
+  });
+
+  it("integrates activities into workouts, active dates, and the sorted activity list", () => {
+    const activePlan = exercisePlan([
+      exerciseItem({
+        id: "i1",
+        dayOfWeek: 5,
+        durationMinutes: 20,
+        completions: [{ date: "2026-12-26" }],
+      }),
+      exerciseItem({ id: "i2", dayOfWeek: 5, durationMinutes: 15 }),
+    ]);
+    const activities = [
+      exerciseActivity({
+        id: "a1",
+        date: "2026-12-24",
+        durationMinutes: 20,
+        replacesPlan: false,
+        createdAt: "2026-12-24T09:00:00.000Z",
+      }),
+      exerciseActivity({
+        id: "a2",
+        date: "2026-12-26",
+        durationMinutes: 40,
+        replacesPlan: true,
+        createdAt: "2026-12-26T07:00:00.000Z",
+      }),
+      exerciseActivity({
+        id: "a3",
+        date: "2026-12-26",
+        durationMinutes: 15,
+        replacesPlan: false,
+        createdAt: "2026-12-26T18:00:00.000Z",
+      }),
+    ];
+
+    const overview = buildProgressOverview({
+      todayKey,
+      days: 7,
+      progressRows: [],
+      mealEntries: [],
+      activePlan,
+      activities,
+      targets,
+      profileWeight: null,
+      goalLabel: null,
+    });
+
+    expect(overview.workouts).toMatchObject({
+      planId: "plan-1",
+      planName: "Full Body",
+      completed: 3,
+      total: 3,
+      remaining: 0,
+      progress: 100,
+      skipped: 1,
+      activitiesLogged: 3,
+      activityMinutes: 75,
+      todayDayOfWeek: 5,
+      todayCompleted: 2,
+      todayTotal: 2,
+      todaySkipped: 1,
+      todayActivities: 2,
+      todayActivityMinutes: 55,
+    });
+
+    // Active dates come from the activity dates (and the plan completion on 26).
+    expect(overview.consistency).toMatchObject({
+      activeDays: 2,
+      totalDays: 30,
+      streakDays: 0,
+    });
+    const activeByDate = Object.fromEntries(
+      overview.consistency.days.map((day) => [day.date, day.active]),
+    );
+    expect(activeByDate["2026-12-24"]).toBe(true);
+    expect(activeByDate["2026-12-25"]).toBe(false);
+    expect(activeByDate["2026-12-26"]).toBe(true);
+
+    expect(overview.activities.map((entry) => entry.id)).toEqual([
+      "a3",
+      "a2",
+      "a1",
     ]);
   });
 
@@ -1040,7 +1246,7 @@ describe("buildProgressOverview", () => {
       streakDays: 0,
     });
     expect(overview.consistency.days.every((day) => !day.active)).toBe(true);
-    expect(overview.workouts).toEqual({
+    expect(overview.workouts).toMatchObject({
       planId: null,
       planName: null,
       completed: 0,

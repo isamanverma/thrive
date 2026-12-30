@@ -3,6 +3,11 @@
 import { useRef } from "react";
 import { CheckCircle2, Dumbbell, Moon } from "lucide-react";
 
+import { ExerciseActivityCard } from "@/components/dashboard/ExerciseActivityCard";
+import {
+  summarizeExerciseDay,
+  type ExerciseActivityView,
+} from "@/lib/exerciseActivities";
 import { DAY_LABELS } from "@/lib/exercisePlans";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
 import { parseDateKey } from "@/lib/mealDate";
@@ -12,11 +17,14 @@ import { ExerciseItemCard } from "./ExerciseItemCard";
 
 export interface ExerciseDayViewProps {
   items: ExercisePlanItemView[];
+  activities?: ExerciseActivityView[];
   planNames?: Record<string, string>;
   dateKey: string;
   dayOfWeek: number;
   isToday: boolean;
   busyItemId: string | null;
+  onEditActivity?: (activity: ExerciseActivityView) => void;
+  onDeleteActivity?: (activity: ExerciseActivityView) => void;
   onToggleItem: (
     planId: string,
     itemId: string,
@@ -33,11 +41,14 @@ const SWIPE_MAX_DURATION_MS = 800;
 
 export function ExerciseDayView({
   items: allItems,
+  activities = [],
   planNames,
   dateKey,
   dayOfWeek,
   isToday,
   busyItemId,
+  onEditActivity,
+  onDeleteActivity,
   onToggleItem,
   onOpenExercise,
   onDeleteItem,
@@ -80,14 +91,36 @@ export function ExerciseDayView({
   const items = allItems
     .filter((item) => item.dayOfWeek === dayOfWeek)
     .sort((a, b) => a.order - b.order);
+  const dayActivities = activities.filter(
+    (activity) => activity.date === dateKey,
+  );
   const isDone = (item: ExercisePlanItemView) =>
     item.completedDates?.includes(dateKey) ?? false;
-  const done = items.filter(isDone).length;
-  const allDone = items.length > 0 && done === items.length;
+  const summary = summarizeExerciseDay(
+    items.map((item) => ({
+      completed: isDone(item),
+      durationMinutes: item.durationMinutes,
+    })),
+    dayActivities,
+  );
+  const allDone =
+    summary.requiredTotal > 0 &&
+    summary.completedTotal === summary.requiredTotal;
   const date = parseDateKey(dateKey);
   const weekdayLabel = isToday
     ? "Today"
     : date.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+
+  const progressText =
+    items.length > 0
+      ? `${summary.completedTotal} of ${summary.requiredTotal} done${
+          summary.skippedCount > 0
+            ? ` · ${summary.skippedCount} skipped`
+            : ""
+        }`
+      : dayActivities.length > 0
+        ? `${summary.completedTotal} of ${summary.requiredTotal} done`
+        : "No exercises";
 
   return (
     <div
@@ -114,7 +147,7 @@ export function ExerciseDayView({
               </h2>
               <p
                 className={cn(
-                  "mt-0.5 flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground",
+                  "mt-0.5 flex flex-wrap items-center gap-1.5 text-xs tabular-nums text-muted-foreground",
                   allDone && "font-medium text-emerald-600 dark:text-emerald-400",
                 )}
               >
@@ -125,15 +158,36 @@ export function ExerciseDayView({
                 {allDone && (
                   <CheckCircle2 className="size-3.5" aria-hidden="true" />
                 )}
-                {items.length > 0
-                  ? `${done} of ${items.length} done`
-                  : "No exercises"}
+                {progressText}
               </p>
             </div>
           </div>
         </div>
 
-        {items.length === 0 ? (
+        {dayActivities.length > 0 && (
+          <div className="@container">
+            <div className="grid gap-2 @2xl:grid-cols-2">
+              {dayActivities.map((activity) => (
+                <ExerciseActivityCard
+                  key={activity.id}
+                  activity={activity}
+                  onEdit={
+                    onEditActivity
+                      ? () => onEditActivity(activity)
+                      : undefined
+                  }
+                  onDelete={
+                    onDeleteActivity
+                      ? () => onDeleteActivity(activity)
+                      : undefined
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {items.length === 0 && dayActivities.length === 0 ? (
           <div className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-border/70 bg-card/50 px-6 text-center">
             <Moon className="size-5 text-muted-foreground" aria-hidden="true" />
             <p className="mt-3 text-sm font-medium">Rest day</p>
@@ -142,17 +196,23 @@ export function ExerciseDayView({
               change your week.
             </p>
           </div>
+        ) : items.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border/70 bg-card/50 px-4 py-5 text-center text-xs text-muted-foreground">
+            Rest day in your plan — movement logged above.
+          </div>
         ) : (
           <div className="@container">
             <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
               {items.map((item, index) => {
                 const completed = isDone(item);
+                const skipped = summary.isReplaced && !completed;
                 return (
                   <div key={item.id} className="h-full min-w-0">
                     <ExerciseItemCard
                       item={item}
                       dateKey={dateKey}
                       completed={completed}
+                      skipped={skipped}
                       planName={planNames?.[item.planId]}
                       step={index + 1}
                       busy={busyItemId === item.id}

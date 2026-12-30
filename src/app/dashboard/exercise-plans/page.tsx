@@ -22,6 +22,7 @@ import {
 import { ExerciseStatsStrip } from "@/components/dashboard/exercise-plans/ExerciseStatsStrip";
 import { ExerciseWeekBoard } from "@/components/dashboard/exercise-plans/ExerciseWeekBoard";
 import { ImportExercisePlanSheet } from "@/components/dashboard/exercise-plans/ImportExercisePlanSheet";
+import { ExerciseActivityDialog } from "@/components/dashboard/ExerciseActivityDialog";
 import { computeExerciseWeekStats } from "@/components/dashboard/exercise-plans/exerciseWeekStats";
 import { useExercisePlanBoardActions } from "@/components/dashboard/exercise-plans/hooks/useExercisePlanBoardActions";
 import { useExercisePlansData } from "@/components/dashboard/exercise-plans/hooks/useExercisePlansData";
@@ -30,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { useExerciseShortcuts } from "@/hooks/useExerciseShortcuts";
+import { useExerciseActivities } from "@/hooks/useExerciseActivities";
 import { usePlanViewShortcuts } from "@/hooks/usePlanViewShortcuts";
 import {
   isEditableTarget,
@@ -49,6 +51,7 @@ import {
   type ExercisePlanTemplate,
 } from "@/lib/exercisePlanTemplates";
 import { fetchExerciseDetail } from "@/lib/exerciseCatalogClient";
+import type { ExerciseActivityView } from "@/lib/exerciseActivities";
 import type { ExerciseSummary } from "@/lib/exerciseTypes";
 import { logger } from "@/lib/logger";
 import { isDateKey, toLocalDateKey } from "@/lib/mealDate";
@@ -135,6 +138,34 @@ export default function ExercisePlansPage() {
   const [detailTarget, setDetailTarget] = useState<ExerciseDetailTarget | null>(
     null,
   );
+  const activityRange = useMemo(
+    () => ({ from: week.weekStartKey, to: week.weekEndKey }),
+    [week.weekStartKey, week.weekEndKey],
+  );
+  const {
+    activities: exerciseActivities,
+    error: activitiesError,
+    refetch: refetchActivities,
+    createActivity,
+    updateActivity,
+    removeActivity,
+    clearError: clearActivitiesError,
+  } = useExerciseActivities(activityRange);
+  const activitiesByDate = useMemo(() => {
+    const grouped: Record<string, ExerciseActivityView[]> = {};
+    for (const activity of exerciseActivities) {
+      const list = grouped[activity.date] ?? [];
+      list.push(activity);
+      grouped[activity.date] = list;
+    }
+    return grouped;
+  }, [exerciseActivities]);
+  const [activityDialogOpen, setActivityDialogOpen] = useState(false);
+  const [editingActivity, setEditingActivity] =
+    useState<ExerciseActivityView | null>(null);
+  const [deleteActivityTarget, setDeleteActivityTarget] =
+    useState<ExerciseActivityView | null>(null);
+  const [deletingActivity, setDeletingActivity] = useState(false);
   const [selectedWeekItemId, setSelectedWeekItemId] = useState<string | null>(
     null,
   );
@@ -237,10 +268,44 @@ export default function ExercisePlansPage() {
   const weekStats = useMemo(
     () =>
       schedulePlan
-        ? computeExerciseWeekStats(schedulePlan, week.dateKeys)
+        ? computeExerciseWeekStats(
+            schedulePlan,
+            week.dateKeys,
+            exerciseActivities,
+          )
         : null,
-    [schedulePlan, week.dateKeys],
+    [schedulePlan, week.dateKeys, exerciseActivities],
   );
+  const canLogActivity = currentDateKey <= todayKey;
+  const combinedError = error ?? activitiesError;
+  const dismissErrors = () => {
+    clearError();
+    clearActivitiesError();
+  };
+  const currentDayActivityItems = useMemo(
+    () =>
+      allItems.filter((item) => item.dayOfWeek === dayOfWeekIndex),
+    [allItems, dayOfWeekIndex],
+  );
+
+  const openActivityDialog = (activity?: ExerciseActivityView) => {
+    setEditingActivity(activity ?? null);
+    setActivityDialogOpen(true);
+  };
+
+  const handleConfirmDeleteActivity = async () => {
+    if (!deleteActivityTarget || deletingActivity) return;
+    setDeletingActivity(true);
+    try {
+      await removeActivity(deleteActivityTarget.id);
+      setDeleteActivityTarget(null);
+    } catch (err) {
+      logger.warn("exercise-plans", "Failed to delete activity", err);
+      toast.error("Couldn't delete that activity. Try again.");
+    } finally {
+      setDeletingActivity(false);
+    }
+  };
   const selectedDetailItem = useMemo(() => {
     if (!detailTarget) return null;
     if (detailTarget.itemId) {
@@ -580,20 +645,21 @@ export default function ExercisePlansPage() {
         onViewModeChange={setViewMode}
         onNavigate={handleNavigate}
         onAddExercise={() => setAddExerciseOpen(true)}
+        onLogActivity={canLogActivity ? () => openActivityDialog() : undefined}
         onNewPlan={() => openCreate("chooser")}
         onEditPlans={() => setManagerOpen(true)}
         onImport={() => setImportOpen(true)}
         importDisabled={isRefreshing}
       />
 
-      {error && plans.length > 0 && (
+      {combinedError && plans.length > 0 && (
         <div
           role="alert"
           className="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/25 bg-destructive/[0.05] px-4 py-2.5 text-xs font-medium text-destructive"
         >
           <div className="flex min-w-0 items-center gap-2">
             <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">{error}</span>
+            <span className="min-w-0 break-words">{combinedError}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Button
@@ -601,7 +667,10 @@ export default function ExercisePlansPage() {
               variant="ghost"
               size="xs"
               className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => void refresh()}
+              onClick={() => {
+                void refresh();
+                void refetchActivities();
+              }}
             >
               Retry
             </Button>
@@ -610,7 +679,7 @@ export default function ExercisePlansPage() {
               variant="ghost"
               size="xs"
               className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={clearError}
+              onClick={dismissErrors}
             >
               Dismiss
             </Button>
@@ -618,18 +687,21 @@ export default function ExercisePlansPage() {
         </div>
       )}
 
-      {error && plans.length === 0 ? (
+      {combinedError && plans.length === 0 ? (
         <div
           role="alert"
           className="flex shrink-0 flex-col items-start rounded-2xl border border-destructive/30 bg-destructive/[0.06] p-5"
         >
-          <p className="text-sm font-medium text-destructive">{error}</p>
+          <p className="text-sm font-medium text-destructive">{combinedError}</p>
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="mt-3 gap-1.5 rounded-full"
-            onClick={() => void refresh()}
+            onClick={() => {
+              void refresh();
+              void refetchActivities();
+            }}
           >
             <RefreshCw className="size-3.5" aria-hidden="true" />
             Try again
@@ -651,6 +723,7 @@ export default function ExercisePlansPage() {
           <div className="min-h-0 flex-1">
             <ExerciseWeekBoard
               stats={weekStats}
+              activitiesByDate={activitiesByDate}
               planNames={planNames}
               todayKey={todayKey}
               selectedDateKey={currentDateKey}
@@ -681,11 +754,16 @@ export default function ExercisePlansPage() {
             </div>
             <ExerciseDayView
               items={allItems}
+              activities={exerciseActivities}
               planNames={planNames}
               dateKey={currentDateKey}
               dayOfWeek={dayOfWeekIndex}
               isToday={currentDateKey === todayKey}
               busyItemId={busyItemId}
+              onEditActivity={(activity) => openActivityDialog(activity)}
+              onDeleteActivity={(activity) =>
+                setDeleteActivityTarget(activity)
+              }
               onToggleItem={handleToggleItem}
               onOpenExercise={handleOpenItem}
               onDeleteItem={handleRequestDeleteExerciseItem}
@@ -700,6 +778,46 @@ export default function ExercisePlansPage() {
           )}
         </div>
       ) : null}
+
+      <ExerciseActivityDialog
+        open={activityDialogOpen}
+        onOpenChange={(open) => {
+          setActivityDialogOpen(open);
+          if (!open) setEditingActivity(null);
+        }}
+        dateKey={currentDateKey}
+        hasScheduledExercises={currentDayActivityItems.length > 0}
+        initialActivity={editingActivity}
+        onSave={async (input) => {
+          if (editingActivity) {
+            await updateActivity(editingActivity.id, {
+              title: input.title,
+              durationMinutes: input.durationMinutes,
+              intensity: input.intensity ?? null,
+              replacesPlan: input.replacesPlan,
+            });
+          } else {
+            await createActivity(input);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteActivityTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteActivityTarget(null);
+        }}
+        title="Delete this activity?"
+        description={
+          deleteActivityTarget?.replacesPlan
+            ? "This removes the activity and restores any exercises it skipped for this day."
+            : "This removes the activity from your day. Your scheduled exercises stay as they are."
+        }
+        confirmLabel="Delete activity"
+        destructive
+        loading={deletingActivity}
+        onConfirm={handleConfirmDeleteActivity}
+      />
 
       <ExerciseDetailSheet
         key={`${detailTarget?.exercise?.id ?? "custom"}:${detailTarget?.itemId ?? ""}:${detailTarget ? "open" : "closed"}`}

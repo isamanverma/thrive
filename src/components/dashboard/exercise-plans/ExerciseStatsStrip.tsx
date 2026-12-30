@@ -36,7 +36,7 @@ export function ExerciseStatsStrip({ stats }: { stats: ExerciseWeekStats }) {
       colorClass: "text-primary",
     },
     {
-      label: "Planned time",
+      label: "Active time",
       value: stats.plannedMinutes,
       unit: "min",
       icon: Clock3,

@@ -4,6 +4,7 @@ import {
   Check,
   GripVertical,
   Loader2,
+  Minus,
   Pencil,
   Trash2,
   Undo2,
@@ -45,6 +46,7 @@ export interface ExerciseItemCardProps {
   step?: number;
   variant?: "wide" | "week";
   busy?: boolean;
+  skipped?: boolean;
   onDragHandlePointerDown?: (
     event: React.PointerEvent<HTMLButtonElement>,
   ) => void;
@@ -61,6 +63,7 @@ export function ExerciseItemCard({
   step,
   variant = "wide",
   busy = false,
+  skipped = false,
   onDragHandlePointerDown,
   onToggle,
   onOpen,
@@ -73,6 +76,10 @@ export function ExerciseItemCard({
   const badges = completed ? (
     <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
       <Check className="size-3" strokeWidth={3} aria-hidden="true" />
+    </span>
+  ) : skipped ? (
+    <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full bg-muted text-muted-foreground shadow-sm">
+      <Minus className="size-3" strokeWidth={3} aria-hidden="true" />
     </span>
   ) : null;
 
@@ -117,7 +124,18 @@ export function ExerciseItemCard({
     </div>
   );
 
-  const toggleButton = (
+  const toggleButton = skipped && !completed ? (
+    <span
+      title="Skipped — replaced by another activity"
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-full border border-dashed border-border/70 text-muted-foreground/60",
+        isWeek ? "size-9" : "size-11",
+      )}
+    >
+      <Minus className={cn(isWeek ? "size-3.5" : "size-4")} aria-hidden="true" />
+      <span className="sr-only">Skipped</span>
+    </span>
+  ) : (
     <button
       type="button"
       data-no-drag="true"
@@ -179,6 +197,7 @@ export function ExerciseItemCard({
         className={cn(
           "group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-card transition-colors hover:border-primary/30",
           completed && "bg-muted/20",
+          skipped && !completed && "border-dashed bg-muted/15",
         )}
       >
         {media}
@@ -207,7 +226,9 @@ export function ExerciseItemCard({
                 "line-clamp-2 min-h-[2.6rem] font-heading text-[15px] font-semibold leading-snug tracking-tight",
                 completed
                   ? "text-muted-foreground line-through decoration-muted-foreground/50"
-                  : "text-foreground",
+                  : skipped
+                    ? "text-muted-foreground"
+                    : "text-foreground",
               )}
             >
               {item.name}
@@ -237,6 +258,7 @@ export function ExerciseItemCard({
       className={cn(
         "group flex h-full min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-5 transition-colors hover:border-primary/30",
         completed && "bg-muted/20",
+        skipped && !completed && "border-dashed bg-muted/15",
       )}
     >
       <div className="flex items-start gap-4">
@@ -267,7 +289,9 @@ export function ExerciseItemCard({
                 "line-clamp-2 min-h-[3.5rem] font-heading text-xl font-semibold leading-snug tracking-tight",
                 completed
                   ? "text-muted-foreground line-through decoration-muted-foreground/50"
-                  : "text-foreground",
+                  : skipped
+                    ? "text-muted-foreground"
+                    : "text-foreground",
               )}
             >
               {item.name}

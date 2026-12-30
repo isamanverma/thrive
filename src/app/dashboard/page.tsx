@@ -3,9 +3,9 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
+  Activity,
   ArrowRight,
   Check,
-  Dumbbell,
   Coffee,
   UtensilsCrossed,
   Utensils,
@@ -18,6 +18,8 @@ import { DashboardDateNav } from "@/components/dashboard/DashboardDateNav";
 import { MealCard } from "@/components/dashboard/MealCard";
 import { MealReceiptSheet } from "@/components/meals/MealReceiptSheet";
 import { ExerciseCard } from "@/components/dashboard/ExerciseCard";
+import { ExerciseActivityCard } from "@/components/dashboard/ExerciseActivityCard";
+import { ExerciseActivityDialog } from "@/components/dashboard/ExerciseActivityDialog";
 import { DailyProgressPanel } from "@/components/dashboard/DailyProgressPanel";
 import { MealComposerModal } from "@/components/meals";
 import { Button } from "@/components/ui/button";
@@ -29,6 +31,8 @@ import { usePlanDateNavigation } from "@/hooks/usePlanDateNavigation";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { toLocalDateKey } from "@/lib/mealDate";
 import type { MealEntryView, Slot } from "@/lib/mealEntry";
+import { summarizeExerciseDay } from "@/lib/exerciseActivities";
+import type { ExerciseActivityView } from "@/lib/exerciseActivities";
 import { MEAL_SLOT_OPTIONS } from "@/lib/profileOptions";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +69,8 @@ export default function DashboardPage() {
     removeMeal,
     refetch,
     toggleExercise,
+    saveActivity,
+    removeActivity,
     applySavedMeal,
     busyExerciseIds,
   } = useDashboardData(selectedDate);
@@ -123,6 +129,12 @@ export default function DashboardPage() {
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [deletingMeal, setDeletingMeal] = useState(false);
   const [receiptEntry, setReceiptEntry] = useState<MealEntryView | null>(null);
+  const [activityDialogOpen, setActivityDialogOpen] = useState(false);
+  const [editingActivity, setEditingActivity] =
+    useState<ExerciseActivityView | null>(null);
+  const [deleteActivityTarget, setDeleteActivityTarget] =
+    useState<ExerciseActivityView | null>(null);
+  const [deletingActivity, setDeletingActivity] = useState(false);
 
   const mealData = useMemo(
     () =>
@@ -157,12 +169,28 @@ export default function DashboardPage() {
 
   const exercisePlan = data?.exercise ?? null;
   const exercises = exercisePlan?.items ?? [];
-  const exerciseTotal = exercises.length;
-  const exerciseCompleted = exercises.filter((e) => e.completed).length;
-  const exerciseDuration = exercises.reduce(
-    (sum, item) => sum + (item.durationMinutes ?? 0),
-    0,
+  const exerciseActivities = exercisePlan?.activities ?? [];
+  const exerciseSummary = summarizeExerciseDay(
+    exercises.map((item) => ({
+      completed: item.completed,
+      durationMinutes: item.durationMinutes,
+    })),
+    exerciseActivities,
   );
+  const exerciseDuration = exerciseSummary.isReplaced
+    ? Math.max(
+        exerciseSummary.requiredMinutes,
+        exerciseSummary.loggedMinutes,
+      )
+    : exerciseSummary.scheduledTotal === 0 &&
+        exerciseSummary.activityCount > 0
+      ? exerciseSummary.loggedMinutes
+      : exerciseSummary.plannedMinutes;
+  const exerciseDurationLabel =
+    exerciseSummary.isReplaced ||
+    (exerciseSummary.scheduledTotal === 0 && exerciseSummary.activityCount > 0)
+      ? "logged"
+      : "planned";
 
   const mealStatuses = mealData.map((meal) => ({
     type: meal.type,
@@ -208,6 +236,22 @@ export default function DashboardPage() {
 
   const mealsCompleted = mealData.filter((meal) => meal.completed).length;
 
+  const openActivityDialog = (activity?: ExerciseActivityView) => {
+    setEditingActivity(activity ?? null);
+    setActivityDialogOpen(true);
+  };
+
+  const confirmDeleteActivity = async () => {
+    if (!deleteActivityTarget || deletingActivity) return;
+    setDeletingActivity(true);
+    try {
+      const ok = await removeActivity(deleteActivityTarget.id);
+      if (ok) setDeleteActivityTarget(null);
+    } finally {
+      setDeletingActivity(false);
+    }
+  };
+
   const renderShell = (content: ReactNode) => (
     <div
       className="flex min-h-0 w-full flex-1 flex-col overflow-hidden"
@@ -231,14 +275,6 @@ export default function DashboardPage() {
             />
           </div>
           <div className="hidden items-center justify-center gap-2 md:flex lg:col-start-3 lg:row-start-1 lg:justify-self-end">
-            <Button
-              type="button"
-              onClick={() => openCreate()}
-              className="h-10 gap-2 rounded-full px-4 text-sm"
-            >
-              <Plus className="size-4" />
-              Log meal
-            </Button>
             <DesktopHeaderNotifications />
           </div>
         </div>
@@ -326,8 +362,13 @@ export default function DashboardPage() {
             plannedCalories={data.stats.plannedCaloriesToday}
             meals={mealStatuses}
             exerciseDuration={exerciseDuration}
-            exerciseCompleted={exerciseCompleted}
-            exerciseTotal={exerciseTotal}
+            exerciseCompleted={exerciseSummary.completedTotal}
+            exerciseTotal={exerciseSummary.requiredTotal}
+            exerciseSkipped={exerciseSummary.skippedCount}
+            exerciseScheduledTotal={exerciseSummary.scheduledTotal}
+            exerciseActivityCount={exerciseSummary.activityCount}
+            exerciseExtraActivityCount={exerciseSummary.extraActivityCount}
+            exerciseDurationLabel={exerciseDurationLabel}
             weeklyDays={data.weeklyData}
             weeklyTargetCalories={data.stats.targets.calories}
             selectedDateKey={selectedDateKey}
@@ -335,10 +376,10 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-12 xl:gap-6 xl:overflow-y-auto xl:pr-1">
+      <div className="grid grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-12 xl:grid-rows-[minmax(0,1fr)] xl:gap-6">
         {/* Meals timeline */}
-        <section className="flex min-w-0 flex-col xl:col-span-6">
-          <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4 xl:sticky xl:top-0 xl:z-10 xl:bg-background">
+        <section className="flex min-h-0 min-w-0 flex-col xl:col-span-6">
+          <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                 Today&apos;s log
@@ -359,8 +400,8 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div>
-            <div>
+          <div className="no-scrollbar min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain xl:pr-1">
+            <div className="xl:-mr-1">
               {enabledMealSlots.map(({ label, slot, icon: SlotIcon }, index) => {
                 const slotMeals = mealGroups[label];
                 const isLast = index === enabledMealSlots.length - 1;
@@ -489,92 +530,117 @@ export default function DashboardPage() {
         </section>
 
         {/* Exercise column, beside Meals on desktop */}
-        <section className="flex min-w-0 flex-col xl:col-span-6">
-          <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4 xl:sticky xl:top-0 xl:z-10 xl:bg-background">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                Movement
-              </p>
-              <h2 className="mt-1 flex items-center gap-2 font-heading text-xl font-semibold tracking-tight sm:text-2xl">
-                <Dumbbell className="size-4 text-amber-500" />
+        <section className="flex min-h-0 min-w-0 flex-col xl:col-span-6">
+          <div className="mb-3 flex shrink-0 items-center justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4">
+            <div className="min-w-0">
+              <h2 className="font-heading text-xl font-semibold tracking-tight sm:text-2xl">
                 Exercise
               </h2>
-            </div>
-            <div className="text-right">
-              <p className="text-sm font-medium tabular-nums">
-                {exerciseDuration} min planned
-              </p>
               {exercisePlan?.planName && (
-                <p className="mt-0.5 max-w-[180px] truncate text-[11px] text-muted-foreground">
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
                   {exercisePlan.planName}
                 </p>
               )}
             </div>
-          </div>
-          {!exercisePlan?.planId ? (
-            <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
-              <p className="text-sm text-muted-foreground">
-                No active exercise plan yet.
-              </p>
+            {!isFutureDate && (
               <Button
-                asChild
-                variant="outline"
+                type="button"
                 size="sm"
-                className="mt-3 rounded-full"
+                onClick={() => openActivityDialog()}
+                className="h-9 shrink-0 gap-1.5 rounded-full px-4 text-xs font-semibold"
               >
-                <Link href="/dashboard/exercise-plans">
-                  Set up a plan
-                  <ArrowRight className="size-3.5" />
-                </Link>
+                <Activity className="size-3.5" aria-hidden="true" />
+                Log activity
               </Button>
-            </div>
-          ) : exercises.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
-              <p className="text-sm text-muted-foreground">
-                {exercisePlan.planName && exercisePlan.planName !== "All plans"
-                  ? `Rest day — nothing scheduled in ${exercisePlan.planName}.`
-                  : "Rest day — nothing scheduled."}
-              </p>
-              <Link
-                href="/dashboard/exercise-plans"
-                className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
-              >
-                View plan
-                <ArrowRight className="size-3.5" />
-              </Link>
-            </div>
-          ) : (
-            <div>
-              <div
-                className={cn(
-                  "grid grid-cols-1 gap-2",
-                  exercises.length > 1 &&
-                    "min-[480px]:grid-cols-2 lg:flex lg:flex-col",
-                )}
-              >
-                {exercises.map((item) => (
-                  <div key={item.id} className="min-w-0 [&>*]:h-full">
-                    <ExerciseCard
-                      item={item}
-                      href={
-                        item.exercise
-                          ? `/dashboard/exercise-plans?exercise=${encodeURIComponent(item.exercise.id)}&from=dashboard&date=${encodeURIComponent(selectedDateKey)}`
-                          : undefined
-                      }
-                      busy={busyExerciseIds.has(item.id)}
-                      onToggleComplete={() => {
-                        void toggleExercise(
-                          item.planId,
-                          item.id,
-                          !item.completed,
-                        );
-                      }}
+            )}
+          </div>
+          <div
+            role="region"
+            aria-label="Today's exercises"
+            tabIndex={0}
+            className="no-scrollbar min-h-0 outline-none xl:flex-1 xl:overflow-y-auto xl:overscroll-contain xl:pr-1 xl:pb-2 xl:focus-visible:ring-2 xl:focus-visible:ring-primary/30 xl:focus-visible:ring-offset-2"
+          >
+            <div className="xl:-mr-1">
+              {exerciseActivities.length > 0 && (
+                <div className="mb-3 space-y-2">
+                  {exerciseActivities.map((activity) => (
+                    <ExerciseActivityCard
+                      key={activity.id}
+                      activity={activity}
+                      onEdit={() => openActivityDialog(activity)}
+                      onDelete={() => setDeleteActivityTarget(activity)}
                     />
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
+              {!exercisePlan?.planId ? (
+                <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    No active exercise plan yet.
+                  </p>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="mt-3 rounded-full"
+                  >
+                    <Link href="/dashboard/exercise-plans">
+                      Set up a plan
+                      <ArrowRight className="size-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              ) : exercises.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-border/70 px-4 py-8 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    {exercisePlan.planName &&
+                    exercisePlan.planName !== "All plans"
+                      ? `Rest day — nothing scheduled in ${exercisePlan.planName}.`
+                      : "Rest day — nothing scheduled."}
+                  </p>
+                  <Link
+                    href="/dashboard/exercise-plans"
+                    className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                  >
+                    View plan
+                    <ArrowRight className="size-3.5" />
+                  </Link>
+                </div>
+              ) : (
+                <div
+                  className={cn(
+                    "grid grid-cols-1 gap-2",
+                    exercises.length > 1 &&
+                      "min-[480px]:grid-cols-2 lg:flex lg:flex-col",
+                  )}
+                >
+                  {exercises.map((item) => (
+                    <div key={item.id} className="min-w-0 [&>*]:h-full">
+                      <ExerciseCard
+                        item={item}
+                        href={
+                          item.exercise
+                            ? `/dashboard/exercise-plans?exercise=${encodeURIComponent(item.exercise.id)}&from=dashboard&date=${encodeURIComponent(selectedDateKey)}`
+                            : undefined
+                        }
+                        busy={busyExerciseIds.has(item.id)}
+                        skipped={
+                          exerciseSummary.isReplaced && !item.completed
+                        }
+                        onToggleComplete={() => {
+                          void toggleExercise(
+                            item.planId,
+                            item.id,
+                            !item.completed,
+                          );
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </section>
       </div>
 
@@ -615,6 +681,37 @@ export default function DashboardPage() {
         onSaved={(updated) => {
           applySavedMeal(updated);
         }}
+      />
+
+      <ExerciseActivityDialog
+        open={activityDialogOpen}
+        onOpenChange={(open) => {
+          setActivityDialogOpen(open);
+          if (!open) setEditingActivity(null);
+        }}
+        dateKey={selectedDateKey}
+        hasScheduledExercises={exercises.length > 0}
+        initialActivity={editingActivity}
+        onSave={async (input) => {
+          await saveActivity(input, editingActivity?.id);
+        }}
+      />
+
+      <ConfirmDialog
+        open={deleteActivityTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteActivityTarget(null);
+        }}
+        title="Delete this activity?"
+        description={
+          deleteActivityTarget?.replacesPlan
+            ? "This removes the activity and restores any exercises it skipped for this day."
+            : "This removes the activity from your day. Your scheduled exercises stay as they are."
+        }
+        confirmLabel="Delete activity"
+        destructive
+        loading={deletingActivity}
+        onConfirm={confirmDeleteActivity}
       />
 
       <ConfirmDialog

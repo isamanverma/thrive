@@ -34,6 +34,25 @@ _prisma.exerciseCompletion = {
   upsert: jest.fn(async (opts: any) => ({ id: "completion-1", ...opts.create })),
   deleteMany: jest.fn(async () => ({ count: 0 })),
 };
+_prisma.exerciseActivity = {
+  findMany: jest.fn(async (_opts: any) => []),
+  findFirst: jest.fn(async (_opts: any) => null),
+  create: jest.fn(async (opts: any) => ({
+    id: "activity-1",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...opts.data,
+  })),
+  update: jest.fn(async (opts: any) => ({
+    id: "activity-1",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...opts.data,
+  })),
+  updateMany: jest.fn(async () => ({ count: 1 })),
+  deleteMany: jest.fn(async () => ({ count: 1 })),
+  count: jest.fn(async () => 0),
+};
 _prisma.notification = {
   findMany: jest.fn(async () => []),
   count: jest.fn(async () => 0),

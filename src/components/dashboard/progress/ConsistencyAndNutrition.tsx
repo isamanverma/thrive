@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Dumbbell, Flame } from "lucide-react";
+import { Activity, Dumbbell, Flame } from "lucide-react";
 
+import { ExerciseActivityCard } from "@/components/dashboard/ExerciseActivityCard";
 import { formatNumber, formatShortDate } from "@/lib/format";
 import { MACRO_COLORS, STATUS_COLORS } from "@/lib/macroColors";
+import type { ExerciseActivityView } from "@/lib/exerciseActivities";
 import type {
   ProgressConsistencySummary,
   ProgressNutritionSummary,
@@ -17,6 +19,7 @@ interface ConsistencyAndNutritionProps {
   consistency: ProgressConsistencySummary;
   nutrition: ProgressNutritionSummary;
   workouts: ProgressWorkoutSummary;
+  activities?: ExerciseActivityView[];
 }
 
 function clampPercent(value: number): number {
@@ -29,6 +32,7 @@ export function ConsistencyAndNutrition({
   consistency,
   nutrition,
   workouts,
+  activities = [],
 }: ConsistencyAndNutritionProps) {
   const caloriePct =
     nutrition.caloriesTarget > 0
@@ -138,13 +142,19 @@ export function ConsistencyAndNutrition({
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
               <span>
-                {!workouts.planId
+                {!workouts.planId && workouts.activitiesLogged === 0
                   ? "Set up a plan to track workouts."
-                  : workouts.total === 0
+                  : workouts.total === 0 && workouts.activitiesLogged === 0
                     ? "No exercises in this plan yet."
                     : workouts.remaining === 0
-                      ? "All sessions complete."
-                      : `${workouts.remaining} session${workouts.remaining === 1 ? "" : "s"} left`}
+                      ? workouts.activitiesLogged > 0
+                        ? `All sessions complete · ${workouts.activitiesLogged} ${workouts.activitiesLogged === 1 ? "activity" : "activities"} logged`
+                        : "All sessions complete."
+                      : `${workouts.remaining} session${workouts.remaining === 1 ? "" : "s"} left${
+                          workouts.activitiesLogged > 0
+                            ? ` · ${workouts.activitiesLogged} ${workouts.activitiesLogged === 1 ? "activity" : "activities"} logged`
+                            : ""
+                        }`}
               </span>
               <Link
                 href="/dashboard/exercise-plans"
@@ -153,6 +163,22 @@ export function ConsistencyAndNutrition({
                 {workouts.planId ? "View plan" : "Set up plan"}
               </Link>
             </div>
+            {activities.length > 0 && (
+              <div className="mt-3 space-y-1.5 border-t border-border/60 pt-2.5">
+                <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  <Activity className="size-3" aria-hidden="true" />
+                  Logged activity
+                </p>
+                {activities.slice(0, 3).map((activity) => (
+                  <ExerciseActivityCard
+                    key={activity.id}
+                    activity={activity}
+                    compact
+                    showDate
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>

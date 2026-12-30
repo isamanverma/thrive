@@ -2,12 +2,21 @@ import type {
   ExercisePlanItemView,
   ExercisePlanView,
 } from "@/lib/exercisePlans";
+import {
+  summarizeExerciseDay,
+  type ExerciseActivityView,
+} from "@/lib/exerciseActivities";
 
 export interface ExerciseDaySummary {
   dateKey: string;
   dayOfWeek: number;
   count: number;
   done: number;
+  required: number;
+  completed: number;
+  skipped: number;
+  activities: ExerciseActivityView[];
+  loggedMinutes: number;
   items: ExercisePlanItemView[];
 }
 
@@ -19,12 +28,16 @@ export interface ExerciseWeekStats {
   sessionsDone: number;
   restDays: number;
   plannedMinutes: number;
+  skippedExercises: number;
+  activitiesLogged: number;
+  activityMinutes: number;
   days: ExerciseDaySummary[];
 }
 
 export function computeExerciseWeekStats(
   plan: ExercisePlanView,
   weekDateKeys: string[],
+  activities: ExerciseActivityView[] = [],
 ): ExerciseWeekStats {
   const days: ExerciseDaySummary[] = weekDateKeys.map((dateKey, dayOfWeek) => {
     const items = plan.items
@@ -33,19 +46,52 @@ export function computeExerciseWeekStats(
     const done = items.filter(
       (item) => item.completedDates?.includes(dateKey) ?? false,
     ).length;
-    return { dateKey, dayOfWeek, count: items.length, done, items };
+    const dayActivities = activities.filter(
+      (activity) => activity.date === dateKey,
+    );
+    const summary = summarizeExerciseDay(
+      items.map((item) => ({
+        completed: item.completedDates?.includes(dateKey) ?? false,
+        durationMinutes: item.durationMinutes,
+      })),
+      dayActivities,
+    );
+    return {
+      dateKey,
+      dayOfWeek,
+      count: items.length,
+      done,
+      required: summary.requiredTotal,
+      completed: summary.completedTotal,
+      skipped: summary.skippedCount,
+      activities: dayActivities,
+      loggedMinutes: summary.loggedMinutes,
+      items,
+    };
   });
 
-  const totalExercises = days.reduce((sum, day) => sum + day.count, 0);
-  const doneExercises = days.reduce((sum, day) => sum + day.done, 0);
-  const scheduledDays = days.filter((day) => day.count > 0);
+  const totalExercises = days.reduce((sum, day) => sum + day.required, 0);
+  const doneExercises = days.reduce((sum, day) => sum + day.completed, 0);
+  const scheduledDays = days.filter((day) => day.required > 0);
   const sessionsDone = scheduledDays.filter(
-    (day) => day.done === day.count,
+    (day) => day.completed === day.required,
   ).length;
-  const plannedMinutes = plan.items.reduce(
-    (sum, item) => sum + (item.durationMinutes ?? 0),
-    0,
-  );
+  const plannedMinutes = days.reduce((sum, day) => {
+    const dayActivities = day.activities;
+    const summary = summarizeExerciseDay(
+      day.items.map((item) => ({
+        completed: item.completedDates?.includes(day.dateKey) ?? false,
+        durationMinutes: item.durationMinutes,
+      })),
+      dayActivities,
+    );
+    return (
+      sum +
+      summary.requiredMinutes +
+      (summary.scheduledTotal > 0 ? summary.extraMinutes : 0)
+    );
+  }, 0);
+
   return {
     totalExercises,
     doneExercises,
@@ -57,6 +103,12 @@ export function computeExerciseWeekStats(
     sessionsDone,
     restDays: days.length - scheduledDays.length,
     plannedMinutes,
+    skippedExercises: days.reduce((sum, day) => sum + day.skipped, 0),
+    activitiesLogged: days.reduce(
+      (sum, day) => sum + day.activities.length,
+      0,
+    ),
+    activityMinutes: days.reduce((sum, day) => sum + day.loggedMinutes, 0),
     days,
   };
 }

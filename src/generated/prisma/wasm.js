@@ -185,6 +185,19 @@ exports.Prisma.ExerciseCompletionScalarFieldEnum = {
   completedAt: 'completedAt'
 };
 
+exports.Prisma.ExerciseActivityScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  date: 'date',
+  title: 'title',
+  durationMinutes: 'durationMinutes',
+  intensity: 'intensity',
+  replacesPlan: 'replacesPlan',
+  visualDataUrl: 'visualDataUrl',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
 exports.Prisma.MealEntryScalarFieldEnum = {
   id: 'id',
   userId: 'userId',
@@ -302,6 +315,7 @@ exports.Prisma.ModelName = {
   ExercisePlan: 'ExercisePlan',
   ExercisePlanItem: 'ExercisePlanItem',
   ExerciseCompletion: 'ExerciseCompletion',
+  ExerciseActivity: 'ExerciseActivity',
   MealEntry: 'MealEntry',
   UserPreference: 'UserPreference',
   Progress: 'Progress',

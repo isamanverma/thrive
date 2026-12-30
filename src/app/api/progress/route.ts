@@ -17,6 +17,7 @@ import {
   toProgressEntryView,
   type ProgressOverview,
 } from "@/lib/progress";
+import { toExerciseActivityView } from "@/lib/exerciseActivities";
 import { notifyWeighInMilestones } from "@/lib/notificationTriggers";
 import { prisma } from "@/lib/prisma";
 import {
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
     }
 
     const version = await getUserCacheVersion(user.id);
-    const cacheKey = `progress:overview:${user.id}:${todayKey}:${days}:v${version}`;
+    const cacheKey = `progress:overview:${user.id}:${todayKey}:${days}:v${version}:s2`;
     const cached = await cacheGet<ProgressOverview>(cacheKey);
     if (cached) return NextResponse.json(cached);
 
@@ -80,8 +81,16 @@ export async function GET(request: NextRequest) {
     const completionsFrom =
       fromKey < consistencyFrom ? fromKey : consistencyFrom;
 
-    const [progressRows, mealEntries, activePlan, latestWeightLog] =
-      await Promise.all([
+    const activitiesFrom =
+      fromKey < consistencyFrom ? fromKey : consistencyFrom;
+
+    const [
+      progressRows,
+      mealEntries,
+      activePlan,
+      activityRows,
+      latestWeightLog,
+    ] = await Promise.all([
         prisma.progress.findMany({
           where: {
             userId: user.id,
@@ -114,6 +123,13 @@ export async function GET(request: NextRequest) {
           },
           orderBy: { createdAt: "asc" },
         }),
+        prisma.exerciseActivity.findMany({
+          where: {
+            userId: user.id,
+            date: { gte: activitiesFrom, lte: todayKey },
+          },
+          orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+        }),
         prisma.progress.findFirst({
           where: { userId: user.id, weight: { not: null } },
           orderBy: { date: "desc" },
@@ -132,6 +148,7 @@ export async function GET(request: NextRequest) {
       progressRows,
       mealEntries,
       activePlan,
+      activities: activityRows.map(toExerciseActivityView),
       targets: computeTargets({
         age: user.age,
         weight: effectiveWeight,

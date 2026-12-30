@@ -13,6 +13,7 @@ const mockPrisma: Record<string, any> = {
   progress: { findMany: jest.fn(), findFirst: jest.fn() },
   mealEntry: { findMany: jest.fn() },
   exercisePlan: { findMany: jest.fn() },
+  exerciseActivity: { findMany: jest.fn() },
   notification: { findMany: jest.fn() },
   emailLog: { findMany: jest.fn() },
 };
@@ -462,6 +463,7 @@ describe("GET /api/user/export", () => {
     });
     mockPrisma.progress.findMany.mockResolvedValue([]);
     mockPrisma.exercisePlan.findMany.mockResolvedValue([]);
+    mockPrisma.exerciseActivity.findMany.mockResolvedValue([]);
     mockPrisma.notification.findMany.mockResolvedValue([]);
     mockPrisma.emailLog.findMany.mockResolvedValue([]);
     mockPrisma.mealEntry.findMany.mockResolvedValue([

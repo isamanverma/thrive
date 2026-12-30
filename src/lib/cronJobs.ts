@@ -84,7 +84,7 @@ async function runWeeklyRecap(
   const isoWeek = getIsoWeekKey(localDateKey);
   const dedupeKey = `recap:${isoWeek}`;
 
-  const [mealRows, workoutCount, weightRows] = await Promise.all([
+  const [mealRows, workoutCount, activityCount, weightRows] = await Promise.all([
     prisma.mealEntry.findMany({
       where: {
         userId: user.id,
@@ -95,6 +95,12 @@ async function runWeeklyRecap(
       orderBy: { date: "asc" },
     }),
     prisma.exerciseCompletion.count({
+      where: {
+        userId: user.id,
+        date: { gte: weekStart, lte: weekEnd },
+      },
+    }),
+    prisma.exerciseActivity.count({
       where: {
         userId: user.id,
         date: { gte: weekStart, lte: weekEnd },
@@ -159,7 +165,7 @@ async function runWeeklyRecap(
     daysLogged,
     avgCalories,
     calorieTarget: targets.calories,
-    workoutsCompleted: workoutCount,
+    workoutsCompleted: workoutCount + activityCount,
     weightChange,
     streakDays,
   } as const;

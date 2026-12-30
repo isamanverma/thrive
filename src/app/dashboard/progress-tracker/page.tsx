@@ -243,6 +243,7 @@ export default function ProgressTrackerPage() {
 
   const { weight, nutrition, consistency, workouts, milestones, entries } =
     overview;
+  const activities = overview.activities ?? [];
   const hasWeightLogs = weight.logCount > 0;
   const currentWeight = weight.latestWeight ?? weight.profileWeight;
   const weightSource =
@@ -398,6 +399,7 @@ export default function ProgressTrackerPage() {
         consistency={consistency}
         nutrition={nutrition}
         workouts={workouts}
+        activities={activities}
       />
 
       <HabitsAndMilestones

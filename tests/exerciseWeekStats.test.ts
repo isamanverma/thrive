@@ -1,5 +1,6 @@
 import { computeExerciseWeekStats } from "../src/components/dashboard/exercise-plans/exerciseWeekStats";
 import type { ExercisePlanView } from "../src/lib/exercisePlans";
+import type { ExerciseActivityView } from "../src/lib/exerciseActivities";
 
 const item = (
   overrides: Partial<ExercisePlanView["items"][number]> = {},
@@ -41,6 +42,21 @@ const plan = (items: ExercisePlanView["items"]): ExercisePlanView => ({
   createdAt: "2026-12-20T08:00:00.000Z",
   updatedAt: "2026-12-20T08:00:00.000Z",
   completedAt: null,
+});
+
+const activity = (
+  overrides: Partial<ExerciseActivityView> = {},
+): ExerciseActivityView => ({
+  id: "activity-1",
+  date: "2026-12-28",
+  title: "Morning run",
+  durationMinutes: 30,
+  intensity: "moderate",
+  replacesPlan: false,
+  visualDataUrl: null,
+  createdAt: "2026-12-28T07:00:00.000Z",
+  updatedAt: "2026-12-28T07:00:00.000Z",
+  ...overrides,
 });
 
 const weekKeys = [
@@ -100,5 +116,115 @@ describe("computeExerciseWeekStats", () => {
     expect(empty.sessionsPlanned).toBe(0);
     expect(empty.restDays).toBe(7);
     expect(empty.days).toHaveLength(7);
+  });
+
+  it("skips incomplete plan items when a replacement activity is logged", () => {
+    const replacement = activity({
+      id: "replace-1",
+      date: "2026-12-28",
+      durationMinutes: 45,
+      replacesPlan: true,
+    });
+    const stats = computeExerciseWeekStats(
+      plan([
+        item({
+          id: "mon-1",
+          dayOfWeek: 0,
+          durationMinutes: 20,
+          completedDates: ["2026-12-28"],
+        }),
+        item({
+          id: "mon-2",
+          dayOfWeek: 0,
+          order: 1,
+          durationMinutes: 10,
+          completedDates: [],
+        }),
+      ]),
+      weekKeys,
+      [replacement],
+    );
+
+    expect(stats).toMatchObject({
+      totalExercises: 2,
+      doneExercises: 2,
+      progress: 100,
+      sessionsPlanned: 1,
+      sessionsDone: 1,
+      restDays: 6,
+      plannedMinutes: 65,
+      skippedExercises: 1,
+      activitiesLogged: 1,
+      activityMinutes: 45,
+    });
+    expect(stats.days[0]).toMatchObject({
+      dateKey: "2026-12-28",
+      count: 2,
+      done: 1,
+      required: 2,
+      completed: 2,
+      skipped: 1,
+      loggedMinutes: 45,
+    });
+    expect(stats.days[0].activities.map((entry) => entry.id)).toEqual([
+      "replace-1",
+    ]);
+    expect(stats.days[1]).toMatchObject({
+      required: 0,
+      completed: 0,
+      skipped: 0,
+      loggedMinutes: 0,
+    });
+  });
+
+  it("counts an extra activity in activity minutes without changing plan completion", () => {
+    const stats = computeExerciseWeekStats(
+      plan([
+        item({
+          id: "mon-1",
+          dayOfWeek: 0,
+          durationMinutes: 20,
+          completedDates: ["2026-12-28"],
+        }),
+        item({
+          id: "mon-2",
+          dayOfWeek: 0,
+          order: 1,
+          durationMinutes: 10,
+          completedDates: [],
+        }),
+      ]),
+      weekKeys,
+      [
+        activity({
+          id: "extra-1",
+          date: "2026-12-28",
+          durationMinutes: 30,
+          replacesPlan: false,
+        }),
+      ],
+    );
+
+    expect(stats).toMatchObject({
+      totalExercises: 2,
+      doneExercises: 1,
+      progress: 50,
+      sessionsPlanned: 1,
+      sessionsDone: 0,
+      restDays: 6,
+      plannedMinutes: 60,
+      skippedExercises: 0,
+      activitiesLogged: 1,
+      activityMinutes: 30,
+    });
+    expect(stats.days[0]).toMatchObject({
+      count: 2,
+      done: 1,
+      required: 2,
+      completed: 1,
+      skipped: 0,
+      loggedMinutes: 30,
+    });
+    expect(stats.days[0].activities).toHaveLength(1);
   });
 });

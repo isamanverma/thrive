@@ -2,6 +2,7 @@ const mockPrisma: Record<string, any> = {
   user: { findMany: jest.fn() },
   mealEntry: { findMany: jest.fn(), count: jest.fn() },
   exerciseCompletion: { count: jest.fn() },
+  exerciseActivity: { count: jest.fn() },
   progress: { findMany: jest.fn(), findFirst: jest.fn() },
 };
 
@@ -60,6 +61,7 @@ beforeEach(() => {
   mockPrisma.mealEntry.findMany.mockResolvedValue([]);
   mockPrisma.mealEntry.count.mockResolvedValue(0);
   mockPrisma.exerciseCompletion.count.mockResolvedValue(0);
+  mockPrisma.exerciseActivity.count.mockResolvedValue(0);
   mockPrisma.progress.findMany.mockResolvedValue([]);
   mockPrisma.progress.findFirst.mockResolvedValue(null);
   mockCreateNotification.mockResolvedValue({ id: "n-1" });

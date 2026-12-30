@@ -24,6 +24,11 @@ interface DailyProgressPanelProps {
   exerciseDuration: number;
   exerciseCompleted: number;
   exerciseTotal: number;
+  exerciseSkipped?: number;
+  exerciseScheduledTotal?: number;
+  exerciseActivityCount?: number;
+  exerciseExtraActivityCount?: number;
+  exerciseDurationLabel?: string;
   weeklyDays: WeeklyDayData[];
   weeklyTargetCalories: number;
   selectedDateKey: string;
@@ -48,6 +53,11 @@ export function DailyProgressPanel({
   exerciseDuration,
   exerciseCompleted,
   exerciseTotal,
+  exerciseSkipped = 0,
+  exerciseScheduledTotal,
+  exerciseActivityCount = 0,
+  exerciseExtraActivityCount = 0,
+  exerciseDurationLabel = "planned",
   weeklyDays,
   weeklyTargetCalories,
   selectedDateKey,
@@ -101,6 +111,27 @@ export function DailyProgressPanel({
       : allExerciseComplete
         ? "All sessions complete"
         : `${exerciseCompleted} of ${exerciseTotal} sessions done`;
+  const scheduledCount = exerciseScheduledTotal ?? exerciseTotal;
+  const activityFooter =
+    exerciseActivityCount > 0
+      ? `${exerciseActivityCount} ${exerciseActivityCount === 1 ? "activity" : "activities"} logged${
+          exerciseSkipped > 0
+            ? ` · ${exerciseSkipped} skipped`
+            : scheduledCount > 0 && exerciseExtraActivityCount > 0
+              ? " · extra"
+              : ""
+        }`
+      : null;
+  const resolvedExerciseFooter =
+    scheduledCount === 0 && activityFooter
+      ? activityFooter
+      : exerciseSkipped > 0 && activityFooter
+        ? `${activityFooter}`
+        : exerciseActivityCount > 0 && exerciseExtraActivityCount > 0
+          ? `${exerciseFooter} · ${activityFooter}`
+          : exerciseTotal > 0
+            ? exerciseFooter
+            : (activityFooter ?? exerciseFooter);
 
   return (
     <section
@@ -284,7 +315,9 @@ export function DailyProgressPanel({
                   min
                 </span>
               </p>
-              <p className="mt-1.5 text-[10px] text-muted-foreground">planned</p>
+              <p className="mt-1.5 text-[10px] text-muted-foreground">
+                {exerciseDurationLabel}
+              </p>
             </div>
           </div>
 
@@ -318,7 +351,7 @@ export function DailyProgressPanel({
               </div>
             )}
             <p className="mt-2 text-[10px] text-muted-foreground">
-              {exerciseFooter}
+              {resolvedExerciseFooter}
             </p>
           </div>
         </div>
