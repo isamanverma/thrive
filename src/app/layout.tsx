@@ -40,10 +40,60 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   weight: ["400", "500", "700", "800"],
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_APP_URL?.trim() || "https://thrive.isamanverma.me";
+const siteTitle = "Thrive — Meal and workout planner";
+const siteDescription =
+  "Describe what you ate in plain words, get calories and macros, and plan your week of meals and workouts in one place.";
+const shareImage = {
+  url: "/og-image.png",
+  width: 1200,
+  height: 630,
+  type: "image/png",
+  alt: "Thrive share card: “Say what you ate. See the whole day add up.” beside the Thrive cow mascot and a daily calorie and macro dashboard.",
+};
+
 export const metadata: Metadata = {
-  title: "Thrive — Meal and workout planner",
-  description:
-    "Describe what you ate in plain words, get calories and macros, and plan your week of meals and workouts in one place.",
+  metadataBase: new URL(siteUrl),
+  title: siteTitle,
+  description: siteDescription,
+  applicationName: "Thrive",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icons/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: [
+      {
+        url: "/apple-touch-icon.png",
+        type: "image/png",
+        sizes: "180x180",
+      },
+    ],
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Thrive",
+    statusBarStyle: "default",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "Thrive",
+    title: siteTitle,
+    description: siteDescription,
+    url: "/",
+    locale: "en_US",
+    images: [shareImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: siteTitle,
+    description: siteDescription,
+    images: [shareImage],
+  },
 };
 
 export default function RootLayout({
@@ -62,7 +112,6 @@ export default function RootLayout({
           spaceGroteskHeading.variable,
         )}
       >
-        <link rel="icon" href="/favicon.ico" />
         <body
           className={`${geistSans.variable} ${geistMono.variable} ${plusJakartaSans.variable} antialiased bg-background text-foreground`}
         >
