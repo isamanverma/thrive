@@ -1,4 +1,4 @@
-import { type Metadata } from "next";
+import { type Metadata, type Viewport } from "next";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ThemeScript } from "@/components/theme-script";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -51,6 +51,13 @@ const shareImage = {
   height: 630,
   type: "image/png",
   alt: "Thrive share card: “Say what you ate. See the whole day add up.” beside the Thrive cow mascot and a daily calorie and macro dashboard.",
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" },
+    { media: "(prefers-color-scheme: dark)", color: "#18181B" },
+  ],
 };
 
 export const metadata: Metadata = {

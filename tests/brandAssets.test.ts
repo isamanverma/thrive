@@ -20,8 +20,8 @@ describe("brand metadata assets", () => {
     expect(appManifest.short_name).toBe("Thrive");
     expect(appManifest.start_url).toBe("/dashboard");
     expect(appManifest.display).toBe("standalone");
-    expect(appManifest.theme_color).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(appManifest.background_color).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(appManifest.theme_color).toBe("#FFFFFF");
+    expect(appManifest.background_color).toBe("#FFF8EE");
 
     const icons = appManifest.icons ?? [];
     expect(icons).toEqual(
