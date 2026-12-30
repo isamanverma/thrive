@@ -830,7 +830,7 @@ export default function MealPlansPage() {
             dailySwipeStartRef.current = null;
           }}
         >
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-4 pr-1">
+          <div className="no-scrollbar flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain pb-4 pr-1">
             <div className="mb-3 shrink-0 lg:hidden">
               <DailyStatsCard stats={dailyStats} />
             </div>

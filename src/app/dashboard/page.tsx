@@ -264,11 +264,11 @@ export default function DashboardPage() {
     >
       <div
         data-skeleton-root="dashboard"
-        className="mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col gap-3 overflow-y-auto px-0 pb-28 sm:gap-4 lg:pb-0 xl:overflow-hidden"
+        className="no-scrollbar mx-auto flex min-h-0 w-full max-w-[calc(80rem+3rem)] flex-1 flex-col gap-3 overflow-y-auto px-0 pb-28 sm:gap-4 lg:pb-0 xl:overflow-hidden"
       >
         <div className="grid shrink-0 grid-cols-1 items-center gap-2.5 border-b border-border/60 pb-3 lg:grid-cols-[1fr_auto_1fr]">
           <h1 className="sr-only">Dashboard</h1>
-          <div className="flex justify-center lg:col-start-2 lg:row-start-1">
+          <div className="flex w-full justify-center lg:col-start-2 lg:row-start-1">
             <DashboardDateNav
               selectedDate={selectedDate}
               onSelectDate={setSelectedDate}

@@ -6,7 +6,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { useTodayShortcut } from "@/hooks/useTodayShortcut";
-import { cn } from "@/lib/utils";
 
 interface DashboardDateNavProps {
   selectedDate: Date;
@@ -25,13 +24,13 @@ export function DashboardDateNav({
   const alreadyToday = isTodayFn(selectedDate);
 
   return (
-    <div className="flex items-center justify-center gap-1.5">
+    <div className="flex w-full items-center justify-center gap-1 sm:w-auto sm:gap-1.5">
       <Button
         variant="ghost"
         size="icon"
         onClick={() => onSelectDate(addDays(selectedDate, -1))}
         aria-label="Previous day"
-        className="size-10 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground sm:size-9"
+        className="size-8 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground sm:size-9"
       >
         <ChevronLeft className="size-4" />
       </Button>
@@ -41,7 +40,7 @@ export function DashboardDateNav({
         onChange={(range) => onSelectDate(range.from)}
         dayCount={1}
         mode="single"
-        triggerClassName="h-9 w-[200px] shrink-0 justify-center sm:w-[230px]"
+        triggerClassName="h-8 min-w-0 flex-1 justify-center px-3 text-xs sm:h-9 sm:w-[230px] sm:flex-none sm:px-4 sm:text-sm"
       />
 
       <Button
@@ -49,25 +48,22 @@ export function DashboardDateNav({
         size="icon"
         onClick={() => onSelectDate(addDays(selectedDate, 1))}
         aria-label="Next day"
-        className="size-10 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground sm:size-9"
+        className="size-8 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground sm:size-9"
       >
         <ChevronRight className="size-4" />
       </Button>
 
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => onSelectDate(new Date())}
-        aria-hidden={alreadyToday || undefined}
-        aria-keyshortcuts="T"
-        tabIndex={alreadyToday ? -1 : undefined}
-        className={cn(
-          "h-9 rounded-full px-3 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary",
-          alreadyToday && "invisible pointer-events-none",
-        )}
-      >
-        Today
-      </Button>
+      {!alreadyToday && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onSelectDate(new Date())}
+          aria-keyshortcuts="T"
+          className="h-8 shrink-0 rounded-full px-2.5 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary sm:h-9 sm:px-3"
+        >
+          Today
+        </Button>
+      )}
     </div>
   );
 }
