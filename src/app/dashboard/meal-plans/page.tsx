@@ -738,23 +738,6 @@ export default function MealPlansPage() {
         onLogMeal={() => openCreate(currentDateKey, mealSlots[0])}
         onImport={() => setImportOpen(true)}
         importDisabled={gridDisabled || planning.busy !== null}
-        dayMenuActions={
-          viewMode === "daily"
-            ? {
-                copiedDayKey: planning.copiedDayKey,
-                copiedDayMealCount: planning.copiedDayMealCount,
-                copiedDayLabel: planning.copiedDayKey
-                  ? formatMediumDate(planning.copiedDayKey)
-                  : null,
-                canPaste:
-                  planning.copiedDayKey !== null &&
-                  planning.copiedDayKey !== currentDateKey,
-                onCopyDay: () => handleCopyDay(0),
-                onPasteDay: () => handlePasteDay(0),
-              }
-            : null
-        }
-        planningDisabled={gridDisabled || planning.busy !== null}
       />
 
       {loadError ? (

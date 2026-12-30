@@ -4,10 +4,7 @@ import { useCallback, useMemo } from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  ClipboardPaste,
-  Copy,
   FileJson,
-  MoreHorizontal,
   Plus,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
@@ -15,24 +12,9 @@ import { motion, useReducedMotion } from "motion/react";
 import { DesktopHeaderNotifications } from "@/components/dashboard/HeaderNotifications";
 import { Button } from "@/components/ui/button";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useTodayShortcut } from "@/hooks/useTodayShortcut";
 import { cn } from "@/lib/utils";
 import type { ViewMode } from "./types";
-
-interface DayMenuActions {
-  copiedDayKey: string | null;
-  copiedDayMealCount: number;
-  copiedDayLabel: string | null;
-  canPaste: boolean;
-  onCopyDay: () => void;
-  onPasteDay: () => void;
-}
 
 interface MealPlanHeaderProps {
   viewMode: ViewMode;
@@ -47,8 +29,6 @@ interface MealPlanHeaderProps {
   onLogMeal?: () => void;
   onImport?: () => void;
   importDisabled?: boolean;
-  dayMenuActions?: DayMenuActions | null;
-  planningDisabled?: boolean;
 }
 
 function startOfDay(date: Date): Date {
@@ -66,8 +46,6 @@ export function MealPlanHeader({
   onLogMeal,
   onImport,
   importDisabled = false,
-  dayMenuActions = null,
-  planningDisabled = false,
 }: MealPlanHeaderProps) {
   const isDaily = viewMode === "daily";
   const prefersReducedMotion = useReducedMotion();
@@ -170,44 +148,6 @@ export function MealPlanHeader({
           </span>
         </Button>
         {todayButton}
-        {isDaily && dayMenuActions && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                disabled={planningDisabled}
-                aria-label="Day actions"
-                className="size-10 shrink-0 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:size-9"
-              >
-                <MoreHorizontal className="size-4" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem
-                disabled={planningDisabled}
-                onSelect={dayMenuActions.onCopyDay}
-                className="text-xs"
-              >
-                <Copy className="size-3.5" aria-hidden="true" />
-                Copy day meals
-              </DropdownMenuItem>
-              {dayMenuActions.canPaste && (
-                <DropdownMenuItem
-                  disabled={planningDisabled}
-                  onSelect={dayMenuActions.onPasteDay}
-                  className="text-xs"
-                >
-                  <ClipboardPaste className="size-3.5" aria-hidden="true" />
-                  Paste {dayMenuActions.copiedDayMealCount}{" "}
-                  {dayMenuActions.copiedDayMealCount === 1 ? "meal" : "meals"}{" "}
-                  from {dayMenuActions.copiedDayLabel}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
       </div>
 
       {/* Left + right controls */}
