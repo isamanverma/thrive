@@ -48,6 +48,16 @@ function toAdminViewer(record: ViewerRecord): AdminViewer | null {
   };
 }
 
+function isDatabaseConnectivityError(error: unknown): boolean {
+  const code = (error as { code?: unknown })?.code;
+  return (
+    typeof code === "string" &&
+    ["P1000", "P1001", "P1002", "P1003", "P1008", "P1017", "P2024"].includes(
+      code,
+    )
+  );
+}
+
 /**
  * Resolve the signed-in admin from the DB role. Fails closed on any error.
  *
@@ -118,6 +128,15 @@ export async function resolveAdminViewer(): Promise<AdminViewer | null> {
     if (!record) return null;
     return toAdminViewer(record);
   } catch (error) {
+    if (isDatabaseConnectivityError(error)) {
+      // DB outage shouldn't take down dashboard chrome; fail closed quietly.
+      logger.warn(
+        "admin-auth",
+        "Admin check skipped because the database is unreachable",
+        error,
+      );
+      return null;
+    }
     logger.error("admin-auth", "Failed to resolve admin access", error);
     return null;
   }

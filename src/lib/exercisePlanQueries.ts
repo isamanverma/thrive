@@ -55,14 +55,20 @@ export async function runSerializableExerciseTransaction<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<T> {
   let lastError: unknown;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  const maxAttempts = 4;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       return await prisma.$transaction(fn, {
         isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
       });
     } catch (error) {
-      if (!isSerializationFailure(error) || attempt === 2) throw error;
+      if (!isSerializationFailure(error) || attempt === maxAttempts - 1) {
+        throw error;
+      }
       lastError = error;
+      await new Promise((resolve) =>
+        setTimeout(resolve, 25 * (attempt + 1) + Math.random() * 25),
+      );
     }
   }
   throw lastError;
