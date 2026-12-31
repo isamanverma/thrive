@@ -40,6 +40,7 @@ import type {
 import { formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+import { ConfidenceControl } from "./ConfidenceControl";
 import { MacroBreakdown } from "./MacroBreakdown";
 import { kcalConfidenceClass } from "./mealState";
 import type { ComposerDraft } from "./types";
@@ -67,16 +68,6 @@ interface MealReceiptSheetProps {
   onDraftChange?: (patch: Partial<ComposerDraft>) => void;
   onSaved?: (updated: MealEntryView) => void;
 }
-
-const CONFIDENCE_OPTIONS: Array<{
-  value: NonNullable<Assumption["confidence"]>;
-  label: string;
-  dotClass: string;
-}> = [
-  { value: "low", label: "Low", dotClass: "bg-amber-500" },
-  { value: "medium", label: "Medium", dotClass: "bg-sky-500" },
-  { value: "high", label: "High", dotClass: "bg-emerald-500" },
-];
 
 function ingredientStep(ingredient: Ingredient): number {
   const unit = ingredient.unit.toLowerCase();
@@ -156,9 +147,7 @@ function ReceiptEditor({
   };
 
   const updateAssumptionValue = (index: number, value: string) => {
-    setAssumptions((current) =>
-      withAssumptionPatch(current, index, { value }),
-    );
+    setAssumptions((current) => withAssumptionPatch(current, index, { value }));
   };
 
   const updateAssumptionConfidence = (
@@ -278,7 +267,10 @@ function ReceiptEditor({
             role="alert"
             className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/[0.07] px-3 py-2 text-xs font-medium text-destructive"
           >
-            <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <CircleAlert
+              className="mt-0.5 size-3.5 shrink-0"
+              aria-hidden="true"
+            />
             <span>{error}</span>
           </p>
         )}
@@ -401,48 +393,18 @@ function ReceiptEditor({
                     }
                     className="mt-1 h-10 rounded-lg px-2.5 text-xs sm:h-8"
                   />
-                  <div
-                    role="group"
-                    aria-label={`Confidence for ${assumption.label}`}
-                    className="mt-2 flex items-center gap-2"
-                  >
+                  <div className="mt-2 flex items-center gap-2">
                     <span className="text-[11px] text-muted-foreground">
                       Confidence
                     </span>
-                    <div className="flex items-center gap-1">
-                      {CONFIDENCE_OPTIONS.map((option) => {
-                        const active =
-                          (assumption.confidence ?? "medium") === option.value;
-                        return (
-                          <button
-                            key={option.value}
-                            type="button"
-                            onClick={() =>
-                              updateAssumptionConfidence(index, option.value)
-                            }
-                            aria-label={`Set ${assumption.label} confidence to ${option.label}`}
-                            title={option.label}
-                            aria-pressed={active}
-                            className={cn(
-                              "flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 sm:size-8",
-                              active ? "bg-muted" : "hover:bg-muted/60",
-                            )}
-                          >
-                            <span
-                              aria-hidden="true"
-                              className={cn(
-                                "size-2.5 rounded-full transition-opacity",
-                                option.dotClass,
-                                active ? "opacity-100" : "opacity-35",
-                              )}
-                            />
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <span className="ml-auto text-[11px] font-medium capitalize text-muted-foreground">
-                      {assumption.confidence ?? "medium"}
-                    </span>
+                    <ConfidenceControl
+                      value={assumption.confidence}
+                      label={assumption.label}
+                      disabled={saving}
+                      onChange={(confidence) =>
+                        updateAssumptionConfidence(index, confidence)
+                      }
+                    />
                   </div>
                 </li>
               ))}
@@ -602,7 +564,7 @@ export function MealReceiptSheet({
         slot: draft?.slot,
         timestamp: draft?.timestamp,
       }
-    : entry ?? null;
+    : (entry ?? null);
 
   const sourceKey = isDraftMode
     ? `draft-${source?.title}-${source?.macros.calories}`

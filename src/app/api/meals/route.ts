@@ -178,6 +178,13 @@ export async function POST(request: NextRequest) {
         : {}),
       sourceEntryId: draft.sourceEntryId ?? null,
       completed: draft.completed ?? true,
+      ...(draft.reviewedAt !== undefined
+        ? {
+            reviewedAt: draft.reviewedAt
+              ? new Date(draft.reviewedAt)
+              : null,
+          }
+        : {}),
     } satisfies Prisma.MealEntryUncheckedCreateInput;
 
     const created = await prisma.mealEntry.create({ data: createData });

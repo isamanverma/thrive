@@ -23,13 +23,16 @@ import type {
   MealEntryView,
   Slot,
 } from "@/lib/mealEntry";
+import { sanitizeSources } from "./refineClient";
 import {
   SLOT_LABELS,
   type ComposerDraft,
   type ComposerInitialDraft,
   type ComposerMessage,
   type ParseResponse,
+  type SearchResponse,
 } from "./types";
+import { useMealRefine } from "./useMealRefine";
 
 function makeId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -127,6 +130,7 @@ export function useMealComposer({
         initialDraft.ingredients.length > 0,
     ),
   );
+  const [showMacroCheck, setShowMacroCheck] = useState(false);
   const [recentEntries, setRecentEntries] = useState<MealEntryView[]>([]);
   const [isParsing, setIsParsing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -174,6 +178,7 @@ export function useMealComposer({
         },
       ]);
       setReadyToCommit(true);
+      setShowMacroCheck(false);
       setError(null);
     },
     [date, draft.completed],
@@ -256,6 +261,17 @@ export function useMealComposer({
         setReadyToCommit(Boolean(data.readyToCommit));
 
         const questions = data.clarifyingQuestions ?? [];
+        const nextTitle = (data.draft?.title ?? draft.title ?? "").trim();
+        const nextIngredients = Array.isArray(data.draft?.ingredients)
+          ? data.draft.ingredients
+          : draft.ingredients;
+        setShowMacroCheck(
+          Boolean(data.readyToCommit) &&
+            questions.length === 0 &&
+            nextTitle.length > 0 &&
+            nextIngredients.length > 0,
+        );
+
         const assistantContent =
           questions.length === 1
             ? "One quick detail:"
@@ -285,8 +301,74 @@ export function useMealComposer({
     [messages, draft, isParsing],
   );
 
+  const applySearchResult = useCallback(
+    (result: SearchResponse) => {
+      const next = result.draft;
+      const nextTitle =
+        typeof next?.title === "string" && next.title.trim()
+          ? next.title.trim()
+          : null;
+      const nextIngredients =
+        Array.isArray(next?.ingredients) && next.ingredients.length > 0
+          ? next.ingredients
+          : null;
+      const nextMacros =
+        next?.macros &&
+        typeof next.macros === "object" &&
+        typeof next.macros.calories === "number" &&
+        Number.isFinite(next.macros.calories)
+          ? next.macros
+          : null;
+      const nextAssumptions = Array.isArray(next?.assumptions)
+        ? next.assumptions
+        : null;
+      const calories = Math.round(
+        nextMacros?.calories ?? draft.macros.calories,
+      );
+      const usedSearch = Boolean(result.usedSearch);
+      const sources = usedSearch ? sanitizeSources(result.sources) : [];
+
+      setDraft((prev) => ({
+        ...prev,
+        ...(nextTitle ? { title: nextTitle } : {}),
+        ...(nextIngredients ? { ingredients: nextIngredients } : {}),
+        ...(nextMacros ? { macros: nextMacros } : {}),
+        ...(nextAssumptions ? { assumptions: nextAssumptions } : {}),
+        reviewedAt: null,
+      }));
+      setReadyToCommit(true);
+      setShowMacroCheck(true);
+      setError(null);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeId(),
+          role: "assistant",
+          content: `${usedSearch ? "Updated from search" : "Updated from your answers"} · ${calories} kcal`,
+          ...(sources.length > 0 ? { sources } : {}),
+        },
+      ]);
+    },
+    [draft.macros.calories],
+  );
+
+  const refine = useMealRefine({ draft, onApplied: applySearchResult });
+
   const updateDraft = useCallback((patch: Partial<ComposerDraft>) => {
-    setDraft((prev) => ({ ...prev, ...patch }));
+    setDraft((prev) => {
+      const invalidatesReceipt =
+        patch.title !== undefined ||
+        patch.ingredients !== undefined ||
+        patch.macros !== undefined ||
+        patch.assumptions !== undefined;
+      return {
+        ...prev,
+        ...patch,
+        ...(invalidatesReceipt && patch.reviewedAt === undefined
+          ? { reviewedAt: null }
+          : {}),
+      };
+    });
   }, []);
 
   const setSlot = useCallback((nextSlot: Slot) => {
@@ -316,7 +398,7 @@ export function useMealComposer({
           timestamp = new Date().toISOString();
         }
       }
-      return { ...prev, completed, timestamp };
+      return { ...prev, completed, timestamp, reviewedAt: null };
     });
   }, []);
 
@@ -346,64 +428,93 @@ export function useMealComposer({
   }, []);
 
   const commit = useCallback(
-    async (overrideCompleted?: boolean): Promise<MealEntryView | null> => {
-    if (isSaving) return null;
-    if (!draft.title.trim() || draft.ingredients.length === 0) {
-      setError("Add a meal name and at least one ingredient first.");
-      return null;
+    async (
+      overrideCompleted?: boolean,
+      options?: { reviewedAt?: string | null },
+    ): Promise<MealEntryView | null> => {
+      if (isSaving) return null;
+      if (!draft.title.trim() || draft.ingredients.length === 0) {
+        setError("Add a meal name and at least one ingredient first.");
+        return null;
+      }
+
+      setIsSaving(true);
+      setError(null);
+
+      const transcript: ChatTurn[] = messages.map((message) => ({
+        role: message.role,
+        content: message.questions?.length
+          ? message.questions.map((question) => question.question).join(" ")
+          : message.content,
+      }));
+      const firstUserMessage = messages.find(
+        (message) => message.role === "user",
+      )?.content;
+
+      const completed = overrideCompleted ?? draft.completed ?? true;
+      const timestamp = draft.timestamp;
+      const reviewedAt =
+        options?.reviewedAt !== undefined
+          ? options.reviewedAt
+          : draft.reviewedAt;
+      const payload: MealDraft = {
+        date: draft.date,
+        timestamp,
+        slot: draft.slot,
+        title: draft.title.trim(),
+        ingredients: draft.ingredients,
+        macros: draft.macros,
+        assumptions: draft.assumptions,
+        visualMode: draft.visualMode ?? "none",
+        chatNote: draft.chatNote ?? firstUserMessage,
+        transcript,
+        sourceEntryId: draft.sourceEntryId,
+        completed,
+        ...(reviewedAt !== undefined ? { reviewedAt } : {}),
+      };
+
+      try {
+        const saved = editingId
+          ? await updateMeal(editingId, {
+              ...payload,
+              visualUrl: draft.visualUrl ?? null,
+            })
+          : await createMeal(payload);
+        return saved;
+      } catch (saveError) {
+        logger.warn("composer", "Save failed", saveError);
+        setError(
+          saveError instanceof Error ? saveError.message : "Failed to save meal",
+        );
+        return null;
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [draft, messages, editingId, isSaving],
+  );
+
+  const confirmAndCommit = useCallback(async () => {
+    if (isSaving || isParsing || refine.isBusy) return null;
+    const reviewedAt = new Date().toISOString();
+    const saved = await commit(draft.completed ?? true, { reviewedAt });
+    if (saved) {
+      setDraft((prev) => ({ ...prev, reviewedAt }));
+      setShowMacroCheck(false);
     }
+    return saved;
+  }, [commit, draft.completed, isSaving, isParsing, refine.isBusy]);
 
-    setIsSaving(true);
-    setError(null);
+  const macroCheckVisible =
+    !editingId &&
+    showMacroCheck &&
+    !refine.active &&
+    !isParsing &&
+    !draft.reviewedAt &&
+    draft.title.trim().length > 0 &&
+    draft.ingredients.length > 0;
 
-    const transcript: ChatTurn[] = messages.map((message) => ({
-      role: message.role,
-      content: message.questions?.length
-        ? message.questions.map((question) => question.question).join(" ")
-        : message.content,
-    }));
-    const firstUserMessage = messages.find(
-      (message) => message.role === "user",
-    )?.content;
-
-    const completed = overrideCompleted ?? draft.completed ?? true;
-    const timestamp = draft.timestamp;
-    const payload: MealDraft = {
-      date: draft.date,
-      timestamp,
-      slot: draft.slot,
-      title: draft.title.trim(),
-      ingredients: draft.ingredients,
-      macros: draft.macros,
-      assumptions: draft.assumptions,
-      visualMode: draft.visualMode ?? "none",
-      chatNote: draft.chatNote ?? firstUserMessage,
-      transcript,
-      sourceEntryId: draft.sourceEntryId,
-      completed,
-      ...(editingId && draft.reviewedAt !== undefined
-        ? { reviewedAt: draft.reviewedAt }
-        : {}),
-    };
-
-    try {
-      const saved = editingId
-        ? await updateMeal(editingId, {
-            ...payload,
-            visualUrl: draft.visualUrl ?? null,
-          })
-        : await createMeal(payload);
-      return saved;
-    } catch (saveError) {
-      logger.warn("composer", "Save failed", saveError);
-      setError(
-        saveError instanceof Error ? saveError.message : "Failed to save meal",
-      );
-      return null;
-    } finally {
-      setIsSaving(false);
-    }
-  }, [draft, messages, editingId, isSaving]);
+  const isBusy = isParsing || isSaving || refine.isBusy;
 
   return {
     draft,
@@ -415,14 +526,25 @@ export function useMealComposer({
     setTime,
     messages,
     readyToCommit,
+    macroCheckVisible,
     recentEntries,
     chooseRecent,
     sendMessage,
     isParsing,
     isSaving,
+    isBusy,
     error,
     setError,
     commit,
+    confirmAndCommit,
+    refineActive: refine.active,
+    refineQuestions: refine.questions,
+    isRefineLoading: refine.isLoading,
+    isSearching: refine.isSearching,
+    refineError: refine.error,
+    loadRefineQuestions: refine.loadQuestions,
+    submitRefineAnswers: refine.submitAnswers,
+    cancelRefine: refine.cancelRefine,
     slotLabel: SLOT_LABELS[draft.slot],
   };
 }

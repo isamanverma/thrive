@@ -343,6 +343,11 @@ describe("mealEntry validation hardening", () => {
         false,
       );
       expect(
+        parseMealDraft(draftWith({ reviewedAt: "2026-12-26T10:00:00.000Z" }))
+          .reviewedAt,
+      ).toBe("2026-12-26T10:00:00.000Z");
+      expect(parseMealDraft(draftWith({ reviewedAt: null })).reviewedAt).toBeNull();
+      expect(
         parseMealPatch({ reviewedAt: "2026-12-26T10:00:00.000Z" }).reviewedAt,
       ).toEqual(new Date("2026-12-26T10:00:00.000Z"));
       expect(parseMealPatch({ reviewedAt: null }).reviewedAt).toBeNull();
@@ -352,6 +357,10 @@ describe("mealEntry validation hardening", () => {
       expectValidationError(
         () => parseMealDraft(draftWith({ completed: "false" })),
         "completed must be a boolean",
+      );
+      expectValidationError(
+        () => parseMealDraft(draftWith({ reviewedAt: "yesterday" })),
+        "timestamp must be a valid ISO date string",
       );
       expectValidationError(
         () => parseMealPatch({ reviewedAt: "yesterday" }),

@@ -882,6 +882,30 @@ describe("planned meals, receipt confirmation, and timestamps", () => {
     expect(data.timestamp).toEqual(new Date("2026-12-24T09:00:00.000Z"));
   });
 
+  it("persists review confirmation supplied on create", async () => {
+    const reviewedAt = "2026-12-24T09:05:00.000Z";
+    const res = await createMeal(
+      new Request("http://localhost/api/meals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: "2026-12-24",
+          slot: "breakfast",
+          title: "Oats",
+          ingredients: [{ name: "oats", amount: 40, unit: "g" }],
+          macros: { calories: 300, protein: 10, carbs: 50, fat: 6 },
+          assumptions: [],
+          reviewedAt,
+        }),
+      }) as any,
+    );
+    expect(res.status).toBe(201);
+    expect((await res.json()).reviewedAt).toBe(reviewedAt);
+    expect(mockPrisma.mealEntry.create.mock.calls[0][0].data.reviewedAt).toEqual(
+      new Date(reviewedAt),
+    );
+  });
+
   it("sets and clears reviewedAt on PATCH", async () => {
     const setRes = await patchMeal(
       new Request("http://localhost/api/meals/entry-1", {

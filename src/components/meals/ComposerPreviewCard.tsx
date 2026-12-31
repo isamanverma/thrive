@@ -76,7 +76,10 @@ export function ComposerPreviewCard({
 
   return (
     <div
-      className={cn("flex min-h-full flex-col", className)}
+      className={cn(
+        "flex min-h-full min-w-0 max-w-full flex-col md:h-full md:min-h-0",
+        className,
+      )}
       aria-busy={isUpdating || undefined}
     >
       {/* Full-bleed image banner — clean, no tags */}
@@ -118,16 +121,14 @@ export function ComposerPreviewCard({
         ) : null}
       </div>
 
-      <div className="flex flex-col px-4 pb-3.5 pt-3 md:px-5 md:pb-4 md:pt-2.5">
+      <div className="flex flex-col px-4 pb-3.5 pt-3 md:min-h-0 md:flex-1 md:px-5 md:pb-4 md:pt-2.5">
         <div className="flex items-start justify-between gap-3">
           <div className="group relative min-w-0 flex-1">
             <textarea
               ref={titleRef}
               rows={1}
               value={draft.title}
-              onChange={(event) =>
-                onDraftChange({ title: event.target.value })
-              }
+              onChange={(event) => onDraftChange({ title: event.target.value })}
               onKeyDown={(event) => {
                 if (event.key === "Enter") event.preventDefault();
               }}
@@ -193,7 +194,7 @@ export function ComposerPreviewCard({
         </div>
 
         {hasContent && (
-          <div className="mt-2.5 flex flex-col gap-2.5">
+          <div className="mt-2.5 flex flex-col gap-2.5 md:min-h-0 md:flex-1">
             <MacroBreakdown
               protein={draft.macros.protein}
               carbs={draft.macros.carbs}

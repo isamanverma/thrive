@@ -451,6 +451,12 @@ export function parseMealDraft(body: unknown): MealDraft {
     const sourceEntryId = parseSourceEntryId(body.sourceEntryId, false);
     if (sourceEntryId) draft.sourceEntryId = sourceEntryId;
   }
+  if (hasOwn(body, "reviewedAt") && body.reviewedAt !== undefined) {
+    draft.reviewedAt =
+      body.reviewedAt === null
+        ? null
+        : parseTimestamp(body.reviewedAt).toISOString();
+  }
 
   return draft;
 }

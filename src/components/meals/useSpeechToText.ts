@@ -55,9 +55,21 @@ export function useSpeechToText(
     };
   }, []);
 
+  const stopListening = useCallback(() => {
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+    recognitionRef.current = null;
+    try {
+      recognition.stop();
+    } catch {
+      // Recognition may already be stopped.
+    }
+    setIsListening(false);
+  }, []);
+
   const toggleListening = useCallback(() => {
     if (recognitionRef.current) {
-      recognitionRef.current.stop();
+      stopListening();
       return;
     }
 
@@ -89,7 +101,7 @@ export function useSpeechToText(
     recognitionRef.current = recognition;
     setIsListening(true);
     recognition.start();
-  }, []);
+  }, [stopListening]);
 
-  return { isListening, toggleListening };
+  return { isListening, toggleListening, stopListening };
 }

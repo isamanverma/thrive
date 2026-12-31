@@ -1,5 +1,6 @@
 import type { ClarifyOption, ClarifyQuestion } from "@/lib/llm";
 import type {
+  Assumption,
   ChatTurn,
   Ingredient,
   MacroSnapshot,
@@ -9,6 +10,7 @@ import type {
 } from "@/lib/mealEntry";
 
 export type {
+  Assumption,
   ChatTurn,
   ClarifyOption,
   ClarifyQuestion,
@@ -28,12 +30,49 @@ export const SLOT_LABELS: Record<Slot, string> = {
   dinner: "Dinner",
 };
 
+export interface ComposerSource {
+  title: string;
+  url: string;
+}
+
 export interface ComposerMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
   displayContent?: string;
   questions?: ClarifyQuestion[];
+  sources?: ComposerSource[];
+}
+
+export type RefineReason = "assumption" | "brand" | "portion";
+
+export interface RefineQuestion {
+  id: string;
+  question: string;
+  reason: RefineReason;
+  ingredientName?: string;
+  options: { label: string }[];
+  allowCustom: boolean;
+}
+
+export interface RefineAnswer {
+  question: string;
+  answer: string;
+}
+
+export interface RefineResponse {
+  questions: RefineQuestion[];
+}
+
+export interface SearchResponse {
+  draft: {
+    title: string;
+    ingredients: Ingredient[];
+    macros: MacroSnapshot;
+    assumptions: Assumption[];
+  };
+  sources: ComposerSource[];
+  usedSearch: boolean;
 }
 
 export interface ParseResponse {

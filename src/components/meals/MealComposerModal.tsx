@@ -1,13 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import {
-  CalendarDays,
-  Check,
-  Loader2,
-  Utensils,
-  X,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CalendarDays, Check, Loader2, Utensils, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -20,11 +14,14 @@ import {
 import { cn } from "@/lib/utils";
 
 import { ComposerChat } from "./ComposerChat";
+import { ComposerMacrosCheck } from "./ComposerMacrosCheck";
 import { ComposerPreviewCard } from "./ComposerPreviewCard";
+import { ComposerRefinePanel } from "./ComposerRefinePanel";
 import {
   SLOT_LABELS,
   type ComposerDraft,
   type MealComposerModalProps,
+  type MealEntryView,
 } from "./types";
 import { useMealComposer } from "./useMealComposer";
 
@@ -53,9 +50,28 @@ function MealComposerContent({
   onCommitted,
 }: Omit<MealComposerModalProps, "open">) {
   const composer = useMealComposer({ date, slot, initialDraft, editingId });
-  const [initialSignature] = useState(() =>
-    draftSignature(composer.draft),
-  );
+  const [initialSignature] = useState(() => draftSignature(composer.draft));
+  const wasRefineActiveRef = useRef(false);
+
+  useEffect(() => {
+    const wasActive = wasRefineActiveRef.current;
+    wasRefineActiveRef.current = composer.refineActive;
+
+    if (composer.refineActive && !wasActive) {
+      const panel = document.querySelector<HTMLElement>("[data-refine-panel]");
+      const firstOption = panel?.querySelector<HTMLElement>(
+        "[data-refine-option]",
+      );
+      (firstOption ?? panel)?.focus({ preventScroll: true });
+      return;
+    }
+
+    if (!composer.refineActive && wasActive && composer.macroCheckVisible) {
+      document
+        .querySelector<HTMLElement>("[data-macro-check]")
+        ?.focus({ preventScroll: true });
+    }
+  }, [composer.refineActive, composer.macroCheckVisible]);
 
   const isEditing = Boolean(editingId);
   const isPlanned = composer.draft.completed === false;
@@ -66,7 +82,7 @@ function MealComposerContent({
     composer.draft.title.trim().length > 0 ||
     composer.draft.ingredients.length > 0;
   const canCommit =
-    !composer.isSaving &&
+    !composer.isBusy &&
     composer.draft.title.trim().length > 0 &&
     composer.draft.ingredients.length > 0;
   const editingClean = isEditing && !hasChanges;
@@ -84,6 +100,22 @@ function MealComposerContent({
     [composer],
   );
 
+  const notifyCommitted = useCallback(
+    (saved: MealEntryView) => {
+      const slotLabel = SLOT_LABELS[saved.slot].toLowerCase();
+      toast.success(
+        isEditing
+          ? "Meal updated"
+          : saved.completed
+            ? `Logged to ${slotLabel}`
+            : `Planned for ${slotLabel}`,
+      );
+      onCommitted?.(saved);
+      onClose();
+    },
+    [isEditing, onClose, onCommitted],
+  );
+
   const handleCommit = useCallback(
     async (overrideCompleted?: boolean) => {
       if (isEditing && !hasChanges) {
@@ -91,20 +123,42 @@ function MealComposerContent({
         return;
       }
       const saved = await composer.commit(overrideCompleted);
-      if (saved) {
-        const slotLabel = SLOT_LABELS[saved.slot].toLowerCase();
-        toast.success(
-          isEditing
-            ? "Meal updated"
-            : saved.completed
-              ? `Logged to ${slotLabel}`
-              : `Planned for ${slotLabel}`,
-        );
-        onCommitted?.(saved);
-        onClose();
-      }
+      if (saved) notifyCommitted(saved);
     },
-    [composer, hasChanges, isEditing, onClose, onCommitted],
+    [composer, hasChanges, isEditing, onClose, notifyCommitted],
+  );
+
+  const handleLooksRight = useCallback(async () => {
+    const saved = await composer.confirmAndCommit();
+    if (saved) notifyCommitted(saved);
+  }, [composer, notifyCommitted]);
+
+  const aboveInput = (
+    <>
+      {composer.macroCheckVisible && (
+        <ComposerMacrosCheck
+          isSaving={composer.isSaving}
+          disabled={
+            composer.isParsing ||
+            composer.isRefineLoading ||
+            composer.isSearching
+          }
+          onLooksRight={handleLooksRight}
+          onNotQuite={() => void composer.loadRefineQuestions()}
+        />
+      )}
+      {composer.refineActive && (
+        <ComposerRefinePanel
+          questions={composer.refineQuestions}
+          isLoading={composer.isRefineLoading}
+          isSearching={composer.isSearching}
+          error={composer.refineError}
+          onSubmit={composer.submitRefineAnswers}
+          onRetryLoad={composer.loadRefineQuestions}
+          onCancel={composer.cancelRefine}
+        />
+      )}
+    </>
   );
 
   return (
@@ -155,8 +209,12 @@ function MealComposerContent({
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:grid md:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)]">
         <div
           className={cn(
-            "order-1 shrink-0 overflow-y-auto overscroll-contain border-b border-border/60 bg-background [scrollbar-width:thin] md:order-2 md:h-full md:min-h-0 md:border-b-0 md:border-l md:overflow-y-auto",
-            hasContent ? "h-[56dvh]" : "h-auto",
+            "order-1 shrink-0 overflow-y-auto overscroll-contain border-b border-border/60 bg-popover [scrollbar-width:thin] md:order-2 md:h-full md:min-h-0 md:overflow-hidden md:border-b-0 md:border-l",
+            hasContent
+              ? composer.refineActive
+                ? "h-[26dvh]"
+                : "h-[56dvh]"
+              : "h-auto",
           )}
         >
           <ComposerPreviewCard
@@ -168,7 +226,7 @@ function MealComposerContent({
             onDraftChange={(patch) => composer.updateDraft(patch)}
             onDateChange={composer.setDate}
             onTimeChange={composer.setTime}
-            disabled={composer.isParsing || composer.isSaving}
+            disabled={composer.isBusy || composer.refineActive}
             isUpdating={composer.isParsing}
           />
         </div>
@@ -179,8 +237,10 @@ function MealComposerContent({
             recentEntries={composer.recentEntries}
             hasDraftContent={hasContent}
             isParsing={composer.isParsing}
+            disabled={composer.refineActive || composer.isSaving}
             error={composer.error}
             isEditingExisting={isEditing}
+            aboveInput={aboveInput}
             onSendMessage={handleSendMessage}
             onChooseRecent={handleChooseRecent}
           />
@@ -199,7 +259,7 @@ function MealComposerContent({
               <button
                 type="button"
                 aria-pressed={!isPlanned}
-                disabled={composer.isSaving}
+                disabled={composer.isBusy}
                 onClick={() => composer.setCompleted(true)}
                 className={cn(
                   "inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50 sm:px-3.5",
@@ -214,7 +274,7 @@ function MealComposerContent({
               <button
                 type="button"
                 aria-pressed={isPlanned}
-                disabled={composer.isSaving}
+                disabled={composer.isBusy}
                 onClick={() => composer.setCompleted(false)}
                 className={cn(
                   "inline-flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:opacity-50 sm:px-3.5",
@@ -229,42 +289,38 @@ function MealComposerContent({
             </div>
           </div>
 
-          <Button
-            type="button"
-            onClick={() => {
-              if (editingClean) {
-                onClose();
-              } else {
-                void handleCommit(isPlanned ? false : true);
-              }
-            }}
-            disabled={editingClean ? false : !canCommit}
-            className="h-10 min-w-0 flex-1 gap-2 rounded-full px-4 text-sm font-semibold sm:h-11 sm:flex-none sm:px-5"
-          >
-            {composer.isSaving ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-            ) : editingClean ? (
-              <Check className="size-4" aria-hidden="true" />
-            ) : isPlanned ? (
-              <CalendarDays className="size-4" aria-hidden="true" />
-            ) : (
-              <Check className="size-4" aria-hidden="true" />
-            )}
-            {editingClean
-              ? "Done"
-              : isEditing
-                ? `Save changes · ${composer.draft.macros.calories} kcal`
-                : `${isPlanned ? "Plan it" : "Ate it"} · ${composer.draft.macros.calories} kcal`}
-          </Button>
+          {!(composer.macroCheckVisible || composer.refineActive) && (
+            <Button
+              type="button"
+              onClick={() => {
+                if (editingClean) {
+                  onClose();
+                } else {
+                  void handleCommit(isPlanned ? false : true);
+                }
+              }}
+              disabled={editingClean ? false : !canCommit}
+              className="h-10 min-w-0 flex-1 gap-2 rounded-full px-4 text-sm font-semibold sm:h-11 sm:flex-none sm:px-5"
+            >
+              {composer.isSaving ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Check className="size-4" aria-hidden="true" />
+              )}
+              {editingClean
+                ? "Done"
+                : isEditing
+                  ? `Save changes · ${composer.draft.macros.calories} kcal`
+                  : `Save · ${composer.draft.macros.calories} kcal`}
+            </Button>
+          )}
         </div>
         <span role="status" aria-live="polite" className="sr-only">
           {composer.isSaving
             ? "Saving meal"
             : composer.isParsing
               ? "Updating meal"
-              : composer.error
-                ? composer.error
-                : ""}
+              : ""}
         </span>
       </div>
     </DialogContent>
