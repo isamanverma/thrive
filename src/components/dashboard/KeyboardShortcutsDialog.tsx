@@ -7,6 +7,7 @@ import {
   Eye,
   Keyboard,
   LayoutGrid,
+  Sparkles,
   X,
   Zap,
   type LucideIcon,
@@ -116,6 +117,29 @@ export const GENERAL_SHORTCUT_GROUPS: KeyboardShortcutGroup[] = [
   { title: "General", shortcuts: GENERAL_SHORTCUT_ITEMS },
 ];
 
+export const MIU_SHORTCUT_GROUPS: KeyboardShortcutGroup[] = [
+  {
+    title: "miu",
+    shortcuts: [
+      { keys: ["mod", "K"], label: "Open or close miu" },
+      { keys: ["↑", "↓"], label: "Move through results" },
+      { keys: ["Enter"], label: "Run a command or confirm" },
+      {
+        keys: ["Backspace"],
+        label: "Back to commands",
+        hint: "when input is empty",
+      },
+      { keys: ["Esc"], label: "Close miu" },
+      { keys: [">"], label: "Commands only", hint: "prefix" },
+      {
+        keys: ["?"],
+        label: "Ask miu",
+        hint: "prefix, e.g. ?what did I eat yesterday",
+      },
+    ],
+  },
+];
+
 export const DASHBOARD_SHORTCUT_GROUPS: KeyboardShortcutGroup[] = [
   {
     title: "Navigation",
@@ -169,6 +193,7 @@ function groupIcon(title: string): LucideIcon {
   if (normalized.includes("board") || normalized.includes("week")) {
     return CalendarDays;
   }
+  if (normalized.includes("miu")) return Sparkles;
   return Eye;
 }
 

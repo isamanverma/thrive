@@ -351,3 +351,40 @@ export async function callOpenCodeChat(
   }
   throw new LlmError("Model returned an empty response", 502);
 }
+
+/**
+ * Stream a plain-text chat completion from OpenCode. Yields text deltas as
+ * they arrive; errors are mapped to LlmError like callOpenCodeChat.
+ */
+export async function* streamOpenCodeChat(
+  messages: ChatMessage[],
+  options?: { timeoutMs?: number; maxTokens?: number },
+): AsyncGenerator<string, void, unknown> {
+  const { model } = getOpenCodeConfig();
+  const client = createOpenCodeClient({ timeoutMs: options?.timeoutMs });
+
+  let stream: AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>;
+  try {
+    stream = await client.chat.completions.create({
+      model,
+      messages: messages as OpenAI.Chat.Completions.ChatCompletionMessageParam[],
+      temperature: 0.3,
+      max_tokens: options?.maxTokens ?? 600,
+      reasoning_effort: "none",
+      stream: true,
+    });
+  } catch (error) {
+    throw mapOpenCodeError(error);
+  }
+
+  try {
+    for await (const chunk of stream) {
+      const content = chunk.choices?.[0]?.delta?.content;
+      if (typeof content === "string" && content) {
+        yield content;
+      }
+    }
+  } catch (error) {
+    throw mapOpenCodeError(error);
+  }
+}

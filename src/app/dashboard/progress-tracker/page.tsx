@@ -17,6 +17,7 @@ import {
   formatWeightValue,
 } from "@/lib/format";
 import { toLocalDateKey } from "@/lib/mealDate";
+import { MIU_DATA_CHANGED_EVENT } from "@/lib/miu/constants";
 import type { ProgressEntryView, ProgressOverview } from "@/lib/progress";
 import {
   fetchProgressOverview,
@@ -139,6 +140,15 @@ export default function ProgressTrackerPage() {
     () => load({ silent: true, force: true }),
     [load],
   );
+
+  useEffect(() => {
+    const onMiuDataChanged = () => {
+      void refresh();
+    };
+    window.addEventListener(MIU_DATA_CHANGED_EVENT, onMiuDataChanged);
+    return () =>
+      window.removeEventListener(MIU_DATA_CHANGED_EVENT, onMiuDataChanged);
+  }, [refresh]);
 
   const handleEntrySaved = useCallback(
     (entry: ProgressEntryView) => {

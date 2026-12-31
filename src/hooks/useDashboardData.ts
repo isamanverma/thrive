@@ -3,6 +3,8 @@
 import { logger } from "@/lib/logger";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { MIU_DATA_CHANGED_EVENT } from "@/lib/miu/constants";
+
 import { isLocalSlotAnchor, toLocalDateKey } from "@/lib/mealDate";
 import type { ExercisePlanItemView } from "@/lib/exercisePlans";
 import type {
@@ -342,6 +344,15 @@ export function useDashboardData(date: Date) {
   const refetch = useCallback(async () => {
     await fetchDashboard(false, { force: true });
   }, [fetchDashboard]);
+
+  useEffect(() => {
+    const onMiuDataChanged = () => {
+      void refetch();
+    };
+    window.addEventListener(MIU_DATA_CHANGED_EVENT, onMiuDataChanged);
+    return () =>
+      window.removeEventListener(MIU_DATA_CHANGED_EVENT, onMiuDataChanged);
+  }, [refetch]);
 
   const applySavedMeal = useCallback(
     (entry: MealEntryView) => {

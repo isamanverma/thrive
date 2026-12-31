@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { BlurFade } from "@/components/magicui/blur-fade";
 import { AccessibilitySection } from "@/components/dashboard/settings/AccessibilitySection";
 import { AccountSection } from "@/components/dashboard/settings/AccountSection";
+import { MiuSection } from "@/components/dashboard/settings/MiuSection";
 import { PreferencesSection } from "@/components/dashboard/settings/PreferencesSection";
 import { ProfileSection } from "@/components/dashboard/settings/ProfileSection";
 import { TargetsSection } from "@/components/dashboard/settings/TargetsSection";
@@ -680,6 +681,7 @@ export function SettingsView({ section }: { section: SettingsSection }) {
                 onToggleMealSlot={(slot) => void handleToggleMealSlot(slot)}
               />
             )}
+            {section === "miu" && <MiuSection />}
             {section === "account" && (
               <AccountSection
                 email={user.email}

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
   DASHBOARD_SHORTCUT_GROUPS,
@@ -9,10 +9,12 @@ import {
   GENERAL_SHORTCUT_GROUPS,
   KeyboardShortcutsDialog,
   MEAL_PLAN_SHORTCUT_GROUPS,
+  MIU_SHORTCUT_GROUPS,
   ONBOARDING_SHORTCUT_GROUPS,
   type KeyboardShortcutGroup,
 } from "@/components/dashboard/KeyboardShortcutsDialog";
 import { useShortcutsMenuShortcut } from "@/hooks/useShortcutsMenuShortcut";
+import { OPEN_SHORTCUTS_EVENT } from "@/lib/miu/constants";
 
 interface ShortcutsPageConfig {
   description: string;
@@ -79,14 +81,25 @@ export function AppShortcuts() {
 
   useShortcutsMenuShortcut({ onOpen: openMenu });
 
+  useEffect(() => {
+    const onOpenShortcuts = () => setOpen(true);
+    window.addEventListener(OPEN_SHORTCUTS_EVENT, onOpenShortcuts);
+    return () =>
+      window.removeEventListener(OPEN_SHORTCUTS_EVENT, onOpenShortcuts);
+  }, []);
+
+  const path = pathname ?? "";
   const { description, groups } = resolveShortcutsPage(pathname);
+  const showMiu =
+    path.startsWith("/dashboard") || path.startsWith("/admin");
+  const allGroups = showMiu ? [...groups, ...MIU_SHORTCUT_GROUPS] : groups;
 
   return (
     <KeyboardShortcutsDialog
       open={open}
       onOpenChange={setOpen}
       description={description}
-      groups={groups}
+      groups={allGroups}
     />
   );
 }

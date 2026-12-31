@@ -2,6 +2,7 @@ import {
   Accessibility,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Target,
   UserRound,
   type LucideIcon,
@@ -12,6 +13,7 @@ export type SettingsSection =
   | "targets"
   | "accessibility"
   | "preferences"
+  | "miu"
   | "account";
 
 export interface SettingsSectionMeta {
@@ -59,6 +61,15 @@ export const SETTINGS_SECTIONS: SettingsSectionMeta[] = [
     subtitle: "Appearance, planner and email reminders.",
     href: "/dashboard/settings/preferences",
     icon: SlidersHorizontal,
+    group: "App",
+  },
+  {
+    id: "miu",
+    label: "miu",
+    title: "miu",
+    subtitle: "Command palette, pill and device settings.",
+    href: "/dashboard/settings/miu",
+    icon: Sparkles,
     group: "App",
   },
   {

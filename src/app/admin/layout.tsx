@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
+import { MiuPalette } from "@/components/miu/MiuPalette";
 import {
   SidebarInset,
   SidebarProvider,
@@ -71,6 +72,7 @@ export default async function AdminLayout({
           </main>
         </SidebarInset>
       </SidebarProvider>
+      <MiuPalette isAdmin />
     </TooltipProvider>
   );
 }

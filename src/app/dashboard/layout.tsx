@@ -8,6 +8,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { AppSidebar } from "@/components/app-sidebar";
 import { MobileHeaderNotifications } from "@/components/dashboard/HeaderNotifications";
+import { MiuPalette } from "@/components/miu/MiuPalette";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import UserCheck from "@/components/UserCheck";
 import { PreferencesSync } from "@/components/preferences-sync";
@@ -59,6 +60,7 @@ export default async function DashboardLayout({
             </div>
           </SidebarInset>
         </SidebarProvider>
+        <MiuPalette isAdmin={isAdmin} />
       </TooltipProvider>
     </UserCheck>
   );

@@ -3,6 +3,8 @@
 import { logger } from "@/lib/logger";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { MIU_DATA_CHANGED_EVENT } from "@/lib/miu/constants";
+
 import { useUserPreferences } from "@/hooks/useUserPreferences";
 import { toLocalDateKey } from "@/lib/mealDate";
 import { MEAL_SLOT_OPTIONS } from "@/lib/profileOptions";
@@ -587,6 +589,15 @@ export function useMealPlanData() {
   const refresh = useCallback(async () => {
     await loadMeals({ preserveUI: true, force: true });
   }, [loadMeals]);
+
+  useEffect(() => {
+    const onMiuDataChanged = () => {
+      void refresh();
+    };
+    window.addEventListener(MIU_DATA_CHANGED_EVENT, onMiuDataChanged);
+    return () =>
+      window.removeEventListener(MIU_DATA_CHANGED_EVENT, onMiuDataChanged);
+  }, [refresh]);
 
   const revalidateSilently = useCallback(() => {
     void loadMeals({ preserveUI: true, silent: true, force: true });

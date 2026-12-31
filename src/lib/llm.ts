@@ -21,6 +21,7 @@ import { isDateKey } from "./mealDate";
 
 export {
   callOpenCodeChat,
+  streamOpenCodeChat,
   countAssistantTurns,
   createOpenCodeClient,
   DEFAULT_OPENCODE_BASE_URL,

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { logger } from "@/lib/logger";
+import { MIU_DATA_CHANGED_EVENT } from "@/lib/miu/constants";
 import type {
   ExerciseActivityPatch,
   ExerciseActivityView,
@@ -62,6 +63,15 @@ export function useExerciseActivities(range: ActivityRange | null) {
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  useEffect(() => {
+    const onMiuDataChanged = () => {
+      void load();
+    };
+    window.addEventListener(MIU_DATA_CHANGED_EVENT, onMiuDataChanged);
+    return () =>
+      window.removeEventListener(MIU_DATA_CHANGED_EVENT, onMiuDataChanged);
   }, [load]);
 
   const createActivity = useCallback(

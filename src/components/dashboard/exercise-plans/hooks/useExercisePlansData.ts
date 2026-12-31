@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { patchCachedExerciseCompletion } from "@/hooks/useDashboardData";
+import { MIU_DATA_CHANGED_EVENT } from "@/lib/miu/constants";
 import { logger } from "@/lib/logger";
 import { exerciseWeekKeys, normalizeExerciseDay } from "@/lib/exercisePlans";
 import { addDays } from "@/lib/mealDate";
@@ -250,6 +251,15 @@ export function useExercisePlansData(referenceDateKey?: string) {
   const refresh = useCallback(async (): Promise<void> => {
     await loadPlans({ preserveUI: true });
   }, [loadPlans]);
+
+  useEffect(() => {
+    const onMiuDataChanged = () => {
+      void refresh();
+    };
+    window.addEventListener(MIU_DATA_CHANGED_EVENT, onMiuDataChanged);
+    return () =>
+      window.removeEventListener(MIU_DATA_CHANGED_EVENT, onMiuDataChanged);
+  }, [refresh]);
 
   const createPlan = useCallback(
     async (draft: ExercisePlanDraft): Promise<ExercisePlanView | null> => {
