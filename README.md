@@ -5,6 +5,7 @@ AI meal logger and planner — describe what you ate in plain language (typed or
 ## Features
 
 - **Conversational meal logging** — text or browser voice input → structured preview card with ingredients, macros, assumptions, and 0–3 food-specific clarifying questions (with calorie deltas; zero when the meal is already clear) → save. Planned meals (`completed: false`) stay separate from eaten totals until marked eaten. Composer exposes an editable calorie receipt (ingredients, assumptions, macros) and editable meal title before saving; meal photos resolve lazily and can be refreshed.
+- **Macro check & web-grounded fixes** — after an estimate, “Looks right” confirms and saves in one click. “Not quite” asks 2–4 targeted questions about assumptions and brands/product types, then searches Google (or DuckDuckGo fallback) for nutrition evidence, updates ingredients/macros/assumptions, and shows source links before saving. Optional `GOOGLE_SEARCH_API_KEY` + `GOOGLE_CSE_ID` use Google Custom Search; otherwise keyless Google HTML → DuckDuckGo HTML fallback. Only meal/ingredient/brand text is queried — never names or emails.
 - **AI context & targets** — meal parsing receives diet preferences, goals, activity level, and daily targets; targets use Mifflin-St Jeor with the latest weigh-in (fallback profile starting weight) and onboarded sex.
 - **One weekly board — planned vs eaten** — Day and Multi-Day views (desktop defaults to the full week, phone to 3 days; honors week-start preference). Dated/timestamped `MealEntry` snapshots, grouped meal cards with automatic food artwork loaded lazily, drag-to-move cards (drop on the "Ate it ✓" strip to eat in that day/slot), duplicate/edit/toggle/delete actions, accessible Move-to menu, planning tools ("Plan like last week", copy day as planned, clear planned only), nutrition summary and weekly macro chart. Planned and eaten meals share the board, while eaten-only totals and planned kcal are shown separately.
 - **Calorie receipt** — tap kcal/assumptions on a meal (Dashboard, Meal Plans, Composer preview) to edit ingredient amounts/calories and assumptions with live recalculation; confirm to persist `reviewedAt` and switch estimated (dashed) to confirmed (solid) styling. Composer edits stay local until Save.
@@ -12,7 +13,7 @@ AI meal logger and planner — describe what you ate in plain language (typed or
 - **Progress & insights** — 8-week weight trend from logged weigh-ins, 30-day consistency dots and meal-logging streak, workout adherence, today's nutrition vs targets, and milestones.
 - **Profile, settings, data export** — Clerk auth, onboarding, week start/theme preferences, JSON export (profile, targets, progress, meals incl. `reviewedAt`, exercise plans + per-date completions).
 - **In-app notifications** — persisted notification feed (`/api/notifications`), unread badge, mark one/all read, triggers for welcome, 7-day streak, weigh-in milestones and completed plans; export includes read state.
-- **Email & scheduled jobs** — Resend-powered welcome, weekly recap, evening meal reminder (names planned meals) and weekly weigh-in nudge; Settings toggles + synced timezone; hourly `/api/cron/hourly` (protected by `CRON_SECRET`) with per-user local-time windows and idempotent dedupe via `EmailLog`; triggered by `.github/workflows/hourly-cron.yml` on GitHub Actions (because Vercel Hobby blocks hourly crons). Export includes email preferences + send log metadata. Without `RESEND_API_KEY`/`EMAIL_FROM`, sends are skipped safely.
+- **Email & scheduled jobs** — Resend-powered editorial, mascot-led welcome, weekly recap, evening meal reminder (names planned meals) and weekly weigh-in nudge emails (12 optimized poses in `public/email/mascots/`); Settings toggles + synced timezone; hourly `/api/cron/hourly` (protected by `CRON_SECRET`) with per-user local-time windows and idempotent dedupe via `EmailLog`; triggered by `.github/workflows/hourly-cron.yml` on GitHub Actions (because Vercel Hobby blocks hourly crons). Export includes email preferences + send log metadata. Without `RESEND_API_KEY`/`EMAIL_FROM`, sends are skipped safely.
 - **Application logging** — structured stdout logs (single-line JSON in production) with central email/token/secret scrubbing, plus curated DB logs in `app_logs` for important lifecycle events and failures only (onboarding/profile/export, meal save/content edits/deletes/parse failures, exercise plan/weight changes, email failures, notification failures, cron summaries/errors). Not UI clicks/slot moves/toggles/receipts. DB writes are fire-and-forget via `after()`, never block requests, and are pruned hourly (default 30-day retention / 100k row cap).
 
 ## Tech stack
@@ -37,7 +38,7 @@ AI meal logger and planner — describe what you ate in plain language (typed or
 npm install
 cp .env.local.example .env.local
 # fill in DATABASE_URL, Clerk keys, and OPENCODE_API_KEY / OPENCODE_MODEL
-# optional: RESEND_API_KEY, EMAIL_FROM, NEXT_PUBLIC_APP_URL, CRON_SECRET (see .env.local.example)
+# optional: RESEND_API_KEY, EMAIL_FROM, NEXT_PUBLIC_APP_URL, CRON_SECRET, GOOGLE_SEARCH_API_KEY + GOOGLE_CSE_ID (see .env.local.example)
 npx prisma generate
 npm run dev
 ```
@@ -46,7 +47,8 @@ Open http://localhost:3000.
 
 ### Email & cron notes
 - Emails use Resend (`RESEND_API_KEY`, `EMAIL_FROM`). If either is missing, sends are skipped with a log line and the app keeps working.
-- `NEXT_PUBLIC_APP_URL` is used for links/images in email templates; set it to the deployed URL in production.
+- `NEXT_PUBLIC_APP_URL` is used for links/images in email templates; set it to the deployed URL in production (verified sender in production: `Thrive <hello@thrive.isamanverma.me>`). Email templates use table layout, inline CSS, escaped content, and 12 optimized mascot PNGs under `public/email/mascots/` (served with immutable cache).
+- **Meal search notes:** `GOOGLE_SEARCH_API_KEY` and `GOOGLE_CSE_ID` are optional. If unset (or if the API returns nothing), search falls back to Google basic HTML and then DuckDuckGo HTML. Queries are short nutrition lookups; results/pages are fetched with timeouts, size caps and SSRF guards, and telemetry logs counts only — never queries, meal text or PII.
 - Hourly jobs live at `/api/cron/hourly` and require `Authorization: Bearer $CRON_SECRET`.
 - **Scheduling:** Vercel Hobby rejects crons more frequent than daily, so `.github/workflows/hourly-cron.yml` runs hourly on GitHub Actions and calls the production cron route. Add `CRON_SECRET` as a GitHub repository secret (same value as the Vercel env var); optionally set a repository variable `APP_URL` (defaults to `https://thrive.isamanverma.me`; trailing slashes are stripped by the workflow). On Vercel Pro you can switch to a `vercel.json` hourly cron instead.
 - Local check: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/hourly` (jobs only fire when a user's local time falls in the job windows: Monday 08–11 recap, 19–23 meal reminder, Sunday 09–13 weigh-in nudge; time windows tolerate delayed scheduler runs and dedupe makes them idempotent).
@@ -79,7 +81,7 @@ npm run build
 
 - **Live app:** https://thrive.isamanverma.me (Vercel project `isthrive`, Hobby plan).
 - **Deploy flow:** push to `main` → Vercel production build. No schema changes are shipped in UI-only phases; additive SQL in `prisma/sql/` is applied manually after a fresh backup (`npx prisma db execute --file <file> --schema prisma/schema.prisma`), followed by `npx prisma generate` and committing `src/generated/prisma/`.
-- **Vercel env (names only):** `DATABASE_URL`, Clerk keys, `OPENCODE_API_KEY` / `OPENCODE_MODEL` / `OPENAI_BASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, optional Upstash Redis vars, optional logging vars (`LOG_LEVEL`, `LOG_FORMAT`, `APP_LOG_DB`, `APP_LOG_RETENTION_DAYS`, `APP_LOG_MAX_ROWS`).
+- **Vercel env (names only):** `DATABASE_URL`, Clerk keys, `OPENCODE_API_KEY` / `OPENCODE_MODEL` / `OPENAI_BASE_URL`, `RESEND_API_KEY`, `EMAIL_FROM`, `NEXT_PUBLIC_APP_URL`, `CRON_SECRET`, optional `GOOGLE_SEARCH_API_KEY` / `GOOGLE_CSE_ID`, optional Upstash Redis vars, optional logging vars (`LOG_LEVEL`, `LOG_FORMAT`, `APP_LOG_DB`, `APP_LOG_RETENTION_DAYS`, `APP_LOG_MAX_ROWS`).
 - **Hourly jobs:** GitHub Actions workflow `.github/workflows/hourly-cron.yml` needs repository secret `CRON_SECRET`; optional repository variable `APP_URL` defaults to `https://thrive.isamanverma.me` (trailing slashes are stripped).
 
 ## Project docs

@@ -80,6 +80,14 @@ Run after any phase or before deploy. Check every item; note failures with date 
 - [x] `GET /api/users` / `POST /api/users` / `GET|PATCH /api/user` / `GET|PATCH /api/user/preferences` / `GET /api/user/export`
 - [x] All protected APIs return 401 unauthenticated; invalid bodies return 400; unknown ids 404; never expose `userId`/emails in errors/logs
 
+## Post-launch polish checks (pending user retest)
+
+- [ ] Composer: parse a meal → “Do these macros look right?” appears → “Looks right” saves in one click
+- [ ] Composer: “Not quite” → 2–4 assumption/brand questions → answer → “Search & update” → draft updates with source links → macro check returns → “Looks right” saves
+- [ ] Composer receipt: assumptions render full-width without right-edge clipping at desktop + 375px; edits clear “Confirmed” back to “Estimated”
+- [ ] Activity dialog: “Intensity” label + funnel slider works with mouse/touch/keyboard; rest days hide plan-choice toggle
+- [ ] Emails: welcome, weekly recap, planned + no-plan reminder, weigh-in nudge render with mascot poses and no clipping at mobile width
+
 ## Quality gates
 
 - [x] `npx tsc --noEmit` — clean

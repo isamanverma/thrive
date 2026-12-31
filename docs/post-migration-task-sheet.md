@@ -209,6 +209,17 @@
 
 ---
 
+## Phase 8 — Post-launch polish (2026-12-31, pending user UI check)
+
+- [x] **8.1** Redesigned all 4 transactional emails into editorial mascot-led layouts (`src/lib/emailLayout.ts` + `emailTemplates.ts`), using 12 optimized PNG8 mascot poses under `public/email/mascots/` (total email assets <100KB), escaped content, single-line subjects, mobile stacking.
+- [x] **8.2** Meal composer macro check + web-grounded refine: “Looks right” confirms and saves in one click; “Not quite” asks up to 4 assumption/brand questions (`/api/meals/refine`), searches Google (CSE or keyless HTML) with DuckDuckGo fallback via `/api/meals/search`, extracts nutrition evidence with timeouts/size caps/SSRF guards, updates draft with source links, and re-shows the macro check before saving. `reviewedAt` persists on meal create (`POST /api/meals`) and clears on edits/mode switch. Optional `GOOGLE_SEARCH_API_KEY` + `GOOGLE_CSE_ID` env documented.
+- [x] **8.3** Activity dialog: visible “Intensity” label + state, funnel-shaped gradient slider (`IntensityFunnelSlider`), hidden no-op plan choice on rest days, single footer action, scroll-safe body, 44px mobile targets.
+- [x] **8.4** Clean-UI pass: removed duplicate empty states/CTAs/descriptions across dashboard, progress, settings, onboarding, notifications, exercise header, composer footer/receipt/chat; fixed assumption grid clipping in narrow preview; condensed subheaders.
+- [x] **8.5** Verification: `npx tsc --noEmit`, `npm run lint`, `npm test` (53 suites / 739 tests), `npm run build` all pass; live search evidence smoke verified (Fage 2% Greek Yogurt 170g); rendered email previews checked at 600px/320px.
+- [ ] **8.6** User UI retest on local dev (composer macro check → Not quite → search → save; assumption layout; activity intensity funnel; emails) before commit/push.
+
+---
+
 ## Final definition of done
 
 - [x] Every page/action real (no fake data, no dead buttons, no "coming soon").
