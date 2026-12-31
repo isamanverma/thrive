@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import Image from "next/image";
 import {
   Activity,
@@ -37,6 +37,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { IntensityFunnelSlider } from "@/components/dashboard/IntensityFunnelSlider";
 import {
   ACTIVITY_DURATION_MAX,
   ACTIVITY_DURATION_MIN,
@@ -92,6 +93,8 @@ export function ExerciseActivityDialog({
 
   const targetDate = initialActivity?.date ?? dateKey;
   const isEditing = Boolean(initialActivity);
+  const showPlanChoice = hasScheduledExercises || isEditing;
+  const planHelperId = `activity-plan-helper-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
   useEffect(() => {
     if (!open) return;
@@ -114,12 +117,6 @@ export function ExerciseActivityDialog({
         : intensity === "vigorous"
           ? 3
           : 0;
-  const intensityFillClass =
-    intensityLevel === 1
-      ? "bg-emerald-500"
-      : intensityLevel === 2
-        ? "bg-amber-500"
-        : "bg-rose-500";
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving) return;
@@ -147,7 +144,7 @@ export function ExerciseActivityDialog({
         title: trimmed,
         durationMinutes: minutes,
         intensity,
-        replacesPlan,
+        replacesPlan: showPlanChoice ? replacesPlan : false,
       });
       onOpenChange(false);
     } catch (err) {
@@ -175,7 +172,7 @@ export function ExerciseActivityDialog({
           <button
             type="button"
             aria-label="Close"
-            className="absolute right-3.5 top-3.5 z-20 flex size-9 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:right-4 sm:top-4"
+            className="absolute right-2.5 top-2.5 z-20 flex size-11 items-center justify-center rounded-full border border-border/60 bg-background/80 text-muted-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:right-4 sm:top-4 sm:size-9"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -210,7 +207,7 @@ export function ExerciseActivityDialog({
           className="flex min-h-0 flex-1 flex-col"
           noValidate
         >
-          <div className="min-h-0 flex-1 space-y-4 px-5 py-5 sm:px-8 sm:py-6">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-5 sm:px-8 sm:py-6">
             <div className="relative">
               <Search
                 className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground"
@@ -241,7 +238,7 @@ export function ExerciseActivityDialog({
                     aria-pressed={active}
                     onClick={() => setTitle(item.name)}
                     className={cn(
-                      "flex h-9 min-w-0 items-center gap-2 rounded-xl border px-2.5 text-left text-xs font-medium transition-colors disabled:opacity-50",
+                      "flex h-11 min-w-0 items-center gap-2 rounded-xl border px-2.5 text-left text-xs font-medium transition-colors disabled:opacity-50 sm:h-9",
                       active
                         ? "border-primary/40 bg-primary/10 text-primary"
                         : "border-border/70 bg-muted/20 text-foreground hover:border-border hover:bg-muted/50",
@@ -260,8 +257,8 @@ export function ExerciseActivityDialog({
               })}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex h-12 shrink-0 items-center gap-1 rounded-2xl border border-border/70 bg-background pl-3.5 pr-1 transition-colors focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              <div className="flex h-12 shrink-0 items-center gap-1 rounded-2xl border border-border/70 bg-background pl-3 pr-1 transition-colors focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/40">
                 <Clock3
                   className="size-[18px] shrink-0 text-muted-foreground"
                   aria-hidden="true"
@@ -276,7 +273,7 @@ export function ExerciseActivityDialog({
                   value={duration}
                   onChange={(event) => setDuration(event.target.value)}
                   disabled={saving}
-                  className="h-full w-12 appearance-none bg-transparent pl-1.5 text-center text-sm font-semibold tabular-nums text-foreground outline-none sm:text-base [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                  className="h-full w-11 appearance-none bg-transparent pl-1.5 text-center text-sm font-semibold tabular-nums text-foreground outline-none sm:w-12 sm:text-base [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
                 <span className="text-xs font-medium text-muted-foreground">
                   min
@@ -287,7 +284,7 @@ export function ExerciseActivityDialog({
                       type="button"
                       disabled={saving}
                       aria-label="Choose duration"
-                      className="ml-1 flex size-9 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50"
+                      className="flex size-11 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:opacity-50 sm:size-9"
                     >
                       <ChevronDown className="size-4" aria-hidden="true" />
                     </button>
@@ -312,86 +309,68 @@ export function ExerciseActivityDialog({
                 </DropdownMenu>
               </div>
 
-              <div
-                title="Intensity (optional)"
-                className="flex h-12 min-w-[140px] flex-1 items-center rounded-2xl border border-border/70 bg-background px-4 transition-colors focus-within:border-primary focus-within:ring-[3px] focus-within:ring-primary/15"
-              >
-                <div className="relative flex h-5 w-full items-center">
-                  <div className="pointer-events-none h-3.5 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className={cn(
-                        "h-full rounded-full transition-all duration-200",
-                        intensityLevel > 0 && intensityFillClass,
-                      )}
-                      style={{
-                        width: `${(intensityLevel / 3) * 100}%`,
-                      }}
-                    />
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={3}
-                    step={1}
-                    value={intensityLevel}
-                    disabled={saving}
-                    aria-label="Intensity (optional): light, moderate, vigorous"
-                    aria-valuetext={
-                      intensity
-                        ? intensity.charAt(0).toUpperCase() + intensity.slice(1)
-                        : "None"
-                    }
-                    onChange={(event) =>
-                      setIntensity(
-                        INTENSITY_BY_LEVEL[Number(event.target.value)] ?? null,
-                      )
-                    }
-                    className="absolute inset-0 h-5 w-full cursor-pointer appearance-none bg-transparent outline-none disabled:cursor-not-allowed disabled:opacity-50 [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-border [&::-moz-range-thumb]:bg-background [&::-moz-range-track]:bg-transparent [&::-webkit-slider-runnable-track]:h-5 [&::-webkit-slider-runnable-track]:bg-transparent [&::-webkit-slider-thumb]:size-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-border [&::-webkit-slider-thumb]:bg-background [&::-webkit-slider-thumb]:shadow-[0_1px_4px_rgba(0,0,0,0.18)]"
-                  />
-                </div>
-              </div>
+              <IntensityFunnelSlider
+                level={intensityLevel}
+                disabled={saving}
+                onLevelChange={(level) =>
+                  setIntensity(INTENSITY_BY_LEVEL[level] ?? null)
+                }
+              />
             </div>
 
-            <div
-              role="radiogroup"
-              aria-label="How this activity counts"
-              className="grid grid-cols-2 gap-1 rounded-2xl border border-border/70 bg-muted/30 p-1"
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={replacesPlan}
-                disabled={saving}
-                onClick={() => setReplacesPlan(true)}
-                title="Unfinished exercises are skipped; completed ones stay done."
-                className={cn(
-                  "flex h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold transition-all disabled:opacity-50",
-                  replacesPlan
-                    ? "bg-background text-foreground shadow-sm ring-1 ring-border/60"
-                    : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
-                )}
-              >
-                <RefreshCw className="size-4" aria-hidden="true" />
-                Instead of my plan
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!replacesPlan}
-                disabled={saving}
-                onClick={() => setReplacesPlan(false)}
-                title="Keep your scheduled exercises and log this in addition."
-                className={cn(
-                  "flex h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold transition-all disabled:opacity-50",
-                  !replacesPlan
-                    ? "bg-background text-foreground shadow-sm ring-1 ring-border/60"
-                    : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
-                )}
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                Extra activity
-              </button>
-            </div>
+            {showPlanChoice && (
+              <div>
+                <div
+                  role="radiogroup"
+                  aria-label="How this activity counts"
+                  aria-describedby={planHelperId}
+                  className="grid grid-cols-2 gap-1 rounded-2xl border border-border/70 bg-muted/30 p-1"
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={replacesPlan}
+                    disabled={saving}
+                    onClick={() => setReplacesPlan(true)}
+                    title="Unfinished exercises are skipped; completed ones stay done."
+                    className={cn(
+                      "flex h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold transition-all disabled:opacity-50",
+                      replacesPlan
+                        ? "bg-background text-foreground shadow-sm ring-1 ring-border/60"
+                        : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
+                    )}
+                  >
+                    <RefreshCw className="size-4" aria-hidden="true" />
+                    Instead of my plan
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!replacesPlan}
+                    disabled={saving}
+                    onClick={() => setReplacesPlan(false)}
+                    title="Keep your scheduled exercises and log this in addition."
+                    className={cn(
+                      "flex h-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold transition-all disabled:opacity-50",
+                      !replacesPlan
+                        ? "bg-background text-foreground shadow-sm ring-1 ring-border/60"
+                        : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
+                    )}
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    Extra activity
+                  </button>
+                </div>
+                <p
+                  id={planHelperId}
+                  className="mt-1.5 px-1 text-[11px] leading-snug text-muted-foreground"
+                >
+                  {replacesPlan
+                    ? "Unfinished plan exercises are skipped."
+                    : "Added on top of your plan."}
+                </p>
+              </div>
+            )}
 
             {error && (
               <p
@@ -403,16 +382,7 @@ export function ExerciseActivityDialog({
             )}
           </div>
 
-          <DialogFooter className="shrink-0 border-t border-border/60 bg-muted/20 px-5 py-4 sm:px-8 sm:py-5">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 rounded-full px-5"
-              disabled={saving}
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
+          <DialogFooter className="flex-row justify-end border-t border-border/60 bg-muted/20 px-5 py-4 sm:px-8 sm:py-5">
             <Button
               type="submit"
               className="h-11 rounded-full px-6"
