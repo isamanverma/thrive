@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Moon, Sun } from "lucide-react"
 import { flushSync } from "react-dom"
 
+import { shouldReduceMotion } from "@/lib/accessibilityPreferences"
 import { cn } from "@/lib/utils"
 
 export type TransitionVariant =
@@ -239,9 +240,7 @@ export const AnimatedThemeToggler = ({
     }
 
     const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      typeof window !== "undefined" && shouldReduceMotion()
 
     // innerWidth/innerHeight (not visualViewport): percentages must resolve
     // against the snapshot reference box, which includes classic scrollbars.

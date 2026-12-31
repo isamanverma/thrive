@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 import {
+  DEFAULT_ACCESSIBILITY_PREFERENCES,
+  isTextSizeOption,
+} from "@/lib/accessibilityPreferences";
+import {
   MEAL_SLOT_OPTIONS,
   isMealSlotOption,
   normalizeMealSlots,
@@ -81,6 +85,11 @@ export async function PATCH(request: Request) {
     emailRecap,
     emailReminders,
     mealSlots,
+    textSize,
+    highContrast,
+    reduceMotion,
+    underlineLinks,
+    strongFocus,
   } = body;
   const updates: {
     weekStartDay?: number;
@@ -90,6 +99,11 @@ export async function PATCH(request: Request) {
     emailRecap?: boolean;
     emailReminders?: boolean;
     mealSlots?: string;
+    textSize?: string;
+    highContrast?: boolean;
+    reduceMotion?: boolean;
+    underlineLinks?: boolean;
+    strongFocus?: boolean;
   } = {};
 
   if (weekStartDay !== undefined) {
@@ -182,6 +196,38 @@ export async function PATCH(request: Request) {
     updates.mealSlots = parseMealSlots(mealSlots).join(",");
   }
 
+  if (textSize !== undefined) {
+    if (!isTextSizeOption(textSize)) {
+      return NextResponse.json(
+        { error: "Text size must be one of: default, large, xlarge." },
+        { status: 400 },
+      );
+    }
+    updates.textSize = textSize;
+  }
+
+  const booleanFields: Array<
+    [
+      "highContrast" | "reduceMotion" | "underlineLinks" | "strongFocus",
+      unknown,
+    ]
+  > = [
+    ["highContrast", highContrast],
+    ["reduceMotion", reduceMotion],
+    ["underlineLinks", underlineLinks],
+    ["strongFocus", strongFocus],
+  ];
+  for (const [key, value] of booleanFields) {
+    if (value === undefined) continue;
+    if (typeof value !== "boolean") {
+      return NextResponse.json(
+        { error: `${key} must be a boolean.` },
+        { status: 400 },
+      );
+    }
+    updates[key] = value;
+  }
+
   try {
     const user = await ensureUserForClerk(clerkId);
 
@@ -197,6 +243,20 @@ export async function PATCH(request: Request) {
         emailRecap: updates.emailRecap ?? true,
         emailReminders: updates.emailReminders ?? true,
         mealSlots: updates.mealSlots ?? MEAL_SLOT_OPTIONS.join(","),
+        textSize:
+          updates.textSize ?? DEFAULT_ACCESSIBILITY_PREFERENCES.textSize,
+        highContrast:
+          updates.highContrast ??
+          DEFAULT_ACCESSIBILITY_PREFERENCES.highContrast,
+        reduceMotion:
+          updates.reduceMotion ??
+          DEFAULT_ACCESSIBILITY_PREFERENCES.reduceMotion,
+        underlineLinks:
+          updates.underlineLinks ??
+          DEFAULT_ACCESSIBILITY_PREFERENCES.underlineLinks,
+        strongFocus:
+          updates.strongFocus ??
+          DEFAULT_ACCESSIBILITY_PREFERENCES.strongFocus,
       },
     });
     await invalidateUserCache(user.id);

@@ -5,6 +5,7 @@ import { motion, useReducedMotion, useScroll, useTransform } from "motion/react"
 import { Award, Flame, TrendingDown } from "lucide-react";
 
 import Reveal from "@/components/landing/Reveal";
+import { shouldReduceMotion } from "@/lib/accessibilityPreferences";
 
 const weeks = ["Wk 1", "Wk 2", "Wk 3", "Wk 4", "Wk 5", "Wk 6", "Wk 7", "Wk 8"];
 const weightValues = [74.2, 73.9, 74.1, 73.5, 73.1, 72.8, 72.5, 72.2];
@@ -61,8 +62,7 @@ export default function ProgressSection() {
 
   useEffect(() => {
     if (
-      /HeadlessChrome/i.test(navigator.userAgent) ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      /HeadlessChrome/i.test(navigator.userAgent) || shouldReduceMotion()
     ) {
       const id = window.setTimeout(() => setStillCapture(true), 0);
       return () => window.clearTimeout(id);

@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useTheme } from "next-themes";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
+import {
+  applyAccessibilityPreferencesToDocument,
+  writeStoredAccessibilityPreferences,
+  type AccessibilityPreferences,
+} from "@/lib/accessibilityPreferences";
 
 /**
  * Applies the theme saved in UserPreference to next-themes once preferences
@@ -13,6 +18,28 @@ export function PreferencesSync() {
   const { setTheme } = useTheme();
   const lastApplied = useRef<string | null>(null);
   const timezoneChecked = useRef(false);
+  const accessibility = useMemo<AccessibilityPreferences>(
+    () => ({
+      textSize: preferences.textSize,
+      highContrast: preferences.highContrast,
+      reduceMotion: preferences.reduceMotion,
+      underlineLinks: preferences.underlineLinks,
+      strongFocus: preferences.strongFocus,
+    }),
+    [
+      preferences.textSize,
+      preferences.highContrast,
+      preferences.reduceMotion,
+      preferences.underlineLinks,
+      preferences.strongFocus,
+    ],
+  );
+
+  useEffect(() => {
+    if (isLoading) return;
+    applyAccessibilityPreferencesToDocument(accessibility);
+    writeStoredAccessibilityPreferences(accessibility);
+  }, [isLoading, accessibility]);
 
   useEffect(() => {
     if (isLoading) return;

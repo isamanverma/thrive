@@ -305,6 +305,11 @@ describe("GET/PATCH /api/user/preferences", () => {
     dayCount: 7,
     theme: "system",
     mealSlots: "breakfast,lunch,snack,dinner",
+    textSize: "default",
+    highContrast: false,
+    reduceMotion: false,
+    underlineLinks: false,
+    strongFocus: false,
   };
 
   beforeEach(() => {
@@ -331,6 +336,11 @@ describe("GET/PATCH /api/user/preferences", () => {
       "snack",
       "dinner",
     ]);
+    expect(data.textSize).toBe("default");
+    expect(data.highContrast).toBe(false);
+    expect(data.reduceMotion).toBe(false);
+    expect(data.underlineLinks).toBe(false);
+    expect(data.strongFocus).toBe(false);
     expect(mockInvalidateUserCache).not.toHaveBeenCalled();
   });
 
@@ -358,6 +368,27 @@ describe("GET/PATCH /api/user/preferences", () => {
       jsonRequest({ mealSlots: "breakfast,lunch" }),
     );
     expect(badMealSlotsType.status).toBe(400);
+
+    const badTextSize = await patchPreferences(
+      jsonRequest({ textSize: "huge" }),
+    );
+    expect(badTextSize.status).toBe(400);
+    expect(await badTextSize.json()).toEqual({
+      error: "Text size must be one of: default, large, xlarge.",
+    });
+
+    const badContrast = await patchPreferences(
+      jsonRequest({ highContrast: "yes" }),
+    );
+    expect(badContrast.status).toBe(400);
+    expect(await badContrast.json()).toEqual({
+      error: "highContrast must be a boolean.",
+    });
+
+    const badMotion = await patchPreferences(
+      jsonRequest({ reduceMotion: 1 }),
+    );
+    expect(badMotion.status).toBe(400);
     expect(mockPrisma.userPreference.upsert).not.toHaveBeenCalled();
   });
 
@@ -388,6 +419,11 @@ describe("GET/PATCH /api/user/preferences", () => {
         emailRecap: true,
         emailReminders: true,
         mealSlots: "lunch,dinner",
+        textSize: "default",
+        highContrast: false,
+        reduceMotion: false,
+        underlineLinks: false,
+        strongFocus: false,
       },
     });
     const data = await res.json();
@@ -442,12 +478,95 @@ describe("GET/PATCH /api/user/preferences", () => {
         emailRecap: false,
         emailReminders: false,
         mealSlots: "breakfast,lunch,snack,dinner",
+        textSize: "default",
+        highContrast: false,
+        reduceMotion: false,
+        underlineLinks: false,
+        strongFocus: false,
       },
     });
     const data = await res.json();
     expect(data.timezone).toBe("Asia/Kolkata");
     expect(data.emailRecap).toBe(false);
     expect(data.emailReminders).toBe(false);
+  });
+
+  it("saves accessibility preferences and reset defaults", async () => {
+    const res = await patchPreferences(
+      jsonRequest({
+        textSize: "xlarge",
+        highContrast: true,
+        reduceMotion: true,
+        underlineLinks: true,
+        strongFocus: true,
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(mockPrisma.userPreference.upsert).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      update: {
+        textSize: "xlarge",
+        highContrast: true,
+        reduceMotion: true,
+        underlineLinks: true,
+        strongFocus: true,
+      },
+      create: {
+        userId: "user-1",
+        weekStartDay: 1,
+        dayCount: 7,
+        theme: "system",
+        timezone: "UTC",
+        emailRecap: true,
+        emailReminders: true,
+        mealSlots: "breakfast,lunch,snack,dinner",
+        textSize: "xlarge",
+        highContrast: true,
+        reduceMotion: true,
+        underlineLinks: true,
+        strongFocus: true,
+      },
+    });
+    const data = await res.json();
+    expect(data.textSize).toBe("xlarge");
+    expect(data.highContrast).toBe(true);
+    expect(data.reduceMotion).toBe(true);
+    expect(data.underlineLinks).toBe(true);
+    expect(data.strongFocus).toBe(true);
+    expect(mockInvalidateUserCache).toHaveBeenCalledWith("user-1");
+
+    jest.clearAllMocks();
+    mockAuth.mockResolvedValue({ userId: "test-user" });
+    mockPrisma.user.findUnique.mockResolvedValue(baseUser);
+    mockPrisma.userPreference.upsert.mockImplementation(
+      async ({ update, create }: any) => ({
+        ...prefs,
+        ...create,
+        ...update,
+      }),
+    );
+
+    const reset = await patchPreferences(
+      jsonRequest({
+        textSize: "default",
+        highContrast: false,
+        reduceMotion: false,
+        underlineLinks: false,
+        strongFocus: false,
+      }),
+    );
+    expect(reset.status).toBe(200);
+    expect(mockPrisma.userPreference.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: {
+          textSize: "default",
+          highContrast: false,
+          reduceMotion: false,
+          underlineLinks: false,
+          strongFocus: false,
+        },
+      }),
+    );
   });
 });
 
@@ -507,6 +626,11 @@ describe("GET /api/user/export", () => {
       dayCount: 7,
       theme: "dark",
       mealSlots: ["breakfast", "lunch", "snack", "dinner"],
+      textSize: "default",
+      highContrast: false,
+      reduceMotion: false,
+      underlineLinks: false,
+      strongFocus: false,
     });
     expect(data.mealEntries).toHaveLength(1);
     expect(data.mealEntries[0].title).toBe("Oats");
@@ -553,6 +677,11 @@ describe("GET /api/user/export", () => {
       timezone: "Asia/Kolkata",
       emailRecap: false,
       emailReminders: true,
+      textSize: "large",
+      highContrast: true,
+      reduceMotion: true,
+      underlineLinks: false,
+      strongFocus: true,
     });
     mockPrisma.emailLog.findMany.mockResolvedValueOnce([
       {
@@ -575,6 +704,11 @@ describe("GET /api/user/export", () => {
       emailRecap: false,
       emailReminders: true,
       mealSlots: ["breakfast", "lunch", "snack", "dinner"],
+      textSize: "large",
+      highContrast: true,
+      reduceMotion: true,
+      underlineLinks: false,
+      strongFocus: true,
     });
     expect(data.emailLogs).toEqual([
       {

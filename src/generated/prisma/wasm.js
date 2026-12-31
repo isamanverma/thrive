@@ -229,6 +229,11 @@ exports.Prisma.UserPreferenceScalarFieldEnum = {
   emailRecap: 'emailRecap',
   emailReminders: 'emailReminders',
   mealSlots: 'mealSlots',
+  textSize: 'textSize',
+  highContrast: 'highContrast',
+  reduceMotion: 'reduceMotion',
+  underlineLinks: 'underlineLinks',
+  strongFocus: 'strongFocus',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 };

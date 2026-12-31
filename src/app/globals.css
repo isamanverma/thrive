@@ -334,3 +334,226 @@ html[data-magicui-theme-vt="active"]::view-transition-new(root) {
     height: 0;
   }
 }
+
+/* ── Accessibility preferences ───────────────────────────── */
+
+html {
+  --a11y-text-scale: 1;
+  --a11y-focus-ring: oklch(0.45 0.17 255);
+}
+
+html.dark {
+  --a11y-focus-ring: oklch(0.82 0.11 245);
+}
+
+html[data-text-size="large"] {
+  --a11y-text-scale: 1.125;
+}
+
+html[data-text-size="xlarge"] {
+  --a11y-text-scale: 1.25;
+}
+
+/* Tailwind type tokens scale without changing layout spacing. */
+html[data-text-size] {
+  --text-xs: calc(0.75rem * var(--a11y-text-scale));
+  --text-sm: calc(0.875rem * var(--a11y-text-scale));
+  --text-base: calc(1rem * var(--a11y-text-scale));
+  --text-lg: calc(1.125rem * var(--a11y-text-scale));
+  --text-xl: calc(1.25rem * var(--a11y-text-scale));
+  --text-2xl: calc(1.5rem * var(--a11y-text-scale));
+  --text-3xl: calc(1.875rem * var(--a11y-text-scale));
+  --text-4xl: calc(2.25rem * var(--a11y-text-scale));
+  --text-5xl: calc(3rem * var(--a11y-text-scale));
+  --text-6xl: calc(3.75rem * var(--a11y-text-scale));
+  --text-7xl: calc(4.5rem * var(--a11y-text-scale));
+  --text-8xl: calc(6rem * var(--a11y-text-scale));
+  --text-9xl: calc(8rem * var(--a11y-text-scale));
+}
+
+/* Explicit pixel/rem sizes used in the UI also follow the preference. */
+html[data-text-size] [class~="text-[8px]"] {
+  font-size: calc(8px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[9px]"] {
+  font-size: calc(9px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[9.5px]"] {
+  font-size: calc(9.5px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[10px]"] {
+  font-size: calc(10px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[10.5px]"] {
+  font-size: calc(10.5px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[11px]"] {
+  font-size: calc(11px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[11.5px]"] {
+  font-size: calc(11.5px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[12px]"] {
+  font-size: calc(12px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[12.5px]"] {
+  font-size: calc(12.5px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[13px]"] {
+  font-size: calc(13px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[13.5px]"] {
+  font-size: calc(13.5px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[14px]"] {
+  font-size: calc(14px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[15px]"] {
+  font-size: calc(15px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[16px]"] {
+  font-size: calc(16px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[26px]"] {
+  font-size: calc(26px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[28px]"] {
+  font-size: calc(28px * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[0.75rem]"] {
+  font-size: calc(0.75rem * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[0.8rem]"] {
+  font-size: calc(0.8rem * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[1.05rem]"] {
+  font-size: calc(1.05rem * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[1.9rem]"] {
+  font-size: calc(1.9rem * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[2.05rem]"] {
+  font-size: calc(2.05rem * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[3.35rem]"] {
+  font-size: calc(3.35rem * var(--a11y-text-scale));
+}
+html[data-text-size] [class~="text-[clamp(2.25rem,6vw,4rem)]"] {
+  font-size: clamp(
+    calc(2.25rem * var(--a11y-text-scale)),
+    6vw,
+    calc(4rem * var(--a11y-text-scale))
+  );
+}
+html[data-text-size] [class~="!text-[11px]"] {
+  font-size: calc(11px * var(--a11y-text-scale)) !important;
+}
+
+/* High contrast: stronger text, surface and border separation in both themes. */
+html[data-contrast="high"] {
+  --background: #ffffff;
+  --foreground: #111111;
+  --card: #ffffff;
+  --card-foreground: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  --primary: #9a3412;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f1f1;
+  --secondary-foreground: #111111;
+  --muted: #f1f1f1;
+  --muted-foreground: #454545;
+  --accent: #ffedd5;
+  --accent-foreground: #111111;
+  --destructive: #b91c1c;
+  --border: #737373;
+  --input: #525252;
+  --ring: #111111;
+  --chart-1: #9a3412;
+  --chart-2: #1d4ed8;
+  --chart-3: #15803d;
+  --chart-4: #a16207;
+  --chart-5: #7e22ce;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #111111;
+  --sidebar-primary: #9a3412;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffedd5;
+  --sidebar-accent-foreground: #111111;
+  --sidebar-border: #737373;
+  --sidebar-ring: #111111;
+  --a11y-focus-ring: #111111;
+}
+
+html.dark[data-contrast="high"] {
+  --background: #050505;
+  --foreground: #ffffff;
+  --card: #141414;
+  --card-foreground: #ffffff;
+  --popover: #141414;
+  --popover-foreground: #ffffff;
+  --primary: #fb923c;
+  --primary-foreground: #1a0a00;
+  --secondary: #262626;
+  --secondary-foreground: #ffffff;
+  --muted: #262626;
+  --muted-foreground: #e5e5e5;
+  --accent: #3a2a1e;
+  --accent-foreground: #ffffff;
+  --destructive: #f87171;
+  --border: #a3a3a3;
+  --input: #a3a3a3;
+  --ring: #ffffff;
+  --chart-1: #fdba74;
+  --chart-2: #93c5fd;
+  --chart-3: #86efac;
+  --chart-4: #fde047;
+  --chart-5: #d8b4fe;
+  --sidebar: #050505;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #fb923c;
+  --sidebar-primary-foreground: #1a0a00;
+  --sidebar-accent: #3a2a1e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #a3a3a3;
+  --sidebar-ring: #ffffff;
+  --a11y-focus-ring: #ffffff;
+}
+
+/* Underline links in page content, but not button-styled links. */
+html[data-underline-links="true"]
+  main
+  a[href]:not([data-slot="button"]):not([role="button"]) {
+  text-decoration-line: underline;
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
+}
+
+/* Strong keyboard focus: thicker, high-contrast outline that clears surfaces. */
+html[data-strong-focus="true"]
+  :where(
+    a,
+    button,
+    [role="button"],
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
+  outline: 3px solid var(--a11y-focus-ring) !important;
+  outline-offset: 3px !important;
+}
+
+/* In-app reduced motion overrides animation/transition timing. */
+html[data-reduce-motion="true"],
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
+}

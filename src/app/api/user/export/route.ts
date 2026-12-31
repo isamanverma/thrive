@@ -1,4 +1,5 @@
 import { logAppEvent } from "@/lib/appLogs";
+import { normalizeAccessibilityPreferences } from "@/lib/accessibilityPreferences";
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
@@ -108,6 +109,7 @@ export async function GET() {
             emailRecap: preferences.emailRecap,
             emailReminders: preferences.emailReminders,
             mealSlots: normalizeMealSlots(preferences.mealSlots),
+            ...normalizeAccessibilityPreferences(preferences),
           }
         : null,
       progress: progress.map((row) => ({

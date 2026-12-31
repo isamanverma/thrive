@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useClerk } from "@clerk/nextjs";
 import Link from "next/link";
 import { AlertCircle, ArrowLeft } from "lucide-react";
@@ -8,6 +14,7 @@ import { useTheme } from "next-themes";
 import { toast } from "sonner";
 
 import { BlurFade } from "@/components/magicui/blur-fade";
+import { AccessibilitySection } from "@/components/dashboard/settings/AccessibilitySection";
 import { AccountSection } from "@/components/dashboard/settings/AccountSection";
 import { PreferencesSection } from "@/components/dashboard/settings/PreferencesSection";
 import { ProfileSection } from "@/components/dashboard/settings/ProfileSection";
@@ -34,6 +41,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { useUserPreferences } from "@/hooks/useUserPreferences";
+import {
+  DEFAULT_ACCESSIBILITY_PREFERENCES,
+  type AccessibilityPreferences,
+} from "@/lib/accessibilityPreferences";
 import {
   MEAL_SLOT_OPTIONS,
   THEME_OPTIONS,
@@ -196,6 +207,23 @@ export function SettingsView({ section }: { section: SettingsSection }) {
   const [weekStartDay, setWeekStartDay] = useState(preferences.weekStartDay);
   const [prefStatus, setPrefStatus] = useState<SaveStatus>("idle");
   const [prefError, setPrefError] = useState<string | null>(null);
+  const prefSaveSeq = useRef(0);
+  const accessibility = useMemo<AccessibilityPreferences>(
+    () => ({
+      textSize: preferences.textSize,
+      highContrast: preferences.highContrast,
+      reduceMotion: preferences.reduceMotion,
+      underlineLinks: preferences.underlineLinks,
+      strongFocus: preferences.strongFocus,
+    }),
+    [
+      preferences.textSize,
+      preferences.highContrast,
+      preferences.reduceMotion,
+      preferences.underlineLinks,
+      preferences.strongFocus,
+    ],
+  );
 
   const [mounted, setMounted] = useState(false);
   const [exportStatus, setExportStatus] = useState<SaveStatus>("idle");
@@ -443,13 +471,20 @@ export function SettingsView({ section }: { section: SettingsSection }) {
 
   const savePreference = async (
     updates: Parameters<typeof updatePreferences>[0],
+    options?: { successMessage?: string | null },
   ): Promise<boolean> => {
+    const seq = ++prefSaveSeq.current;
     setPrefStatus("saving");
     setPrefError(null);
     const ok = await updatePreferences(updates);
+    if (seq !== prefSaveSeq.current) return ok;
     if (ok) {
       setPrefStatus("saved");
-      toast.success("Preferences saved");
+      const message =
+        options?.successMessage === undefined
+          ? "Preferences saved"
+          : options.successMessage;
+      if (message) toast.success(message);
     } else {
       setPrefStatus("error");
       setPrefError("Failed to save");
@@ -487,6 +522,18 @@ export function SettingsView({ section }: { section: SettingsSection }) {
         );
     if (next.length === 0) return;
     await savePreference({ mealSlots: next });
+  };
+
+  const handleAccessibilityChange = (
+    updates: Partial<AccessibilityPreferences>,
+  ) => {
+    void savePreference(updates, { successMessage: null });
+  };
+
+  const handleResetAccessibility = () => {
+    void savePreference(DEFAULT_ACCESSIBILITY_PREFERENCES, {
+      successMessage: "Accessibility reset to defaults",
+    });
   };
 
   const handleExport = async () => {
@@ -605,6 +652,16 @@ export function SettingsView({ section }: { section: SettingsSection }) {
                 onUpdate={updateTargets}
                 onUseRecommendedValues={handleUseRecommendedValues}
                 onSubmit={(event) => void handleSaveTargets(event)}
+              />
+            )}
+            {section === "accessibility" && (
+              <AccessibilitySection
+                accessibility={accessibility}
+                disabled={preferencesLoading}
+                status={prefStatus}
+                error={prefError}
+                onChange={handleAccessibilityChange}
+                onReset={handleResetAccessibility}
               />
             )}
             {section === "preferences" && (

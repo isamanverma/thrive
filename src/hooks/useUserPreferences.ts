@@ -3,13 +3,18 @@
 import { logger } from "@/lib/logger";
 import { useCallback, useSyncExternalStore } from "react";
 import {
+  DEFAULT_ACCESSIBILITY_PREFERENCES,
+  normalizeAccessibilityPreferences,
+  type AccessibilityPreferences,
+} from "@/lib/accessibilityPreferences";
+import {
   MEAL_SLOT_OPTIONS,
   isThemeOption,
   normalizeMealSlots,
   type MealSlotOption,
 } from "@/lib/profileOptions";
 
-export interface UserPreferences {
+export interface UserPreferences extends AccessibilityPreferences {
   weekStartDay: number;
   theme: string;
   timezone: string;
@@ -25,6 +30,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   emailRecap: true,
   emailReminders: true,
   mealSlots: [...MEAL_SLOT_OPTIONS],
+  ...DEFAULT_ACCESSIBILITY_PREFERENCES,
 };
 
 const PREFS_CACHE_KEY = "user_prefs_cache";
@@ -78,6 +84,7 @@ function normalizePreferences(data: Partial<UserPreferences>): UserPreferences {
         ? data.emailReminders
         : DEFAULT_PREFERENCES.emailReminders,
     mealSlots: normalizeMealSlots(data.mealSlots),
+    ...normalizeAccessibilityPreferences(data),
   };
 }
 

@@ -1,6 +1,14 @@
 "use client";
 
-import { Bell, CalendarRange, Check, Monitor, Moon, Palette, Sun } from "lucide-react";
+import {
+  Bell,
+  CalendarRange,
+  Check,
+  Monitor,
+  Moon,
+  Palette,
+  Sun,
+} from "lucide-react";
 
 import type { UserPreferences } from "@/hooks/useUserPreferences";
 import {
@@ -13,92 +21,14 @@ import {
 import { cn } from "@/lib/utils";
 
 import { SegmentedControl } from "./SegmentedControl";
+import { SettingsCardHeader } from "./SettingsCardHeader";
+import { ToggleSwitch } from "./SettingsToggle";
 import { StatusMessage } from "./StatusMessage";
 import {
   SHORT_WEEKDAYS,
   WEEK_DAY_LABELS,
   type SaveStatus,
 } from "./profileForm";
-
-function CardHeader({
-  icon: Icon,
-  title,
-  description,
-}: {
-  icon: typeof Palette;
-  title: string;
-  description?: string;
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-        <Icon className="size-4" />
-      </span>
-      <div className="min-w-0">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        {description && (
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function ToggleSwitch({
-  checked,
-  label,
-  description,
-  disabled,
-  onToggle,
-}: {
-  checked: boolean;
-  label: string;
-  description: string;
-  disabled?: boolean;
-  onToggle: () => void;
-}) {
-  const descriptionId = `settings-pref-${label.toLowerCase().replace(/\s+/g, "-")}-desc`;
-  return (
-    <div className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
-      <div className="min-w-0">
-        <p className="text-sm font-medium text-foreground">{label}</p>
-        <p
-          id={descriptionId}
-          className="mt-0.5 text-xs leading-relaxed text-muted-foreground"
-        >
-          {description}
-        </p>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        aria-describedby={descriptionId}
-        disabled={disabled}
-        onClick={onToggle}
-        className="relative inline-flex h-10 w-12 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            "flex h-6 w-11 items-center rounded-full p-0.5 transition-colors",
-            checked ? "bg-primary" : "bg-muted",
-          )}
-        >
-          <span
-            className={cn(
-              "block size-5 rounded-full bg-background shadow-sm transition-transform duration-200",
-              checked ? "translate-x-5" : "translate-x-0",
-            )}
-          />
-        </span>
-      </button>
-    </div>
-  );
-}
 
 export function PreferencesSection({
   preferences,
@@ -130,7 +60,7 @@ export function PreferencesSection({
       </div>
 
       <section className="rounded-2xl border border-border/70 bg-card px-5 py-5 sm:px-6">
-        <CardHeader icon={Palette} title="Appearance" />
+        <SettingsCardHeader icon={Palette} title="Appearance" />
         <div className="mt-4">
           <p
             id="settings-theme-label"
@@ -165,7 +95,7 @@ export function PreferencesSection({
       </section>
 
       <section className="rounded-2xl border border-border/70 bg-card px-5 py-5 sm:px-6">
-        <CardHeader icon={CalendarRange} title="Planner" />
+        <SettingsCardHeader icon={CalendarRange} title="Planner" />
         <div className="mt-4 space-y-5">
           <div>
             <p
@@ -250,7 +180,7 @@ export function PreferencesSection({
       </section>
 
       <section className="rounded-2xl border border-border/70 bg-card px-5 py-5 sm:px-6">
-        <CardHeader icon={Bell} title="Notifications & email" />
+        <SettingsCardHeader icon={Bell} title="Notifications & email" />
         <div className="mt-4 divide-y divide-border/60">
           <ToggleSwitch
             checked={preferences.emailRecap}

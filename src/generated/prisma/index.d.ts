@@ -9394,6 +9394,11 @@ export namespace Prisma {
     emailRecap: boolean | null
     emailReminders: boolean | null
     mealSlots: string | null
+    textSize: string | null
+    highContrast: boolean | null
+    reduceMotion: boolean | null
+    underlineLinks: boolean | null
+    strongFocus: boolean | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -9408,6 +9413,11 @@ export namespace Prisma {
     emailRecap: boolean | null
     emailReminders: boolean | null
     mealSlots: string | null
+    textSize: string | null
+    highContrast: boolean | null
+    reduceMotion: boolean | null
+    underlineLinks: boolean | null
+    strongFocus: boolean | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -9422,6 +9432,11 @@ export namespace Prisma {
     emailRecap: number
     emailReminders: number
     mealSlots: number
+    textSize: number
+    highContrast: number
+    reduceMotion: number
+    underlineLinks: number
+    strongFocus: number
     createdAt: number
     updatedAt: number
     _all: number
@@ -9448,6 +9463,11 @@ export namespace Prisma {
     emailRecap?: true
     emailReminders?: true
     mealSlots?: true
+    textSize?: true
+    highContrast?: true
+    reduceMotion?: true
+    underlineLinks?: true
+    strongFocus?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -9462,6 +9482,11 @@ export namespace Prisma {
     emailRecap?: true
     emailReminders?: true
     mealSlots?: true
+    textSize?: true
+    highContrast?: true
+    reduceMotion?: true
+    underlineLinks?: true
+    strongFocus?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -9476,6 +9501,11 @@ export namespace Prisma {
     emailRecap?: true
     emailReminders?: true
     mealSlots?: true
+    textSize?: true
+    highContrast?: true
+    reduceMotion?: true
+    underlineLinks?: true
+    strongFocus?: true
     createdAt?: true
     updatedAt?: true
     _all?: true
@@ -9577,6 +9607,11 @@ export namespace Prisma {
     emailRecap: boolean
     emailReminders: boolean
     mealSlots: string
+    textSize: string
+    highContrast: boolean
+    reduceMotion: boolean
+    underlineLinks: boolean
+    strongFocus: boolean
     createdAt: Date
     updatedAt: Date
     _count: UserPreferenceCountAggregateOutputType | null
@@ -9610,6 +9645,11 @@ export namespace Prisma {
     emailRecap?: boolean
     emailReminders?: boolean
     mealSlots?: boolean
+    textSize?: boolean
+    highContrast?: boolean
+    reduceMotion?: boolean
+    underlineLinks?: boolean
+    strongFocus?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
@@ -9625,6 +9665,11 @@ export namespace Prisma {
     emailRecap?: boolean
     emailReminders?: boolean
     mealSlots?: boolean
+    textSize?: boolean
+    highContrast?: boolean
+    reduceMotion?: boolean
+    underlineLinks?: boolean
+    strongFocus?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
@@ -9640,6 +9685,11 @@ export namespace Prisma {
     emailRecap?: boolean
     emailReminders?: boolean
     mealSlots?: boolean
+    textSize?: boolean
+    highContrast?: boolean
+    reduceMotion?: boolean
+    underlineLinks?: boolean
+    strongFocus?: boolean
     createdAt?: boolean
     updatedAt?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
@@ -9655,11 +9705,16 @@ export namespace Prisma {
     emailRecap?: boolean
     emailReminders?: boolean
     mealSlots?: boolean
+    textSize?: boolean
+    highContrast?: boolean
+    reduceMotion?: boolean
+    underlineLinks?: boolean
+    strongFocus?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type UserPreferenceOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "weekStartDay" | "dayCount" | "theme" | "timezone" | "emailRecap" | "emailReminders" | "mealSlots" | "createdAt" | "updatedAt", ExtArgs["result"]["userPreference"]>
+  export type UserPreferenceOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "weekStartDay" | "dayCount" | "theme" | "timezone" | "emailRecap" | "emailReminders" | "mealSlots" | "textSize" | "highContrast" | "reduceMotion" | "underlineLinks" | "strongFocus" | "createdAt" | "updatedAt", ExtArgs["result"]["userPreference"]>
   export type UserPreferenceInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     user?: boolean | UserDefaultArgs<ExtArgs>
   }
@@ -9685,6 +9740,11 @@ export namespace Prisma {
       emailRecap: boolean
       emailReminders: boolean
       mealSlots: string
+      textSize: string
+      highContrast: boolean
+      reduceMotion: boolean
+      underlineLinks: boolean
+      strongFocus: boolean
       createdAt: Date
       updatedAt: Date
     }, ExtArgs["result"]["userPreference"]>
@@ -10120,6 +10180,11 @@ export namespace Prisma {
     readonly emailRecap: FieldRef<"UserPreference", 'Boolean'>
     readonly emailReminders: FieldRef<"UserPreference", 'Boolean'>
     readonly mealSlots: FieldRef<"UserPreference", 'String'>
+    readonly textSize: FieldRef<"UserPreference", 'String'>
+    readonly highContrast: FieldRef<"UserPreference", 'Boolean'>
+    readonly reduceMotion: FieldRef<"UserPreference", 'Boolean'>
+    readonly underlineLinks: FieldRef<"UserPreference", 'Boolean'>
+    readonly strongFocus: FieldRef<"UserPreference", 'Boolean'>
     readonly createdAt: FieldRef<"UserPreference", 'DateTime'>
     readonly updatedAt: FieldRef<"UserPreference", 'DateTime'>
   }
@@ -15100,6 +15165,11 @@ export namespace Prisma {
     emailRecap: 'emailRecap',
     emailReminders: 'emailReminders',
     mealSlots: 'mealSlots',
+    textSize: 'textSize',
+    highContrast: 'highContrast',
+    reduceMotion: 'reduceMotion',
+    underlineLinks: 'underlineLinks',
+    strongFocus: 'strongFocus',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
   };
@@ -15935,6 +16005,11 @@ export namespace Prisma {
     emailRecap?: BoolFilter<"UserPreference"> | boolean
     emailReminders?: BoolFilter<"UserPreference"> | boolean
     mealSlots?: StringFilter<"UserPreference"> | string
+    textSize?: StringFilter<"UserPreference"> | string
+    highContrast?: BoolFilter<"UserPreference"> | boolean
+    reduceMotion?: BoolFilter<"UserPreference"> | boolean
+    underlineLinks?: BoolFilter<"UserPreference"> | boolean
+    strongFocus?: BoolFilter<"UserPreference"> | boolean
     createdAt?: DateTimeFilter<"UserPreference"> | Date | string
     updatedAt?: DateTimeFilter<"UserPreference"> | Date | string
     user?: XOR<UserScalarRelationFilter, UserWhereInput>
@@ -15950,6 +16025,11 @@ export namespace Prisma {
     emailRecap?: SortOrder
     emailReminders?: SortOrder
     mealSlots?: SortOrder
+    textSize?: SortOrder
+    highContrast?: SortOrder
+    reduceMotion?: SortOrder
+    underlineLinks?: SortOrder
+    strongFocus?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     user?: UserOrderByWithRelationInput
@@ -15968,6 +16048,11 @@ export namespace Prisma {
     emailRecap?: BoolFilter<"UserPreference"> | boolean
     emailReminders?: BoolFilter<"UserPreference"> | boolean
     mealSlots?: StringFilter<"UserPreference"> | string
+    textSize?: StringFilter<"UserPreference"> | string
+    highContrast?: BoolFilter<"UserPreference"> | boolean
+    reduceMotion?: BoolFilter<"UserPreference"> | boolean
+    underlineLinks?: BoolFilter<"UserPreference"> | boolean
+    strongFocus?: BoolFilter<"UserPreference"> | boolean
     createdAt?: DateTimeFilter<"UserPreference"> | Date | string
     updatedAt?: DateTimeFilter<"UserPreference"> | Date | string
     user?: XOR<UserScalarRelationFilter, UserWhereInput>
@@ -15983,6 +16068,11 @@ export namespace Prisma {
     emailRecap?: SortOrder
     emailReminders?: SortOrder
     mealSlots?: SortOrder
+    textSize?: SortOrder
+    highContrast?: SortOrder
+    reduceMotion?: SortOrder
+    underlineLinks?: SortOrder
+    strongFocus?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
     _count?: UserPreferenceCountOrderByAggregateInput
@@ -16005,6 +16095,11 @@ export namespace Prisma {
     emailRecap?: BoolWithAggregatesFilter<"UserPreference"> | boolean
     emailReminders?: BoolWithAggregatesFilter<"UserPreference"> | boolean
     mealSlots?: StringWithAggregatesFilter<"UserPreference"> | string
+    textSize?: StringWithAggregatesFilter<"UserPreference"> | string
+    highContrast?: BoolWithAggregatesFilter<"UserPreference"> | boolean
+    reduceMotion?: BoolWithAggregatesFilter<"UserPreference"> | boolean
+    underlineLinks?: BoolWithAggregatesFilter<"UserPreference"> | boolean
+    strongFocus?: BoolWithAggregatesFilter<"UserPreference"> | boolean
     createdAt?: DateTimeWithAggregatesFilter<"UserPreference"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"UserPreference"> | Date | string
   }
@@ -17038,6 +17133,11 @@ export namespace Prisma {
     emailRecap?: boolean
     emailReminders?: boolean
     mealSlots?: string
+    textSize?: string
+    highContrast?: boolean
+    reduceMotion?: boolean
+    underlineLinks?: boolean
+    strongFocus?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
     user: UserCreateNestedOneWithoutPreferencesInput
@@ -17053,6 +17153,11 @@ export namespace Prisma {
     emailRecap?: boolean
     emailReminders?: boolean
     mealSlots?: string
+    textSize?: string
+    highContrast?: boolean
+    reduceMotion?: boolean
+    underlineLinks?: boolean
+    strongFocus?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -17066,6 +17171,11 @@ export namespace Prisma {
     emailRecap?: BoolFieldUpdateOperationsInput | boolean
     emailReminders?: BoolFieldUpdateOperationsInput | boolean
     mealSlots?: StringFieldUpdateOperationsInput | string
+    textSize?: StringFieldUpdateOperationsInput | string
+    highContrast?: BoolFieldUpdateOperationsInput | boolean
+    reduceMotion?: BoolFieldUpdateOperationsInput | boolean
+    underlineLinks?: BoolFieldUpdateOperationsInput | boolean
+    strongFocus?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     user?: UserUpdateOneRequiredWithoutPreferencesNestedInput
@@ -17081,6 +17191,11 @@ export namespace Prisma {
     emailRecap?: BoolFieldUpdateOperationsInput | boolean
     emailReminders?: BoolFieldUpdateOperationsInput | boolean
     mealSlots?: StringFieldUpdateOperationsInput | string
+    textSize?: StringFieldUpdateOperationsInput | string
+    highContrast?: BoolFieldUpdateOperationsInput | boolean
+    reduceMotion?: BoolFieldUpdateOperationsInput | boolean
+    underlineLinks?: BoolFieldUpdateOperationsInput | boolean
+    strongFocus?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -17095,6 +17210,11 @@ export namespace Prisma {
     emailRecap?: boolean
     emailReminders?: boolean
     mealSlots?: string
+    textSize?: string
+    highContrast?: boolean
+    reduceMotion?: boolean
+    underlineLinks?: boolean
+    strongFocus?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -17108,6 +17228,11 @@ export namespace Prisma {
     emailRecap?: BoolFieldUpdateOperationsInput | boolean
     emailReminders?: BoolFieldUpdateOperationsInput | boolean
     mealSlots?: StringFieldUpdateOperationsInput | string
+    textSize?: StringFieldUpdateOperationsInput | string
+    highContrast?: BoolFieldUpdateOperationsInput | boolean
+    reduceMotion?: BoolFieldUpdateOperationsInput | boolean
+    underlineLinks?: BoolFieldUpdateOperationsInput | boolean
+    strongFocus?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -17122,6 +17247,11 @@ export namespace Prisma {
     emailRecap?: BoolFieldUpdateOperationsInput | boolean
     emailReminders?: BoolFieldUpdateOperationsInput | boolean
     mealSlots?: StringFieldUpdateOperationsInput | string
+    textSize?: StringFieldUpdateOperationsInput | string
+    highContrast?: BoolFieldUpdateOperationsInput | boolean
+    reduceMotion?: BoolFieldUpdateOperationsInput | boolean
+    underlineLinks?: BoolFieldUpdateOperationsInput | boolean
+    strongFocus?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -18218,6 +18348,11 @@ export namespace Prisma {
     emailRecap?: SortOrder
     emailReminders?: SortOrder
     mealSlots?: SortOrder
+    textSize?: SortOrder
+    highContrast?: SortOrder
+    reduceMotion?: SortOrder
+    underlineLinks?: SortOrder
+    strongFocus?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -18237,6 +18372,11 @@ export namespace Prisma {
     emailRecap?: SortOrder
     emailReminders?: SortOrder
     mealSlots?: SortOrder
+    textSize?: SortOrder
+    highContrast?: SortOrder
+    reduceMotion?: SortOrder
+    underlineLinks?: SortOrder
+    strongFocus?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -18251,6 +18391,11 @@ export namespace Prisma {
     emailRecap?: SortOrder
     emailReminders?: SortOrder
     mealSlots?: SortOrder
+    textSize?: SortOrder
+    highContrast?: SortOrder
+    reduceMotion?: SortOrder
+    underlineLinks?: SortOrder
+    strongFocus?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -19529,6 +19674,11 @@ export namespace Prisma {
     emailRecap?: boolean
     emailReminders?: boolean
     mealSlots?: string
+    textSize?: string
+    highContrast?: boolean
+    reduceMotion?: boolean
+    underlineLinks?: boolean
+    strongFocus?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -19542,6 +19692,11 @@ export namespace Prisma {
     emailRecap?: boolean
     emailReminders?: boolean
     mealSlots?: string
+    textSize?: string
+    highContrast?: boolean
+    reduceMotion?: boolean
+    underlineLinks?: boolean
+    strongFocus?: boolean
     createdAt?: Date | string
     updatedAt?: Date | string
   }
@@ -19793,6 +19948,11 @@ export namespace Prisma {
     emailRecap?: BoolFieldUpdateOperationsInput | boolean
     emailReminders?: BoolFieldUpdateOperationsInput | boolean
     mealSlots?: StringFieldUpdateOperationsInput | string
+    textSize?: StringFieldUpdateOperationsInput | string
+    highContrast?: BoolFieldUpdateOperationsInput | boolean
+    reduceMotion?: BoolFieldUpdateOperationsInput | boolean
+    underlineLinks?: BoolFieldUpdateOperationsInput | boolean
+    strongFocus?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -19806,6 +19966,11 @@ export namespace Prisma {
     emailRecap?: BoolFieldUpdateOperationsInput | boolean
     emailReminders?: BoolFieldUpdateOperationsInput | boolean
     mealSlots?: StringFieldUpdateOperationsInput | string
+    textSize?: StringFieldUpdateOperationsInput | string
+    highContrast?: BoolFieldUpdateOperationsInput | boolean
+    reduceMotion?: BoolFieldUpdateOperationsInput | boolean
+    underlineLinks?: BoolFieldUpdateOperationsInput | boolean
+    strongFocus?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }

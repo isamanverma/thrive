@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
+import { shouldReduceMotion } from "@/lib/accessibilityPreferences";
 import { cn } from "@/lib/utils";
 
 export default function Reveal({
@@ -18,7 +19,7 @@ export default function Reveal({
   useEffect(() => {
     const element = ref.current;
     if (!element) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (shouldReduceMotion()) return;
     if (/HeadlessChrome/i.test(navigator.userAgent) || navigator.webdriver) {
       return;
     }

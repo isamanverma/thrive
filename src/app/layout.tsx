@@ -1,6 +1,7 @@
 import { type Metadata, type Viewport } from "next";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ThemeScript } from "@/components/theme-script";
+import { AccessibilityScript } from "@/components/accessibility-script";
 import { ClerkProvider } from "@clerk/nextjs";
 import {
   Geist,
@@ -123,6 +124,7 @@ export default function RootLayout({
           className={`${geistSans.variable} ${geistMono.variable} ${plusJakartaSans.variable} antialiased bg-background text-foreground`}
         >
           <ThemeScript />
+          <AccessibilityScript />
           <ThemeProvider
             attribute="class"
             defaultTheme="system"

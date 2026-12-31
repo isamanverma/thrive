@@ -238,3 +238,67 @@ html:has(.landing) {
     transition: none;
   }
 }
+
+/* In-app reduced-motion preference mirrors the OS-level landing fallbacks. */
+html[data-reduce-motion="true"] .lp-enter,
+html[data-reduce-motion="true"] .lp-enter-card {
+  animation: none;
+}
+
+html[data-reduce-motion="true"] .reveal-pending,
+html[data-reduce-motion="true"] .reveal-pending.reveal-in {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+html[data-reduce-motion="true"] .story-state,
+html[data-reduce-motion="true"] .story-state.is-active .story-pop,
+html[data-reduce-motion="true"] .story-pop {
+  transition: none;
+}
+
+html[data-reduce-motion="true"] .story-inline {
+  display: block !important;
+}
+
+html[data-reduce-motion="true"] .story-desktop {
+  display: none !important;
+}
+
+html[data-reduce-motion="true"] .story-steps {
+  padding-bottom: 0;
+}
+
+html[data-reduce-motion="true"] .story-step {
+  min-height: 0;
+  opacity: 1 !important;
+  visibility: visible;
+  transform: none !important;
+  transition: none !important;
+}
+
+html[data-reduce-motion="true"] .story-stage {
+  height: auto;
+}
+
+html[data-reduce-motion="true"] .story-state {
+  position: static;
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto;
+}
+
+html[data-reduce-motion="true"] .story-pop {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+html[data-reduce-motion="true"] .today-ring-value {
+  transition: none;
+  stroke-dashoffset: var(--ring-offset);
+}
+
+html[data-reduce-motion="true"] .faq-chevron {
+  transition: none;
+}

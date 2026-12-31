@@ -1,4 +1,5 @@
 import {
+  Accessibility,
   ShieldCheck,
   SlidersHorizontal,
   Target,
@@ -6,7 +7,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-export type SettingsSection = "profile" | "targets" | "preferences" | "account";
+export type SettingsSection =
+  | "profile"
+  | "targets"
+  | "accessibility"
+  | "preferences"
+  | "account";
 
 export interface SettingsSectionMeta {
   id: SettingsSection;
@@ -36,6 +42,15 @@ export const SETTINGS_SECTIONS: SettingsSectionMeta[] = [
     href: "/dashboard/settings/targets",
     icon: Target,
     group: "Personal",
+  },
+  {
+    id: "accessibility",
+    label: "Accessibility",
+    title: "Accessibility",
+    subtitle: "Reading comfort, contrast, motion and focus.",
+    href: "/dashboard/settings/accessibility",
+    icon: Accessibility,
+    group: "App",
   },
   {
     id: "preferences",

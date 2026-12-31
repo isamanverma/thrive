@@ -11,6 +11,7 @@ import {
   TodayPanel,
   WindowFrame,
 } from "@/components/landing/Mocks";
+import { shouldReduceMotion } from "@/lib/accessibilityPreferences";
 import { cn } from "@/lib/utils";
 
 const steps = [
@@ -89,7 +90,7 @@ export default function StorySection() {
 
     const update = () => {
       frame = 0;
-      if (!media.matches) return;
+      if (!media.matches || shouldReduceMotion()) return;
 
       const mid = window.innerHeight * 0.5;
       let best = 0;
