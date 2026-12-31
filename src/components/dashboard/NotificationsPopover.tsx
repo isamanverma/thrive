@@ -167,17 +167,10 @@ export function NotificationsPopover() {
         collisionPadding={12}
         className="w-[360px] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden rounded-2xl border border-border bg-popover p-0 shadow-xl"
       >
-        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-3">
-          <div className="flex items-baseline gap-2">
-            <h2 className="font-heading text-sm font-semibold tracking-tight">
-              Notifications
-            </h2>
-            {unreadCount > 0 && (
-              <span className="text-xs text-muted-foreground">
-                {unreadCount} unread
-              </span>
-            )}
-          </div>
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5 sm:py-3">
+          <h2 className="font-heading text-sm font-semibold tracking-tight">
+            Notifications
+          </h2>
           <div className="flex items-center gap-0.5">
             <button
               type="button"
@@ -185,7 +178,7 @@ export function NotificationsPopover() {
               disabled={unreadCount === 0 || busyAll}
               title="Mark all as read"
               aria-label="Mark all as read"
-              className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+              className="flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40 sm:size-8"
             >
               {busyAll ? (
                 <Loader2 className="size-3.5 animate-spin" />
@@ -198,7 +191,7 @@ export function NotificationsPopover() {
               onClick={() => setOpen(false)}
               title="Close notifications"
               aria-label="Close notifications"
-              className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:size-8"
             >
               <X className="size-3.5" />
             </button>
@@ -272,14 +265,14 @@ export function NotificationsPopover() {
               </span>
               <p className="text-sm font-medium">
                 {filter === "unread"
-                  ? "You're all caught up"
+                  ? "No unread notifications."
                   : "No notifications yet"}
               </p>
-              <p className="text-xs text-muted-foreground">
-                {filter === "unread"
-                  ? "No unread notifications."
-                  : "Updates about streaks, plans and weigh-ins will show up here."}
-              </p>
+              {filter === "all" && (
+                <p className="text-xs text-muted-foreground">
+                  Updates about streaks, plans and weigh-ins will show up here.
+                </p>
+              )}
             </div>
           ) : (
             <ul className="divide-y divide-border/50">

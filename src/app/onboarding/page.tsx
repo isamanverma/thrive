@@ -44,7 +44,7 @@ const questions: Question[] = [
   {
     id: 1,
     question: "How old are you?",
-    subtext: "We use this to calculate your daily calorie needs",
+    subtext: "For your calorie target.",
     name: "age",
     type: "number",
     mascot: "/mascot/steps/thinking.webp",
@@ -52,7 +52,7 @@ const questions: Question[] = [
   {
     id: 2,
     question: "What's your weight?",
-    subtext: "In kilograms - this helps us personalize your meal plans",
+    subtext: "In kilograms.",
     name: "weight",
     type: "number",
     mascot:
@@ -61,7 +61,7 @@ const questions: Question[] = [
   {
     id: 3,
     question: "How tall are you?",
-    subtext: "In centimeters - needed to calculate your metabolism",
+    subtext: "In centimeters.",
     name: "height",
     type: "number",
     mascot: "/mascot/steps/running-happily.webp",
@@ -69,8 +69,7 @@ const questions: Question[] = [
   {
     id: 4,
     question: "What's your biological sex?",
-    subtext:
-      "Used with age, height and weight to estimate daily calories more accurately — you can change this later in Settings",
+    subtext: "Used to estimate your calorie target.",
     name: "sex",
     type: "single-choice",
     options: [...SEX_OPTIONS],
@@ -79,7 +78,7 @@ const questions: Question[] = [
   {
     id: 5,
     question: "What are your fitness goals?",
-    subtext: "Select all that apply",
+    subtext: "Select all that apply.",
     name: "fitnessGoal",
     type: "multi-choice",
     options: [...FITNESS_GOALS],
@@ -88,7 +87,7 @@ const questions: Question[] = [
   {
     id: 6,
     question: "What's your activity level?",
-    subtext: "Be honest - this affects your calorie recommendations",
+    subtext: "Affects your calorie target.",
     name: "activityLevel",
     type: "single-choice",
     options: [...ACTIVITY_LEVELS],
@@ -97,7 +96,7 @@ const questions: Question[] = [
   {
     id: 7,
     question: "What diets do you follow?",
-    subtext: "Select all that apply - we'll customize recipes accordingly",
+    subtext: "Select all that apply.",
     name: "dietType",
     type: "multi-choice",
     options: [...DIET_PREFERENCES],
@@ -600,7 +599,7 @@ export default function OnboardingPage() {
       {/* Footer hint */}
       <div className="shrink-0 pb-3 text-center sm:pb-4">
         <p className="text-xs text-muted-foreground">
-          ← → arrow keys to navigate
+          ⌘/Ctrl + ← → to navigate
         </p>
       </div>
     </div>

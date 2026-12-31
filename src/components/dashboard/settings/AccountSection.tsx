@@ -28,7 +28,7 @@ export function AccountSection({
               {email}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Update your name, email address, password and sign-in methods.
+              Name, email, password and sign-in.
             </p>
           </div>
           <Button
@@ -50,8 +50,7 @@ export function AccountSection({
               Export your data
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-              Download a JSON copy of your profile, target preferences, meals,
-              weight logs, exercise plans, notifications and email logs.
+              Download all your Thrive data as JSON.
             </p>
           </div>
           <Button

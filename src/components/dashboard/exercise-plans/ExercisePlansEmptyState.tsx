@@ -52,9 +52,7 @@ export function ExercisePlansEmptyState({
             Start fresh
           </h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            Pick a ready-made routine, add one exercise on its own, or start
-            from scratch. Every library exercise includes a demo, target
-            muscles, and instructions.
+            Pick a routine, add one exercise, or build your own.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

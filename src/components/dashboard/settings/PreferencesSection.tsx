@@ -27,7 +27,7 @@ function CardHeader({
 }: {
   icon: typeof Palette;
   title: string;
-  description: string;
+  description?: string;
 }) {
   return (
     <div className="flex items-start gap-3">
@@ -36,9 +36,11 @@ function CardHeader({
       </span>
       <div className="min-w-0">
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-          {description}
-        </p>
+        {description && (
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -128,11 +130,7 @@ export function PreferencesSection({
       </div>
 
       <section className="rounded-2xl border border-border/70 bg-card px-5 py-5 sm:px-6">
-        <CardHeader
-          icon={Palette}
-          title="Appearance"
-          description="Choose how Thrive looks on this device."
-        />
+        <CardHeader icon={Palette} title="Appearance" />
         <div className="mt-4">
           <p
             id="settings-theme-label"
@@ -167,11 +165,7 @@ export function PreferencesSection({
       </section>
 
       <section className="rounded-2xl border border-border/70 bg-card px-5 py-5 sm:px-6">
-        <CardHeader
-          icon={CalendarRange}
-          title="Planner"
-          description="Control how your meal plan board is organized."
-        />
+        <CardHeader icon={CalendarRange} title="Planner" />
         <div className="mt-4 space-y-5">
           <div>
             <p
@@ -195,14 +189,9 @@ export function PreferencesSection({
           </div>
 
           <div className="border-t border-border/60 pt-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <p className="text-xs font-medium text-muted-foreground">
-                Meal sections
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Shown on your meal chart
-              </p>
-            </div>
+            <p className="text-xs font-medium text-muted-foreground">
+              Meal sections
+            </p>
             <div
               role="group"
               aria-label="Meal sections"
@@ -254,19 +243,14 @@ export function PreferencesSection({
               })}
             </div>
             <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
-              Turn off sections you don&apos;t use — only enabled rows appear on
-              the meal plan board.
+              Only enabled sections appear on your meal plan board.
             </p>
           </div>
         </div>
       </section>
 
       <section className="rounded-2xl border border-border/70 bg-card px-5 py-5 sm:px-6">
-        <CardHeader
-          icon={Bell}
-          title="Notifications & email"
-          description="Choose which emails Thrive sends you."
-        />
+        <CardHeader icon={Bell} title="Notifications & email" />
         <div className="mt-4 divide-y divide-border/60">
           <ToggleSwitch
             checked={preferences.emailRecap}
@@ -289,8 +273,7 @@ export function PreferencesSection({
             {preferences.timezone}
           </p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-            Detected from your browser. Used to schedule reminders and the
-            weekly recap.
+            Detected automatically.
           </p>
         </div>
       </section>

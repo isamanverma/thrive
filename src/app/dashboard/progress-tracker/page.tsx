@@ -168,25 +168,19 @@ export default function ProgressTrackerPage() {
 
   const header = (
     <PageHeader
-      eyebrow="Insights"
       title="Progress"
-      subtitle="Weight, nutrition, and consistency at a glance"
+      subtitle="Weight, nutrition and consistency"
       actions={
-        <>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/70 px-3 py-1 text-[11px] font-medium text-muted-foreground">
-            Last 8 weeks
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            className="h-10 gap-1.5 rounded-full px-3.5 sm:h-9"
-            onClick={openCreateDialog}
-            disabled={loading}
-          >
-            <Plus className="size-4" />
-            Log weight
-          </Button>
-        </>
+        <Button
+          type="button"
+          size="sm"
+          className="h-10 gap-1.5 rounded-full px-3.5 sm:h-9"
+          onClick={openCreateDialog}
+          disabled={loading}
+        >
+          <Plus className="size-4" />
+          Log weight
+        </Button>
       }
     />
   );
@@ -257,7 +251,7 @@ export default function ProgressTrackerPage() {
     change === null
       ? weight.logCount > 0
         ? "Log another weigh-in"
-        : "No weigh-ins yet"
+        : null
       : change === 0
         ? "No change since first log"
         : `${change > 0 ? "+" : ""}${change.toFixed(1)} kg since first log`;
@@ -298,19 +292,21 @@ export default function ProgressTrackerPage() {
                   </span>
                 )}
               </div>
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium",
-                  changeHasValue
-                    ? changeIsGain
-                      ? "bg-sky-500/10 text-sky-700 dark:text-sky-300"
-                      : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                    : "bg-muted text-muted-foreground",
-                )}
-              >
-                {changeHasValue && <ChangeIcon className="size-3.5" />}
-                {changeLabel}
-              </span>
+              {changeLabel && (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium",
+                    changeHasValue
+                      ? changeIsGain
+                        ? "bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                        : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {changeHasValue && <ChangeIcon className="size-3.5" />}
+                  {changeLabel}
+                </span>
+              )}
             </div>
 
             {hasWeightLogs ? (
@@ -319,19 +315,8 @@ export default function ProgressTrackerPage() {
               <div className="mt-4 flex min-h-[148px] flex-col items-center justify-center rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 text-center">
                 <p className="text-sm font-medium">No weigh-ins yet</p>
                 <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                  Log your weight to start seeing your trend over the last 8
-                  weeks.
+                  Your 8-week trend will appear here.
                 </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="mt-3 h-10 rounded-full px-4 sm:h-8"
-                  onClick={openCreateDialog}
-                >
-                  <Plus className="size-3.5" />
-                  Log weight
-                </Button>
               </div>
             )}
 

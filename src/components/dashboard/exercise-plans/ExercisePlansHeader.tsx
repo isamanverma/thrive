@@ -9,8 +9,8 @@ import {
   Dumbbell,
   FileJson,
   ListPlus,
+  MoreHorizontal,
   Pencil,
-  Plus,
 } from "lucide-react";
 import { format } from "date-fns";
 import { motion, useReducedMotion } from "motion/react";
@@ -76,7 +76,7 @@ export function ExercisePlansHeader({
             variant="outline"
             size="sm"
             onClick={onLogActivity}
-            className="h-8 w-full gap-1.5 rounded-full px-2.5 text-xs font-semibold sm:h-9 sm:w-auto sm:px-3"
+            className="h-10 w-full gap-1.5 rounded-full px-2.5 text-xs font-semibold sm:h-9 sm:w-auto sm:px-3"
           >
             <Activity className="size-3.5" aria-hidden="true" />
             Log activity
@@ -90,7 +90,7 @@ export function ExercisePlansHeader({
           disabled={importDisabled}
           aria-label="Import exercise plan"
           title="Import exercise plan"
-          className="h-8 w-full gap-1.5 rounded-full px-2.5 text-xs font-semibold sm:h-9 sm:w-auto sm:px-3"
+          className="h-10 w-full gap-1.5 rounded-full px-2.5 text-xs font-semibold sm:h-9 sm:w-auto sm:px-3"
         >
           <FileJson className="size-3.5" aria-hidden="true" />
           Import
@@ -131,7 +131,7 @@ export function ExercisePlansHeader({
           variant="ghost"
           size="icon"
           onClick={() => onNavigate("prev")}
-          className="size-8 shrink-0 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:size-9"
+          className="size-10 shrink-0 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:size-9"
         >
           <ChevronLeft className="size-4" />
           <span className="sr-only">
@@ -142,7 +142,7 @@ export function ExercisePlansHeader({
           value={{ from: currentDate, to: currentDate }}
           onChange={(range) => onNavigate("date", range.from)}
           mode="single"
-          triggerClassName="h-8 min-w-0 flex-1 justify-center px-3 text-xs sm:h-9 sm:w-[220px] sm:flex-none sm:px-4 sm:text-sm"
+          triggerClassName="h-10 min-w-0 flex-1 justify-center px-3 text-xs sm:h-9 sm:w-[220px] sm:flex-none sm:px-4 sm:text-sm"
           triggerContent={dateTriggerContent}
         />
         <Button
@@ -150,7 +150,7 @@ export function ExercisePlansHeader({
           variant="ghost"
           size="icon"
           onClick={() => onNavigate("next")}
-          className="size-8 shrink-0 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:size-9"
+          className="size-10 shrink-0 rounded-full text-muted-foreground hover:bg-muted/60 hover:text-foreground sm:size-9"
         >
           <ChevronRight className="size-4" />
           <span className="sr-only">
@@ -164,7 +164,7 @@ export function ExercisePlansHeader({
             size="sm"
             onClick={() => onNavigate("today")}
             aria-keyshortcuts="T"
-            className="h-8 shrink-0 rounded-full px-2.5 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary sm:h-9 sm:px-3"
+            className="h-10 shrink-0 rounded-full px-2.5 text-xs font-semibold text-primary hover:bg-primary/10 hover:text-primary sm:h-9 sm:px-3"
           >
             Today
           </Button>
@@ -173,7 +173,12 @@ export function ExercisePlansHeader({
 
       {/* Left + right controls */}
       <div className="grid w-full grid-cols-6 items-center gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2 xl:contents">
-        <div className="order-1 col-span-3 min-w-0 sm:order-none sm:col-auto xl:col-start-1 xl:row-start-1 xl:justify-self-start">
+        <div
+          className={cn(
+            "order-1 col-span-3 min-w-0 sm:order-none sm:col-auto xl:col-start-1 xl:row-start-1 xl:justify-self-start",
+            !onLogActivity && "col-span-6",
+          )}
+        >
           <button
             type="button"
             role="switch"
@@ -186,7 +191,7 @@ export function ExercisePlansHeader({
             }
             title="Switch between the single-day session and the weekly plan board (D / W)"
             onClick={() => onViewModeChange(isDay ? "week" : "day")}
-            className="inline-flex h-8 w-full shrink-0 items-center justify-center gap-1.5 rounded-full border border-border/70 bg-background px-2 text-xs font-semibold shadow-sm transition-colors hover:border-primary/45 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:h-9 sm:w-auto sm:gap-2 sm:px-2.5"
+            className="inline-flex h-10 w-full shrink-0 items-center justify-center gap-1.5 rounded-full border border-border/70 bg-background px-2 text-xs font-semibold shadow-sm transition-colors hover:border-primary/45 hover:bg-primary/[0.03] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] sm:h-9 sm:w-auto sm:gap-2 sm:px-2.5"
           >
             <span
               className={cn(
@@ -229,63 +234,50 @@ export function ExercisePlansHeader({
             <button
               type="button"
               onClick={onLogActivity}
-              className="order-3 col-span-2 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.08] px-2.5 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:order-none sm:col-auto sm:h-9 sm:w-auto sm:text-xs sm:px-3"
+              className="order-2 col-span-3 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.08] px-2.5 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:order-none sm:col-auto sm:h-9 sm:w-auto sm:text-xs sm:px-3"
             >
               <Activity className="size-3.5" aria-hidden="true" />
               Log activity
             </button>
           )}
+          <Button
+            type="button"
+            size="sm"
+            onClick={onAddExercise}
+            className="order-3 col-span-4 h-10 w-full gap-1.5 rounded-full px-2.5 text-[11px] font-semibold sm:order-none sm:col-auto sm:h-9 sm:w-auto sm:px-3 sm:text-xs"
+          >
+            <Dumbbell className="size-3.5" aria-hidden="true" />
+            Add exercise
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                title="Add an exercise or create a new plan"
-                className="order-4 col-span-2 inline-flex h-8 w-full items-center justify-center gap-1 rounded-full border border-border/70 bg-background px-2.5 text-[11px] font-semibold text-foreground transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:order-none sm:col-auto sm:h-9 sm:w-auto sm:text-xs sm:px-3"
+                title="More plan actions"
+                aria-label="More plan actions"
+                className="order-4 col-span-2 inline-flex h-10 w-full items-center justify-center rounded-full border border-border/70 bg-background text-foreground transition-colors hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:order-none sm:col-auto sm:h-9 sm:w-9"
               >
-                <Plus className="size-3.5" aria-hidden="true" />
-                Add
-                <ChevronDown
-                  className="size-3 shrink-0 translate-y-px opacity-60"
-                  aria-hidden="true"
-                />
+                <MoreHorizontal className="size-4" aria-hidden="true" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-44">
-              <DropdownMenuItem onSelect={onAddExercise}>
-                <Dumbbell className="size-3.5" aria-hidden="true" />
-                Add exercise
-              </DropdownMenuItem>
               <DropdownMenuItem onSelect={onNewPlan}>
                 <ListPlus className="size-3.5" aria-hidden="true" />
                 New plan
               </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={onImport}
+                disabled={importDisabled}
+              >
+                <FileJson className="size-3.5" aria-hidden="true" />
+                Import
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onEditPlans}>
+                <Pencil className="size-3.5" aria-hidden="true" />
+                Manage plans
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button
-            type="button"
-            size="sm"
-            onClick={onEditPlans}
-            aria-label="Manage exercise plans"
-            title="Manage plans"
-            className="order-5 col-span-2 h-8 w-full gap-1.5 rounded-full px-2.5 text-[11px] font-semibold sm:order-none sm:col-auto sm:h-9 sm:w-auto sm:px-3.5 sm:text-xs"
-          >
-            <Pencil className="size-3.5" aria-hidden="true" />
-            <span className="sm:hidden">Manage</span>
-            <span className="hidden sm:inline">Manage plans</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onImport}
-            disabled={importDisabled}
-            aria-label="Import exercise plan"
-            title="Import exercise plan"
-            className="order-2 col-span-3 h-8 w-full gap-1.5 rounded-full px-2.5 text-xs font-semibold sm:order-none sm:col-auto sm:h-9 sm:w-auto sm:px-3"
-          >
-            <FileJson className="size-3.5" aria-hidden="true" />
-            Import
-          </Button>
           <DesktopHeaderNotifications />
         </div>
       </div>

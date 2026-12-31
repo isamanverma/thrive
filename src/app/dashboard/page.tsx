@@ -379,25 +379,15 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-12 xl:grid-rows-[minmax(0,1fr)] xl:gap-6">
         {/* Meals timeline */}
         <section className="flex min-h-0 min-w-0 flex-col xl:col-span-6">
-          <div className="mb-3 flex shrink-0 items-end justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                Today&apos;s log
-              </p>
-              <h2 className="mt-1 font-heading text-xl font-semibold tracking-tight sm:text-2xl">
-                Meals
-              </h2>
-            </div>
-            <div className="text-right">
-              <p className="text-sm font-medium tabular-nums">
+          <div className="mb-3 flex shrink-0 items-center justify-between gap-3 border-b border-border/60 pb-3 sm:mb-4">
+            <h2 className="font-heading text-xl font-semibold tracking-tight sm:text-2xl">
+              Meals
+            </h2>
+            {mealData.length > 0 && (
+              <p className="text-right text-sm font-medium tabular-nums">
                 {mealsCompleted}/{mealData.length} eaten
               </p>
-              <p className="text-xs text-muted-foreground">
-                {mealData.length === 0
-                  ? "Nothing logged yet"
-                  : `${mealData.length} ${mealData.length === 1 ? "entry" : "entries"}`}
-              </p>
-            </div>
+            )}
           </div>
 
           <div className="no-scrollbar min-h-0 xl:flex-1 xl:overflow-y-auto xl:overscroll-contain xl:pr-1">
@@ -499,25 +489,14 @@ export default function DashboardPage() {
                         <button
                           type="button"
                           onClick={() => openCreate(slot)}
-                          className="group/add flex min-h-[111px] w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-border/70 bg-muted/10 p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.03] sm:min-h-[86px] sm:p-3.5"
+                          className="group/add flex min-h-16 w-full items-center gap-3 rounded-2xl border border-dashed border-border/70 bg-muted/10 p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/[0.03] sm:p-3.5"
                         >
-                          <span className="flex min-w-0 items-center gap-3">
-                            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-dashed border-border/70 bg-background/60 text-muted-foreground transition-colors group-hover/add:border-primary/40 group-hover/add:text-primary sm:size-14">
-                              <Plus className="size-4 sm:size-5" />
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm font-semibold text-foreground/80 transition-colors group-hover/add:text-foreground">
-                                {isFutureDate ? "Plan" : "Log"}{" "}
-                                {label.toLowerCase()}
-                              </span>
-                              <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                                Nothing{" "}
-                                {isFutureDate ? "planned" : "logged"} yet
-                              </span>
-                            </span>
+                          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-dashed border-border/70 bg-background/60 text-muted-foreground transition-colors group-hover/add:border-primary/40 group-hover/add:text-primary sm:size-11">
+                            <Plus className="size-4 sm:size-5" />
                           </span>
-                          <span className="hidden shrink-0 rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-medium text-muted-foreground sm:inline">
-                            empty
+                          <span className="min-w-0 truncate text-sm font-semibold text-foreground/80 transition-colors group-hover/add:text-foreground">
+                            {isFutureDate ? "Plan" : "Log"}{" "}
+                            {label.toLowerCase()}
                           </span>
                         </button>
                       )}

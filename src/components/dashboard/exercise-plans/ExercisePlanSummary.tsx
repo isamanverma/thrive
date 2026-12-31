@@ -92,15 +92,13 @@ export function ExercisePlanSummary({
   const weekComplete =
     stats.totalExercises > 0 && stats.doneExercises === stats.totalExercises;
 
-  const headline =
+  const statusLine =
     stats.totalExercises === 0
       ? "No exercises planned"
       : weekComplete
         ? "Week complete"
-        : stats.doneExercises > 0
-          ? "In progress this week"
-          : "Ready for this week";
-  const headlineClass =
+        : `${remaining} ${remaining === 1 ? "exercise" : "exercises"} left this week`;
+  const statusClass =
     stats.totalExercises === 0
       ? "text-muted-foreground"
       : weekComplete
@@ -108,13 +106,6 @@ export function ExercisePlanSummary({
         : stats.doneExercises > 0
           ? "text-primary"
           : "text-foreground";
-
-  const subline =
-    stats.totalExercises === 0
-      ? "Add exercises to get started"
-      : remaining === 0
-        ? "Every exercise done"
-        : `${remaining} ${remaining === 1 ? "exercise" : "exercises"} left this week`;
 
   const statItems: Array<{
     label: string;
@@ -166,13 +157,10 @@ export function ExercisePlanSummary({
           <p
             className={cn(
               "mt-1.5 text-base font-semibold tracking-tight",
-              headlineClass,
+              statusClass,
             )}
           >
-            {headline}
-          </p>
-          <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-            {subline}
+            {statusLine}
           </p>
         </div>
         <ProgressRing value={stats.progress} />

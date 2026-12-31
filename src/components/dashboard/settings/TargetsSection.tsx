@@ -148,8 +148,7 @@ export function TargetsSection({
             Daily goals
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            Use a recommendation based on your profile, or set your own calorie
-            and macro targets.
+            Based on your profile, or set your own.
           </p>
         </div>
         <SegmentedControl
@@ -309,12 +308,11 @@ export function TargetsSection({
               )}
             </p>
             <p className="text-[11px] leading-relaxed text-muted-foreground">
-              Your latest weigh-in overrides starting weight for daily targets.{" "}
               {usingLatestWeighIn
-                ? `Based on your latest weigh-in of ${formatWeightKg(previewWeight)}.`
+                ? `Using latest weigh-in of ${formatWeightKg(previewWeight)}.`
                 : previewWeight != null
-                  ? `Your profile weight of ${formatWeightKg(previewWeight)} is used until you log a weigh-in in Progress.`
-                  : "Add your weight in Profile to personalize this estimate."}
+                  ? `Using profile weight of ${formatWeightKg(previewWeight)}.`
+                  : "Add your weight in Profile to personalize this."}
             </p>
           </div>
         )}

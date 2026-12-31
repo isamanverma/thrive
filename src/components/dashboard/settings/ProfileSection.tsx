@@ -123,16 +123,18 @@ function FormBlock({
   children,
 }: {
   title: string;
-  description: string;
+  description?: string;
   children: React.ReactNode;
 }) {
   return (
     <div className="grid gap-4 px-5 py-5 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-6 sm:px-6">
       <div>
         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          {description}
-        </p>
+        {description && (
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {description}
+          </p>
+        )}
       </div>
       <div className="min-w-0 space-y-4">{children}</div>
     </div>
@@ -169,10 +171,7 @@ export function ProfileSection({
       onSubmit={onSubmit}
       className="overflow-hidden rounded-2xl border border-border/70 bg-card"
     >
-      <FormBlock
-        title="Personal details"
-        description="How you appear in Thrive and how we reach you."
-      >
+      <FormBlock title="Personal details">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Display name" htmlFor="settings-name">
             <Input
@@ -197,10 +196,7 @@ export function ProfileSection({
       </FormBlock>
 
       <div className="border-t border-border/60">
-        <FormBlock
-          title="Body metrics"
-          description="Used to estimate your daily targets. Your latest weigh-in still takes priority."
-        >
+        <FormBlock title="Body metrics">
           <div className="grid grid-cols-2 gap-4">
             <Field label="Age" htmlFor="settings-age">
               <Input
@@ -273,10 +269,7 @@ export function ProfileSection({
       </div>
 
       <div className="border-t border-border/60">
-        <FormBlock
-          title="Activity & goals"
-          description="Shapes target estimates and the meals we suggest."
-        >
+        <FormBlock title="Activity & goals">
           <Field label="Activity level" htmlFor="settings-activity">
             <select
               id="settings-activity"

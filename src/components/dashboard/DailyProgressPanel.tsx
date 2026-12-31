@@ -98,7 +98,7 @@ export function DailyProgressPanel({
 
   const mealsFooter =
     totalMeals === 0
-      ? "Nothing logged yet"
+      ? null
       : allMealsCompleted
         ? "All meals eaten"
         : completedMeals === 0
@@ -266,9 +266,11 @@ export function DailyProgressPanel({
             })}
           </div>
 
-          <p className="mt-auto pt-3 text-[10px] text-muted-foreground">
-            {mealsFooter}
-          </p>
+          {mealsFooter && (
+            <p className="mt-auto pt-3 text-[10px] text-muted-foreground">
+              {mealsFooter}
+            </p>
+          )}
         </div>
 
         {/* Exercise: completion meter */}
@@ -371,11 +373,8 @@ export function DailyProgressPanel({
               Target {weeklyTargetCalories.toLocaleString()} kcal
             </span>
           </div>
-          <h2 className="mt-1 font-heading text-sm font-semibold tracking-tight sm:text-base">
-            Daily calories
-          </h2>
 
-          <div className="mt-2.5 grid grid-cols-7 gap-1 sm:mt-3 sm:gap-1.5">
+          <div className="mt-3 grid grid-cols-7 gap-1 sm:gap-1.5">
             {weeklyDays.map((day) => {
               const value = day.caloriesConsumed ?? 0;
               const height =
