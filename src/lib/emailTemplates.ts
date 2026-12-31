@@ -1,149 +1,53 @@
-const DEFAULT_APP_URL = "http://localhost:3000";
+import {
+  escapeHtml,
+  greeting,
+  renderAccentBand,
+  renderCta,
+  renderDocument,
+  renderFooter,
+  renderHeader,
+  renderHero,
+  renderMascot,
+  renderParagraph,
+  renderRule,
+  renderWelcomeFeatures,
+  singleLine,
+} from "./emailLayout";
+import type { RenderedEmail } from "./emailLayout";
 
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function singleLine(value: string): string {
-  return value.replace(/[\r\n]+/g, " ").trim();
-}
-
-export function getAppUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim() || DEFAULT_APP_URL;
-  let normalized = raw.replace(/\/+$/, "");
-  try {
-    const parsed = new URL(normalized);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      normalized = DEFAULT_APP_URL;
-    }
-  } catch {
-    normalized = DEFAULT_APP_URL;
-  }
-  return normalized;
-}
-
-function appLink(path: string): string {
-  return `${getAppUrl()}${path.startsWith("/") ? path : `/${path}`}`;
-}
-
-function greeting(name?: string | null): string {
-  const trimmed = name?.trim();
-  return trimmed ? `Hi ${escapeHtml(trimmed)},` : "Hi there,";
-}
-
-interface LayoutInput {
-  preheader: string;
-  title: string;
-  bodyHtml: string;
-  ctaLabel: string;
-  ctaPath: string;
-  secondaryLabel?: string;
-  secondaryPath?: string;
-  footerNote: string;
-}
-
-function renderLayout(input: LayoutInput): string {
-  const appUrl = getAppUrl();
-  const logoUrl = `${escapeHtml(appUrl)}/email/logo.png`;
-  const mascotUrl = `${escapeHtml(appUrl)}/email/mascot.png`;
-  const ctaUrl = escapeHtml(appLink(input.ctaPath));
-  const secondaryUrl = input.secondaryPath
-    ? escapeHtml(appLink(input.secondaryPath))
-    : null;
-  const settingsUrl = escapeHtml(appLink("/dashboard/settings"));
-
-  return `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
-    <title>${escapeHtml(input.title)}</title>
-  </head>
-  <body style="margin:0;padding:0;background-color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#18181b;">
-    <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(input.preheader)}</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f4f5;">
-      <tr>
-        <td align="center" style="padding:24px 12px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e4e4e7;border-radius:16px;overflow:hidden;">
-            <tr>
-              <td style="padding:20px 28px;border-bottom:1px solid #f4f4f5;">
-                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                  <tr>
-                    <td align="left" style="vertical-align:middle;">
-                      <img src="${logoUrl}" width="32" height="32" alt="" style="display:inline-block;width:32px;height:32px;border-radius:8px;vertical-align:middle;margin-right:8px;" />
-                      <span style="font-size:18px;font-weight:700;letter-spacing:-0.02em;color:#18181b;vertical-align:middle;">Thrive</span>
-                    </td>
-                    <td align="right" style="vertical-align:middle;">
-                      <img src="${mascotUrl}" width="44" height="48" alt="" style="display:block;width:44px;height:48px;" />
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:28px;">
-                <h1 style="margin:0 0 12px;font-size:22px;line-height:1.25;letter-spacing:-0.02em;color:#18181b;">${escapeHtml(input.title)}</h1>
-                <div style="font-size:15px;line-height:1.65;color:#3f3f46;">${input.bodyHtml}</div>
-                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;">
-                  <tr>
-                    <td style="border-radius:999px;background-color:#ea580c;">
-                      <a href="${ctaUrl}" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:999px;">${escapeHtml(input.ctaLabel)}</a>
-                    </td>
-                    ${
-                      secondaryUrl && input.secondaryLabel
-                        ? `<td style="padding-left:14px;"><a href="${secondaryUrl}" style="font-size:13px;font-weight:600;color:#52525b;text-decoration:underline;">${escapeHtml(input.secondaryLabel)}</a></td>`
-                        : ""
-                    }
-                  </tr>
-                </table>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:18px 28px;background-color:#fafafa;border-top:1px solid #f4f4f5;font-size:12px;line-height:1.6;color:#71717a;">
-                <p style="margin:0;">${escapeHtml(input.footerNote)}</p>
-                <p style="margin:6px 0 0;">
-                  <a href="${settingsUrl}" style="color:#71717a;text-decoration:underline;">Manage email preferences</a>
-                </p>
-              </td>
-            </tr>
-          </table>
-        </td>
-      </tr>
-    </table>
-  </body>
-</html>`;
-}
-
-export interface RenderedEmail {
-  subject: string;
-  html: string;
-}
+export { escapeHtml, getAppUrl, singleLine } from "./emailLayout";
+export type { RenderedEmail } from "./emailLayout";
 
 export function renderWelcomeEmail(input?: {
   name?: string | null;
 }): RenderedEmail {
-  const subject = "Welcome to Thrive";
-  const bodyHtml = `
-    <p style="margin:0 0 12px;">${greeting(input?.name)}</p>
-    <p style="margin:0 0 12px;">Welcome to Thrive. Describe what you ate in one sentence — or plan ahead on your week board — and Thrive turns it into ingredients, calories and macros.</p>
-    <p style="margin:0;">Start with your next meal. Your daily target, meal plan and training week follow from there.</p>`;
+  const rowsHtml = [
+    renderHeader("Welcome"),
+    renderHero({
+      greetingHtml: greeting(input?.name),
+      title: "Welcome to Thrive.",
+      mascot: "sayingHello",
+      mascotWidth: 166,
+    }),
+    renderParagraph(
+      "Start with your next meal. Describe it the way you'd tell a friend, and Thrive handles the calories, macros and ingredients.",
+    ),
+    renderRule(),
+    renderWelcomeFeatures(),
+    renderCta({
+      label: "Log your first meal",
+      path: "/dashboard",
+      secondaryLabel: "Set your targets",
+      secondaryPath: "/dashboard/settings",
+    }),
+    renderFooter("You're receiving this because you created a Thrive account."),
+  ].join("");
   return {
-    subject,
-    html: renderLayout({
+    subject: singleLine("Welcome to Thrive"),
+    html: renderDocument({
       preheader: "One sentence is enough to log a meal.",
       title: "Welcome to Thrive",
-      bodyHtml,
-      ctaLabel: "Log your first meal",
-      ctaPath: "/dashboard",
-      secondaryLabel: "Open settings",
-      secondaryPath: "/dashboard/settings",
-      footerNote: "You received this because you created a Thrive account.",
+      rowsHtml,
     }),
   };
 }
@@ -161,53 +65,108 @@ export interface WeeklyRecapEmailData {
   streakDays: number;
 }
 
-function statRow(label: string, value: string): string {
-  return `<tr>
-    <td style="padding:7px 0;border-bottom:1px solid #f4f4f5;font-size:13px;color:#71717a;">${escapeHtml(label)}</td>
-    <td align="right" style="padding:7px 0;border-bottom:1px solid #f4f4f5;font-size:13px;font-weight:600;color:#18181b;">${escapeHtml(value)}</td>
-  </tr>`;
+function statCell(
+  value: string,
+  label: string,
+  left: boolean,
+  bottom: boolean,
+): string {
+  const padding = left ? "18px 0 18px 20px" : "18px 20px 18px 0";
+  const borderLeft = left ? "border-left:1px solid #e8ddcc;" : "";
+  const borderBottom = bottom ? "border-bottom:1px solid #e8ddcc;" : "";
+  return `<td width="50%" valign="top" style="width:50%;vertical-align:top;padding:${padding};${borderLeft}${borderBottom}">
+    <div style="font-size:11px;font-weight:700;letter-spacing:0.13em;text-transform:uppercase;line-height:1.4;color:#6b6358;">${escapeHtml(label)}</div>
+    <div class="big" style="margin-top:6px;font-size:42px;line-height:1;font-weight:800;letter-spacing:-0.04em;color:#1c1917;">${escapeHtml(value)}</div>
+  </td>`;
 }
 
 export function renderWeeklyRecapEmail(
   input: WeeklyRecapEmailData,
 ): RenderedEmail {
-  const subject = `Your Thrive week: ${input.mealsCompleted} ${
-    input.mealsCompleted === 1 ? "meal" : "meals"
-  }, ${input.workoutsCompleted} ${
-    input.workoutsCompleted === 1 ? "workout" : "workouts"
-  }`;
+  const subject = singleLine(
+    `Your Thrive week: ${input.mealsCompleted} ${
+      input.mealsCompleted === 1 ? "meal" : "meals"
+    }, ${input.workoutsCompleted} ${
+      input.workoutsCompleted === 1 ? "workout" : "workouts"
+    }`,
+  );
+  const change = input.weightChange;
+  const hasWeight = change !== null;
   const weightText =
-    input.weightChange === null
+    change === null
       ? "No weigh-ins yet"
-      : `${input.weightChange > 0 ? "+" : ""}${input.weightChange.toFixed(1)} kg`;
-  const bodyHtml = `
-    <p style="margin:0 0 12px;">${greeting(input.name)}</p>
-    <p style="margin:0 0 16px;">Here is your week from <strong>${escapeHtml(input.weekStart)}</strong> to <strong>${escapeHtml(input.weekEnd)}</strong>.</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e4e4e7;border-radius:12px;padding:8px 16px;">
-      ${statRow("Meals logged", String(input.mealsCompleted))}
-      ${statRow("Days logged", String(input.daysLogged))}
-      ${statRow("Avg calories", `${input.avgCalories} kcal / target ${input.calorieTarget} kcal`)}
-      ${statRow("Workouts done", String(input.workoutsCompleted))}
-      ${statRow("Weight change", weightText)}
-      ${statRow("Meal-logging streak", `${input.streakDays} ${input.streakDays === 1 ? "day" : "days"}`)}
-    </table>
-    <p style="margin:16px 0 0;">One small thing for next week: ${escapeHtml(
-      input.daysLogged >= 5
-        ? "consistency is working — keep the streak alive."
-        : "log one extra day and your averages get sharper.",
-    )}</p>`;
-  return {
-    subject,
-    html: renderLayout({
-      preheader: `${input.mealsCompleted} meals and ${input.workoutsCompleted} workouts last week.`,
-      title: "Your weekly recap",
-      bodyHtml,
-      ctaLabel: "See your progress",
-      ctaPath: "/dashboard/progress-tracker",
+      : `${change > 0 ? "+" : ""}${change.toFixed(1)} kg`;
+  const closingLine =
+    input.daysLogged >= 5
+      ? "Five or more days logged — the habit is holding."
+      : "Log one more day next week and your averages sharpen up.";
+
+  const avgRow = `<tr>
+    <td class="px" style="padding:22px 40px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td valign="bottom" style="vertical-align:bottom;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.13em;text-transform:uppercase;line-height:1.4;color:#6b6358;">Average calories</div>
+            <div class="big" style="margin-top:6px;font-size:42px;line-height:1;font-weight:800;letter-spacing:-0.04em;color:#1c1917;">${escapeHtml(String(input.avgCalories))}<span style="font-size:16px;font-weight:600;letter-spacing:0;color:#5f574c;"> kcal</span></div>
+          </td>
+          <td align="right" valign="bottom" style="vertical-align:bottom;text-align:right;font-size:12px;line-height:1.5;color:#6b6358;">
+            Target<br /><strong style="font-size:14px;color:#1c1917;">${escapeHtml(String(input.calorieTarget))} kcal</strong>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>`;
+  const weightRow = `<tr>
+    <td class="px" style="padding:24px 40px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td valign="middle" style="vertical-align:middle;padding-right:12px;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.13em;text-transform:uppercase;line-height:1.4;color:#6b6358;">Weight change</div>
+            <div class="big" style="margin-top:6px;font-size:${hasWeight ? "40" : "24"}px;line-height:${hasWeight ? "1" : "1.2"};font-weight:800;letter-spacing:-0.04em;color:${hasWeight ? "#c2410c" : "#5f574c"};">${escapeHtml(weightText)}</div>
+            ${hasWeight ? "" : `<div style="margin-top:6px;font-size:13px;line-height:1.5;color:#6b6358;">One weigh-in starts the trend.</div>`}
+          </td>
+          <td width="108" align="right" valign="bottom" style="width:108px;vertical-align:bottom;text-align:right;font-size:0;line-height:0;">${renderMascot("thumbsUp", 94)}</td>
+        </tr>
+      </table>
+    </td>
+  </tr>`;
+
+  const rowsHtml = [
+    renderHeader("Weekly recap", `${input.weekStart} – ${input.weekEnd}`),
+    renderHero({
+      greetingHtml: greeting(input.name),
+      eyebrow: "Seven days",
+      title: "The week, counted.",
+      mascot: "runningHappy",
+      mascotWidth: 168,
+    }),
+    `<tr><td class="px" style="padding:26px 40px 0;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #e8ddcc;border-bottom:1px solid #e8ddcc;">
+        <tr>${statCell(String(input.mealsCompleted), "Meals logged", false, true)}${statCell(String(input.daysLogged), "Days logged", true, true)}</tr>
+        <tr>${statCell(String(input.workoutsCompleted), "Workouts", false, false)}${statCell(String(input.streakDays), "Day streak", true, false)}</tr>
+      </table>
+    </td></tr>`,
+    avgRow,
+    weightRow,
+    renderRule(),
+    renderAccentBand("relaxingCoffee", "That's the week.", closingLine),
+    renderCta({
+      label: "See your progress",
+      path: "/dashboard/progress-tracker",
       secondaryLabel: "Open dashboard",
       secondaryPath: "/dashboard",
-      footerNote:
-        "You are receiving this because weekly recap emails are enabled in Thrive.",
+    }),
+    renderFooter(
+      "You're receiving this because weekly recaps are enabled in Thrive.",
+    ),
+  ].join("");
+
+  return {
+    subject,
+    html: renderDocument({
+      preheader: `${input.mealsCompleted} meals and ${input.workoutsCompleted} workouts last week.`,
+      title: "Your weekly recap",
+      rowsHtml,
     }),
   };
 }
@@ -231,27 +190,83 @@ export function renderMealReminderEmail(
       ? `${planned.slotLabel ? `${planned.slotLabel} planned` : "Planned meal"}: ${planned.title}`
       : "Did you log your meal today?",
   );
-  const bodyHtml = planned
-    ? `
-    <p style="margin:0 0 12px;">${greeting(input.name)}</p>
-    <p style="margin:0 0 12px;">You planned <strong>${escapeHtml(planned.title)}</strong>${planned.slotLabel ? ` for ${escapeHtml(planned.slotLabel.toLowerCase())}` : ""} (~${planned.calories} kcal).</p>
-    <p style="margin:0;">Ate it? Open the board to mark it eaten — or add what you actually had.</p>`
-    : `
-    <p style="margin:0 0 12px;">${greeting(input.name)}</p>
-    <p style="margin:0 0 12px;">Nothing logged for ${escapeHtml(input.dateKey)} yet.</p>
-    <p style="margin:0;">One sentence is enough — “two eggs on toast and a flat white” — and Thrive handles the rest.</p>`;
+
+  if (planned) {
+    const rowsHtml = [
+      renderHeader("Meal reminder", input.dateKey),
+      renderHero({
+        greetingHtml: greeting(input.name),
+        eyebrow: planned.slotLabel
+          ? `${planned.slotLabel} · planned`
+          : "Planned meal",
+        title: planned.title,
+        leadHtml: `<span style="font-size:20px;font-weight:700;letter-spacing:-0.01em;color:#c2410c;">~${escapeHtml(String(planned.calories))} kcal</span>`,
+        mascot: "showingPlan",
+        mascotWidth: 170,
+      }),
+      renderParagraph(
+        "It's on the board. Ate it? Mark it eaten. Swapped it? Log what you actually had.",
+      ),
+      renderRule(),
+      renderAccentBand(
+        "cooking",
+        "Plans don't count until they're eaten.",
+        "Mark it eaten on the board so today's totals include it.",
+      ),
+      renderCta({
+        label: "Open meal board",
+        path: "/dashboard/meal-plans",
+        secondaryLabel: "Log what I ate",
+        secondaryPath: "/dashboard",
+      }),
+      renderFooter(
+        "You're receiving this because meal reminders are enabled in Thrive.",
+      ),
+    ];
+    return {
+      subject,
+      html: renderDocument({
+        preheader: `${planned.slotLabel ?? "Meal"} planned: ${planned.title} (~${planned.calories} kcal)`,
+        title: "Meal reminder",
+        rowsHtml: rowsHtml.join(""),
+      }),
+    };
+  }
+
+  const rowsHtml = [
+    renderHeader("Meal reminder", input.dateKey),
+    renderHero({
+      greetingHtml: greeting(input.name),
+      eyebrow: "Today's timeline",
+      title: "What did you eat today?",
+      mascot: "lookingAtFridge",
+      mascotWidth: 170,
+    }),
+    renderParagraph(
+      "Nothing on today's timeline yet. One sentence is enough — “two eggs on toast and a flat white” — and Thrive fills in the rest.",
+    ),
+    renderRule(),
+    renderAccentBand(
+      "scanningPhone",
+      "On your phone?",
+      "Say it out loud — voice input works too.",
+    ),
+    renderCta({
+      label: "Log a meal",
+      path: "/dashboard",
+      secondaryLabel: "Open meal board",
+      secondaryPath: "/dashboard/meal-plans",
+    }),
+    renderFooter(
+      "You're receiving this because meal reminders are enabled in Thrive.",
+    ),
+  ];
   return {
     subject,
-    html: renderLayout({
-      preheader: planned
-        ? `${planned.slotLabel ?? "Meal"} planned: ${planned.title} (~${planned.calories} kcal)`
-        : "No meals logged yet today.",
-      title: planned ? "Still on the menu?" : "What did you eat today?",
-      bodyHtml,
-      ctaLabel: planned ? "Open meal board" : "Log a meal",
-      ctaPath: planned ? "/dashboard/meal-plans" : "/dashboard",
-      footerNote:
-        "You are receiving this because reminder emails are enabled in Thrive.",
+    html: renderDocument({
+      preheader: "No meals logged yet today.",
+      title: "Meal reminder",
+      rowsHtml: rowsHtml.join(""),
     }),
   };
 }
@@ -264,26 +279,43 @@ export interface WeighInNudgeEmailData {
 export function renderWeighInNudgeEmail(
   input?: WeighInNudgeEmailData,
 ): RenderedEmail {
-  const subject = "Weekly weigh-in check";
-  const lastLine = input?.lastWeighInDate
-    ? `Your last logged weigh-in was ${escapeHtml(input.lastWeighInDate)}.`
-    : "You haven't logged a weigh-in yet.";
-  const bodyHtml = `
-    <p style="margin:0 0 12px;">${greeting(input?.name)}</p>
-    <p style="margin:0 0 12px;">No weigh-in in the last 7 days. ${lastLine}</p>
-    <p style="margin:0;">One quick check-in keeps your weight trend and daily targets accurate.</p>`;
-  return {
-    subject,
-    html: renderLayout({
-      preheader: "A weekly weigh-in keeps your trend accurate.",
-      title: "Time for a quick weigh-in",
-      bodyHtml,
-      ctaLabel: "Log weight",
-      ctaPath: "/dashboard/progress-tracker",
+  const lastDate = input?.lastWeighInDate?.trim();
+  const bodyHtml = lastDate
+    ? `No weigh-in in the last 7 days. Last logged: <strong>${escapeHtml(lastDate)}</strong>.`
+    : "No weigh-in logged yet.";
+
+  const rowsHtml = [
+    renderHeader("Weigh-in"),
+    renderHero({
+      greetingHtml: greeting(input?.name),
+      eyebrow: "Weekly check-in",
+      title: "One number, once a week.",
+      mascot: "thinking",
+      mascotWidth: 160,
+    }),
+    renderParagraph(bodyHtml),
+    renderRule(),
+    renderAccentBand(
+      "meditating",
+      "Ten seconds, tops.",
+      "Step on, log it, and your weight trend and daily targets stay accurate.",
+    ),
+    renderCta({
+      label: "Log weight",
+      path: "/dashboard/progress-tracker",
       secondaryLabel: "Open dashboard",
       secondaryPath: "/dashboard",
-      footerNote:
-        "You are receiving this because reminder emails are enabled in Thrive.",
+    }),
+    renderFooter(
+      "You're receiving this because reminder emails are enabled in Thrive.",
+    ),
+  ];
+  return {
+    subject: singleLine("Weekly weigh-in check"),
+    html: renderDocument({
+      preheader: "A weekly weigh-in keeps your trend accurate.",
+      title: "Weigh-in reminder",
+      rowsHtml: rowsHtml.join(""),
     }),
   };
 }
